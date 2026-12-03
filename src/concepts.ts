@@ -17,6 +17,7 @@ import {
   withBankRevenue,
   withGrossProfitFallback,
   withParentNetIncome,
+  withSignConsensus,
 } from './data-utils';
 
 export const CON: Record<string, string[]> = {
@@ -218,9 +219,29 @@ export const REVENUE_TOTAL_BY_TICKER: Record<string, string[]> = {
   BLK: ['RevenueFromContractWithCustomerExcludingAssessedTax'],
 };
 
+/**
+ * Filers whose ProfitLoss is already the net income attributable to the parent although they tag a
+ * minority interest: MA FY2020 ProfitLoss 6,411 is its reported net income, minus the -73 minority
+ * interest tag would give 6,484.
+ */
+export const PROFIT_LOSS_IS_PARENT = new Set(['MA']);
+
+/**
+ * Filers whose DebtCurrent is not the current debt of the balance sheet: CVX tags DebtCurrent before
+ * the part it reclassifies to long-term debt (FY2024 12,656, of which 8,250 is also in
+ * LongTermDebtAndCapitalLeaseObligations 20,135); its balance sheet short-term debt 4,406 is
+ * ShortTermBorrowings, and 20,135 + 4,406 = 24,541 is the total debt of its 10-K.
+ */
+export const DEBT_CURRENT_BY_TICKER: Record<string, string> = {
+  CVX: 'ShortTermBorrowings',
+};
+
+/** CapEx aliases that only fill a period the first ones leave empty (see ExtractOptions.fallbackOnly). */
+const CAPEX_FALLBACK = ['PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOtherPropertyPlantAndEquipment'];
+
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
-  if (key === 'capex') return { absolute: true };
+  if (key === 'capex') return { absolute: true, fallbackOnly: CAPEX_FALLBACK };
   if (key !== 'revenue') return {};
   return {
     maxOf: REVENUE_TOTALS,
@@ -245,7 +266,10 @@ export function extractRows(
     rows[key] = extractMetric(facts, concepts, mode, preference, metricOptions(key, ticker));
   }
   const part = (key: string) => extractMetric(facts, PART_CON[key], mode, preference);
-  rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), part('noncontrollingNetIncome'));
+  if (!PROFIT_LOSS_IS_PARENT.has(String(ticker || '').toUpperCase())) {
+    const minority = withSignConsensus(part('noncontrollingNetIncome'), facts);
+    rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), minority);
+  }
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
   rows.depreciation = withAmortization(rows.depreciation, part('amortization'));
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
@@ -268,8 +292,15 @@ export function extractParts(
 }
 
 /** Total debt of one period in the given currency (parts in another currency do not count). */
-export function debtAt(parts: Record<string, ExtractedFact[]>, periodKey: string, currency: string | null): number | null {
-  return totalDebt((concept) => {
+export function debtAt(
+  parts: Record<string, ExtractedFact[]>,
+  periodKey: string,
+  currency: string | null,
+  ticker?: string | null,
+): number | null {
+  const currentDebt = DEBT_CURRENT_BY_TICKER[String(ticker || '').toUpperCase()];
+  return totalDebt((tagged) => {
+    const concept = tagged === 'DebtCurrent' && currentDebt ? currentDebt : tagged;
     const row = parts[concept]?.find((part) => part._periodKey === periodKey);
     return typeof row?.val === 'number' && row._currency === currency ? row.val : undefined;
   });
