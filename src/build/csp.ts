@@ -8,6 +8,9 @@
 // copied from accounts src/build/csp.ts, pattern theme-toggle (no Google or TradingView hosts here)
 import { createHash } from 'node:crypto';
 
+/** the Stocks app, in the window of the company header (app/stocks.ts STOCKS_URL) */
+export const STOCKS_FRAME = 'https://daggerok.github.io/Stocks/';
+
 export const CONNECT = ["'self'", 'http://localhost:*', 'http://127.0.0.1:*', 'https:'];
 
 export function inlineScriptHashes(html: string): string[] {
@@ -27,6 +30,8 @@ export function cspFor(html: string): string {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data:",
     `connect-src ${CONNECT.join(' ')}`,
+    // the window of the Stocks app over the company header (ui/StocksLink.tsx): its own origin on Pages, a frame elsewhere
+    `frame-src 'self' ${STOCKS_FRAME}`,
     "base-uri 'self'",
     "form-action 'none'",
   ].join('; ');
