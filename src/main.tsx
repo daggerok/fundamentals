@@ -67,6 +67,10 @@ import { TableBox } from './ui/TableBox';
 import { MenuToggle, Slot, Traveler } from './ui/MobileMenu';
 import { PHONE_QUERY, useMedia } from './ui/useMedia';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
+import { fiscalYearEnd, provenanceOf } from './app/provenance';
+import { CompanyHeader } from './ui/CompanyHeader';
+import type { CellInfo } from './ui/ProvenanceTip';
+import { CellTipHost, type CellTipApi } from './ui/CellTipHost';
 
 export type Language = 'en' | 'ru';
 export type Mode = 'Y' | 'Q' | 'I';
@@ -285,6 +289,26 @@ const translations: Record<Language, Record<string, string>> = {
     'nm.insurer': 'Not meaningful for an insurer (the company reports net premiums earned): premiums and the investments that back its reserves are its business, not trade working capital or a cost of debt',
     'derived.fyMinus9m': 'derived: FY minus 9 months',
     'derived.perShare': 'derived: Q4 net income / Q4 weighted shares',
+    'co.fye': 'FY end',
+    'co.fye.tip': 'Fiscal year end; the newest one in the data:',
+    'co.currency': 'Currency',
+    'co.source': 'Data',
+    'co.source.cache': 'The published cache of SEC companyfacts (data/fundamentals)',
+    'co.source.live': 'Live from SEC companyfacts through the proxy',
+    'co.updated': 'Cache',
+    'co.fetched': 'Fetched',
+    'co.filings': 'filings',
+    'co.filings.tip': 'The company filings on SEC EDGAR',
+    'prov.kind': 'Value',
+    'prov.reported': 'reported',
+    'prov.derived': 'Derived',
+    'prov.concept': 'Concept',
+    'prov.period': 'Period',
+    'prov.form': 'Form',
+    'prov.filed': 'filed',
+    'prov.accn': 'Accession',
+    'prov.filings': 'Filings',
+    'prov.formula': 'computed from the rows of this column',
     'ttm': 'TTM',
     'ttm.tip': 'Trailing twelve months: the sum of the last 4 quarters',
     'ttm.ratio': 'Net income of the last 4 quarters over the average of the opening and closing balance',
@@ -492,6 +516,26 @@ const translations: Record<Language, Record<string, string>> = {
     'nm.insurer': 'Не имеет смысла для страховщика (компания отчитывает заработанные чистые премии): премии и инвестиции под резервы - его бизнес, а не торговый оборотный капитал или стоимость долга',
     'derived.fyMinus9m': 'расчёт: год минус 9 месяцев',
     'derived.perShare': 'расчёт: чистая прибыль Q4 / средневзвешенное число акций Q4',
+    'co.fye': 'Конец FY',
+    'co.fye.tip': 'Конец финансового года; последний в данных:',
+    'co.currency': 'Валюта',
+    'co.source': 'Данные',
+    'co.source.cache': 'Опубликованный кэш SEC companyfacts (data/fundamentals)',
+    'co.source.live': 'Напрямую из SEC companyfacts через прокси',
+    'co.updated': 'Кэш',
+    'co.fetched': 'Загружено',
+    'co.filings': 'отчёты',
+    'co.filings.tip': 'Отчёты компании в SEC EDGAR',
+    'prov.kind': 'Значение',
+    'prov.reported': 'из отчёта',
+    'prov.derived': 'Расчёт',
+    'prov.concept': 'Концепт',
+    'prov.period': 'Период',
+    'prov.form': 'Форма',
+    'prov.filed': 'подана',
+    'prov.accn': 'Номер',
+    'prov.filings': 'Отчёты',
+    'prov.formula': 'рассчитано из строк этого столбца',
     'ttm': 'TTM',
     'ttm.tip': 'Последние двенадцать месяцев: сумма 4 последних кварталов',
     'ttm.ratio': 'Чистая прибыль 4 последних кварталов к среднему балансу на начало и конец периода',
@@ -845,10 +889,16 @@ function cc() {
   } catch {}
 }
 
+/**
+ * The company on screen: `source` says where its facts came from, `updated` when (the cache file's fetch time, or the
+ * time of a LIVE load); both are missing in a company saved before they existed
+ */
+export type Company = { ticker: string; title: string; cik: string; source?: 'cache' | 'live'; updated?: string };
+
 /** options-desk-style static file: data/{TICKER}.json → { symbol, cik, title, facts } */
 async function loadStaticFacts(sym: string): Promise<{
   facts: any;
-  company: { ticker: string; title: string; cik: string };
+  company: Company;
 } | null> {
   const url = staticDataUrl(`${sym}.json`, document.baseURI);
   try {
@@ -863,7 +913,9 @@ async function loadStaticFacts(sym: string): Promise<{
     const ticker = String(doc.ticker || doc.symbol || sym).toUpperCase();
     const cik = String(doc.cik || '').padStart(10, '0');
     const title = doc.title || doc.entityName || ticker;
-    return { facts, company: { ticker, title, cik } };
+    // the time the fetcher wrote the file (F18: a stale cache shows its date in the company header)
+    const updated = typeof doc.updated === 'string' ? doc.updated : undefined;
+    return { facts, company: { ticker, title, cik, source: 'cache', ...(updated ? { updated } : {}) } };
   } catch {
     return null;
   }
@@ -1047,6 +1099,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   for (const key of metricKeys) {
     ms[key] = pK.map((periodKey) => {
       const point: any = { label: gl(periodKey), value: gv(key, periodKey), periodKey };
+      // where the number comes from (F16): concept, form, filing and accession of the fact, for the cell's tooltip
+      const src = periodKey === TTM_KEY ? undefined : provenanceOf(rowAt(key, periodKey));
+      if (src && point.value != null) point.src = src;
       const derived = derivedKind(rowAt(key, periodKey));
       if (derived) point.derived = derived;
       if (key === 'revenue') {
@@ -1426,6 +1481,8 @@ const MiniChart = ({
 };
 
 const REPO_URL = 'https://github.com/daggerok/fundamentals';
+/** the page title without a company (index.html) */
+const TITLE = 'SEC EDGAR Financial Dashboard';
 
 /** the words of a failed load (app/load-error.ts kinds); the raw probe lines stay in Debug */
 function loadErrorText(f: LoadFailure, lang: Language): string {
@@ -1504,6 +1561,15 @@ export function App() {
   );
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const searchGuard = useMemo(() => latestOnly(), []);
+  // the newest fiscal year end of the company header (U4)
+  const fye = useMemo(() => (factsCache ? fiscalYearEnd(normalizeFacts(factsCache)) : null), [factsCache]);
+  useEffect(() => {
+    document.title = company?.ticker ? `${company.ticker} - ${company.title || company.ticker} - fundamentals` : TITLE;
+  }, [company?.ticker, company?.title]);
+
+  // The provenance tooltip of a table cell (F16): one element for the page (ui/CellTipHost.tsx), the sections hand it
+  // their mouse events, so a hover never re-renders the tables
+  const tipApi = useRef<CellTipApi>(null);
 
   const log = useCallback((msg: string) => {
     console.log(msg);
@@ -1774,7 +1840,7 @@ export function App() {
         throw new Error('No usable fact taxonomies in companyfacts');
       }
       setFactsCache(facts);
-      const comp = { title: co.title || raw?.entityName, cik, ticker: sym };
+      const comp: Company = { title: co.title || raw?.entityName, cik, ticker: sym, source: 'live', updated: new Date().toISOString() };
       setCompany(comp);
       sc({ facts, company: comp });
       log('✅ Done');
@@ -1851,6 +1917,35 @@ export function App() {
         search(ticker);
       }
     } else if (e.key === 'Escape') setShowSug(false);
+  };
+
+  /** what the provenance tooltip of a table cell says (F16): the row key and the column index of the cell */
+  const tipInfo = (key: string, col: number): CellInfo | null => {
+    if (!pd) return null;
+    for (const section of SEC) {
+      const computed = (section.computed || []).find((c) => c.key === key);
+      const m = computed || section.metrics.find((c) => c.key === key);
+      if (!m) continue;
+      const d = (computed ? pd.computedSeries : pd.metricSeries)[m.key]?.[col];
+      if (!d) return null;
+      const source = (computed ? pd.computedSource : pd.metricSource)[m.key];
+      const unit = rowUnit(m.unit, source?.currency, null);
+      const how = d.derived
+        ? t(`derived.${d.derived}`, lang).replace(/^[^:]*:\s*/, '')
+        : computed
+          ? rowTip(m.key, mode, lang) || t('prov.formula', lang)
+          : d.periodKey === TTM_KEY
+            ? t('ttm.tip', lang)
+            : undefined;
+      return {
+        title: `${rowLabel(m.key, m.label, mode, lang)}, ${d.periodKey === TTM_KEY ? t('ttm', lang) : pd.getLabel(d.periodKey)}`,
+        value: d.nm ? t('nm', lang) : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
+        ...(d.nm ? { note: t(`nm.${d.nm}`, lang) } : {}),
+        ...(how ? { how } : {}),
+        ...(d.src ? { prov: d.src } : {}),
+      };
+    }
+    return null;
   };
 
   const a = ACCENT[colorTheme];
@@ -2281,7 +2376,23 @@ export function App() {
 
         {company && pd && (
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13)
-          <div className={`space-y-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`} aria-busy={loading}>
+          <div
+            className={`space-y-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`}
+            aria-busy={loading}
+            onMouseOver={(e) => tipApi.current?.over(e)}
+            onMouseOut={(e) => tipApi.current?.out(e)}
+            onClick={(e) => tipApi.current?.click(e)}
+          >
+            <CompanyHeader
+              company={company}
+              fiscalYearEnd={fye}
+              currency={pd.primaryCurrency}
+              filingsUrl={edgarUrl(company.cik)}
+              lang={lang}
+              tr={(key) => t(key, lang)}
+              dark={dark}
+              card={card}
+            />
             {SEC.map((section) => {
               const { metricSeries, computedSeries, metricSource, computedSource } = pd;
               const { shown: allM, missing } = splitByData(
@@ -2434,6 +2545,9 @@ export function App() {
                                   d.value != null && d.value < 0 ? nc : t1
                                 }`}
                                 style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
+                                // the provenance tooltip finds the cell by these (F16)
+                                data-cell={d.value != null || d.nm ? m.key : undefined}
+                                data-col={d.value != null || d.nm ? j : undefined}
                               >
                                 {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : formatValue(d.value, m.unit)}
                                 {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
@@ -2450,6 +2564,10 @@ export function App() {
               );
             })}
           </div>
+        )}
+
+        {company && pd && (
+          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} tr={(key) => t(key, lang)} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
         )}
 
         {!company && !loading && tickers && (
