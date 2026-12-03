@@ -5,8 +5,11 @@
 // row, in the navbar and in Settings (rules/reusable-components.md). Each option says its full name to a screen reader
 // (`role="radio"`, `aria-checked`) and in its title, even where only a letter shows (UI review U25)
 // copied from accounts src/viewer/ui/Pills.tsx, pattern pills; without OrderPills and the edge-scrolled dense row (no
-// row of many options here); plus an option that is switched off with a tip that says why (mode I without 6-K reports)
+// row of many options here); plus an option that is switched off with a tip that says why (mode I without 6-K reports),
+// and the keys of a radio group: one Tab stop, the arrows move the choice (app/radio-keys.ts, ui/radioKeys.ts)
 import * as React from 'react';
+import { tabStop } from '../app/radio-keys';
+import { onRadioKey } from './radioKeys';
 
 /** the track of a choice of one, shared with ui/Toggle.tsx */
 export const TRACK = 'rounded-xl bg-slate-100 p-0.5 [--hit-x:0px] dark:bg-slate-800';
@@ -24,13 +27,14 @@ export function Pills<T extends string>({ items, value, label, labelOf, nameOf, 
   onChange: (v: T) => void;
   className?: string;
 }) {
+  const stop = tabStop(items.length, items.indexOf(value), (i) => !!offOf?.(items[i]!));
   return (
-    <div className={`flex w-fit max-w-full flex-wrap ${TRACK} ${className}`} role="radiogroup" aria-label={label} data-pills>
-      {items.map((v) => {
+    <div className={`flex w-fit max-w-full flex-wrap ${TRACK} ${className}`} role="radiogroup" aria-label={label} onKeyDown={onRadioKey} data-pills>
+      {items.map((v, i) => {
         const off = offOf?.(v) ?? null;
         const name = off ? `${nameOf(v)}: ${off}` : nameOf(v);
         return (
-          <button key={v} type="button" role="radio" aria-checked={v === value} aria-label={name} title={name} disabled={!!off} onClick={() => onChange(v)}
+          <button key={v} type="button" role="radio" aria-checked={v === value} aria-label={name} title={name} disabled={!!off} tabIndex={i === stop ? 0 : -1} onClick={() => onChange(v)}
             className={`${segmentClass(v === value)} disabled:cursor-not-allowed disabled:opacity-40`} data-pill={v}>{labelOf(v)}</button>
         );
       })}

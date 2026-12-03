@@ -189,7 +189,7 @@ test('in LIVE mode the dots and the labels say online or offline', async () => {
 const navbar = () => document.querySelector('header')!;
 
 test('the navbar of the sibling apps: the logo, the period as a radiogroup with names, the view as a switch, no data source', async () => {
-  const { press, readPrefs, savePrefs } = await kit();
+  const { key, press, readPrefs, savePrefs } = await kit();
   savePrefs({ dataSource: 'cache', mode: 'Y', view: 'T' });
   await draw();
   expect(navbar().querySelector('h1')!.textContent).toBe('Fundamentals');
@@ -200,6 +200,24 @@ test('the navbar of the sibling apps: the logo, the period as a radiogroup with 
   expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
   await press(radios[1]!);
   expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+  expect(readPrefs().mode).toBe('Q');
+  // one Tab stop, the chosen period; the arrows move the choice around the ends (a switched-off option is skipped:
+  // app/radio-keys.test.ts)
+  expect(radios.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+  radios[1]!.focus();
+  await key('ArrowRight', radios[1]!);
+  expect(readPrefs().mode).toBe('I');
+  await key('ArrowRight', radios[2]!);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+  expect(document.activeElement).toBe(radios[0]!);
+  expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+  await key('ArrowLeft', radios[0]!);
+  expect(document.activeElement).toBe(radios[2]!);
+  await key('Home', radios[2]!);
+  expect(readPrefs().mode).toBe('Y');
+  await key('End', radios[0]!);
+  expect(readPrefs().mode).toBe('I');
+  await key('ArrowUp', radios[2]!);
   expect(readPrefs().mode).toBe('Q');
   const view = navbar().querySelector<HTMLButtonElement>('[role="switch"]')!;
   expect(view.getAttribute('aria-label')).toBe('Charts / table');

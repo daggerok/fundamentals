@@ -28,7 +28,11 @@ test('a throwing child renders the fallback with both resets; a new resetKey dra
   try {
     document.body.innerHTML = '<div id="root"></div>';
     const root = createRoot(document.getElementById('root')!);
-    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Y|T"><Screen /></ErrorBoundary>));
+    // onFail tells the App the notice stands in place of the dashboard (the status line says no company is on screen)
+    const fails: boolean[] = [];
+    const onFail = (f: boolean) => fails.push(f);
+    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Y|T" onFail={onFail}><Screen /></ErrorBoundary>));
+    expect(fails).toEqual([true]);
     const fallback = document.querySelector('[data-error-boundary]');
     expect(fallback?.textContent).toContain('bad row');
     expect(fallback?.closest('[role="alert"]')).not.toBeNull();
@@ -37,11 +41,19 @@ test('a throwing child renders the fallback with both resets; a new resetKey dra
     expect(document.querySelector('[data-full-reset-switch]')).not.toBeNull();
     expect(document.querySelector('[data-screen]')).toBeNull();
     broken = false;
-    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Y|T"><Screen /></ErrorBoundary>));
+    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Y|T" onFail={onFail}><Screen /></ErrorBoundary>));
     expect(document.querySelector('[data-error-boundary]')).not.toBeNull();
-    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Q|T"><Screen /></ErrorBoundary>));
+    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|Q|T" onFail={onFail}><Screen /></ErrorBoundary>));
     expect(document.querySelector('[data-error-boundary]')).toBeNull();
     expect(document.querySelector('[data-screen]')?.textContent).toBe('fine');
+    expect(fails).toEqual([true, false]);
+    // another key that throws ends failed (the boundary may clear and catch once more on the way), and a notice taken off
+    // the page with its boundary is gone too
+    broken = true;
+    await act(async () => root.render(<ErrorBoundary resetKey="AAPL|I|T" onFail={onFail}><Screen /></ErrorBoundary>));
+    expect(fails[fails.length - 1]).toBe(true);
+    await act(async () => root.render(<p />));
+    expect(fails[fails.length - 1]).toBe(false);
     await act(async () => root.unmount());
   } finally {
     console.error = quiet;

@@ -47,6 +47,21 @@ test('green by default, nothing stored; a click on Indigo Desk recolours at once
   expect(localStorage.getItem('fundamentals-palette')).toBe('indigo');
 });
 
+test('the palettes are one Tab stop, the chosen one; an arrow chooses the next and wraps around', async () => {
+  const { key, press, renderApp } = await kit();
+  unmount = (await renderApp()).unmount;
+  await press(document.querySelector('[aria-controls="settings-wrap"]'));
+  const tabs = () => ['green', 'indigo', 'blue'].map((p) => choice(p)!.tabIndex);
+  expect(tabs()).toEqual([0, -1, -1]);
+  await key('ArrowLeft', choice('green')!);
+  expect(checked()).toEqual(['blue']);
+  expect(document.activeElement).toBe(choice('blue'));
+  expect(localStorage.getItem('fundamentals-palette')).toBe('blue');
+  expect(tabs()).toEqual([-1, -1, 0]);
+  await key('ArrowDown', choice('blue')!);
+  expect(checked()).toEqual(['green']);
+});
+
 test('a stored palette is the chosen one; the words follow the language', async () => {
   const { renderApp, press } = await kit();
   localStorage.setItem('fundamentals-palette', 'blue');

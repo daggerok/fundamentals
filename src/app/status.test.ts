@@ -19,3 +19,9 @@ test('done names the company on screen; a failure and an empty page say nothing 
   expect(loadStatus({ ...base, failed: true, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'none' });
   expect(loadStatus(base)).toEqual({ kind: 'none' });
 });
+
+test('a company whose dashboard could not be drawn is not on screen: the red notice in its place is the alert', () => {
+  expect(loadStatus({ ...base, failed: true, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'none' });
+  // the notice gone (another period draws it again): on screen once more
+  expect(loadStatus({ ...base, failed: false, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'done', sym: 'AAPL', title: 'Apple Inc.' });
+});

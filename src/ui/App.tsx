@@ -167,6 +167,8 @@ export function App() {
     [factsCache, mode, preferUsd, company?.ticker],
   );
   const pd = processed?.value ?? null;
+  /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
+  const [drawFailed, setDrawFailed] = useState(false);
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const searchGuard = useMemo(() => latestOnly(), []);
   // the newest fiscal year end of the company header (U4)
@@ -660,7 +662,8 @@ export function App() {
       <main ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
         <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
         {/* what loads and what came on screen, for a screen reader (U13); a failure is the Banner's alert */}
-        <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error, company })} />
+        {/* a notice in place of the dashboard (facts that could not be processed or drawn) is no company on screen */}
+        <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error || !!processed?.error || drawFailed, company })} />
         {error && (
           <Banner>
             <div className="flex flex-col gap-2" data-load-error={error.kind}>
@@ -697,7 +700,7 @@ export function App() {
         {company && pd && (
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
-          <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`}>
+          <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
             <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
           </ErrorBoundary>
         )}
