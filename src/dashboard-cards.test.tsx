@@ -78,11 +78,13 @@ test('a section without data keeps ⤢ (controls always shown); its big view say
   expect(dialog()!.querySelector('[data-section-empty]')!.textContent).toContain('No interim (6-K) reports for this company');
 });
 
-test('typing in the search or opening a panel draws no section card again; a new period does', async () => {
+test('typing in the search or opening a panel draws no section card again and processes no facts; a new period does both once', async () => {
   const { press, typeTicker } = await kit();
   const { sectionCardDraws } = await import('./ui/SectionCard');
+  const { procRuns } = await import('./app/process');
   await open({ ticker: 'AAPL', view: 'C', mode: 'Y' });
   const before = sectionCardDraws();
+  const processed = procRuns();
   await typeTicker('MS');
   await typeTicker('MSF');
   await typeTicker('MSFT');
@@ -92,6 +94,11 @@ test('typing in the search or opening a panel draws no section card again; a new
   await press(document.querySelector('[aria-controls="settings-wrap"]'));
   await press(document.querySelector('[aria-controls="debug-wrap"]'));
   expect(sectionCardDraws()).toBe(before);
+  // the theme and the view draw again from the same processed facts
+  await press(document.querySelector('[data-theme-button]'));
+  await press(document.querySelector('[role="switch"]'));
+  expect(procRuns()).toBe(processed);
   await press(document.querySelector('[role="radio"][data-pill="Q"]'));
   expect(sectionCardDraws()).toBeGreaterThan(before);
+  expect(procRuns()).toBe(processed + 1);
 });

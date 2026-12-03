@@ -15,7 +15,6 @@ export type DebugBodyProps = {
   t1: string;
   t2: string;
   bdr: string;
-  dark: boolean;
   error: LoadFailure | null;
   loading: boolean;
   tkL: boolean;
@@ -39,7 +38,7 @@ export type DebugBodyProps = {
 };
 
 export function DebugBody(p: DebugBodyProps) {
-  const { mt, t1, t2, bdr, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
+  const { mt, t1, t2, bdr, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
     reporting, proxyStatusCls, proxyStatusLabel, wwwOk, dataOk, wwwBase, dataBase, wwwProxyUrl, dataProxyUrl, logs } = p;
   return (
     // two columns from lg up, so the rows keep the width they were made for (the old popover was 22rem)
@@ -135,7 +134,7 @@ export function DebugBody(p: DebugBodyProps) {
         {reporting?.usedTaxonomies.includes('ifrs-full') &&
           !reporting.availableTaxonomies.includes('us-gaap') &&
           reporting.usedForms.includes('20-F') && (
-            <div className={`rounded-lg px-3 py-2 text-xs ${dark ? 'bg-amber-500/10 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
+            <div className={`rounded-lg px-3 py-2 text-xs bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300`}>
               {t('IFRS (ifrs-full) · 20-F · not US-GAAP/10-K')}
             </div>
           )}

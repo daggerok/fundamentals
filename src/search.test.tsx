@@ -112,3 +112,35 @@ test('on a local host a ticker list that needs the proxy shows the one proxy com
   expect(help[0]!.querySelector('pre')!.textContent).toBe(PROXY_COMMAND);
   expect(banner()!.textContent).not.toContain('localhost:');
 });
+
+test('a slow earlier search never overwrites a later one: its answer is dropped and the loading ends with the later', async () => {
+  const { byLabel, key, press, renderApp, savePrefs, settle, stubFetch, typeTicker, until } = await kit();
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const jpm = readFileSync(join(__dirname, '..', 'data', 'fundamentals', 'JPM.json'), 'utf8');
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  // JPM answers only when the test lets it, after AAPL is on screen
+  stubFetch((url) => (url.endsWith('/JPM.json') ? (gate.then(() => new Response(jpm, { status: 200 })) as unknown as Response) : null));
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
+  unmount = (await renderApp()).unmount;
+  const company = () => document.querySelector('[data-company-header] h2')?.textContent ?? '';
+  await typeTicker('JPM');
+  await press(byLabel('Load company data'));
+  // the load button waits while JPM loads; Enter in the field searches at once
+  await typeTicker('AAPL');
+  await key('Enter', document.querySelector('input[role="combobox"]')!);
+  await until(() => company().startsWith('Apple') && !byLabel('Load company data')!.hasAttribute('disabled'), 'AAPL on screen');
+  // inside act, so whatever the late answer would draw is drawn now
+  const { act } = await import('react');
+  await act(async () => {
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  await settle(5);
+  expect(company()).toStartWith('Apple');
+  expect(byLabel('Load company data')!.hasAttribute('disabled')).toBe(false);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(cachedTicker()).toBe('AAPL');
+  expect((document.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('AAPL');
+}, 20000);

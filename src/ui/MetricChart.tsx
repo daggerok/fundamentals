@@ -16,14 +16,13 @@ import type { MetricSource, Point } from '../app/process';
 import { compact, formatValue, rowUnit } from './format';
 import { derivedText } from './words';
 
-/** the line and fill of a section colour (app/statements.ts `color`) in each theme */
-const COLORS: Record<string, { dark: { line: string; fill: string }; light: { line: string; fill: string } }> = {
-  emerald: { dark: { line: '#34d399', fill: 'rgba(52,211,153,0.15)' }, light: { line: '#059669', fill: 'rgba(5,150,105,0.12)' } },
-  blue: { dark: { line: '#60a5fa', fill: 'rgba(96,165,250,0.15)' }, light: { line: '#2563eb', fill: 'rgba(37,99,235,0.12)' } },
-  purple: { dark: { line: '#c084fc', fill: 'rgba(192,132,252,0.15)' }, light: { line: '#7c3aed', fill: 'rgba(124,58,237,0.12)' } },
-  amber: { dark: { line: '#fbbf24', fill: 'rgba(251,191,36,0.15)' }, light: { line: '#d97706', fill: 'rgba(217,119,6,0.12)' } },
+/** the section colours (app/statements.ts `color`) of the charts; their values per theme are CSS variables (index.css
+ * --chart-*), so a theme switch recolours the charts without drawing them again (U29, U35) */
+const COLORS = ['emerald', 'blue', 'purple', 'amber'];
+export const chartColor = (color: string): { line: string; fill: string } => {
+  const c = COLORS.indexOf(color) >= 0 ? color : 'emerald';
+  return { line: `var(--chart-${c})`, fill: `var(--chart-${c}-fill)` };
 };
-export const chartColor = (color: string, dark: boolean) => (COLORS[color] ?? COLORS.emerald!)[dark ? 'dark' : 'light'];
 
 const BOX = 'bg-white/60 border-slate-200 dark:bg-slate-900/50 dark:border-slate-700/30';
 const NAME = 'text-slate-600 dark:text-slate-400';
@@ -131,16 +130,16 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
               </text>
             </g>
           ))}
-          <polygon points={area} fill={color.fill} />
+          <polygon points={area} style={{ fill: color.fill }} />
           {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
           <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
-          <polyline points={pts} fill="none" stroke={color.line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           {/* a derived point (Q4 as the year minus nine months) is hollow; the tip says how it was derived */}
           {valid.map((d, i) =>
             d.derived ? (
-              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill="none" stroke={color.line} strokeWidth="1.5" data-derived={d.derived} />
+              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill="none" style={{ stroke: color.line }} strokeWidth="1.5" data-derived={d.derived} />
             ) : (
-              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill={color.line} />
+              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" style={{ fill: color.line }} />
             ),
           )}
           {xLabels.map((i) => (
@@ -151,7 +150,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
           {hp && (
             <g data-crosshair>
               <line x1={xs[hover!]} x2={xs[hover!]} y1={PAD.t} y2={PAD.t + ch} stroke="currentColor" strokeOpacity="0.35" />
-              <circle cx={xs[hover!]} cy={yp(hp.value)} r="4.5" fill={color.line} />
+              <circle cx={xs[hover!]} cy={yp(hp.value)} r="4.5" style={{ fill: color.line }} />
             </g>
           )}
         </svg>

@@ -82,7 +82,13 @@ export type Processed = {
 /** a row has something to show: a value or an n/m mark in at least one column */
 export const hasValues = (series: readonly Point[] | undefined): boolean => !!series && series.some((d) => d.value != null || !!d.nm);
 
+let runs = 0;
+/** how many times the facts were processed: the render test proves the App derives it once per facts, mode and currency
+ * choice, never again for a keystroke, a panel or the theme (U34, U35) */
+export const procRuns = (): number => runs;
+
 export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string): Processed {
+  runs += 1;
   const primaryCurrency = detectPrimaryCurrency(facts, mode);
   const preference = { preferUsd, preferredCurrency: primaryCurrency };
   const ex: Record<string, any[]> = extractRows(facts, mode, preference, ticker);
