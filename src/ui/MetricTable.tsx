@@ -1,0 +1,178 @@
+/// <reference lib="esnext" />
+// The rows of a section as a table (moved out of main.tsx, UI review U34): the metric names pinned on the left, the
+// periods oldest first, the box opened at its right end (ui/TableBox.tsx). The pinned column is sized so the periods
+// next to it show whole (app/table-fit.ts): at 390 px a period half under the names read "…,345". The fit is measured
+// and written straight to the table, without a React render, after every draw, on a width change of the box, on a text
+// size step and once the font arrived
+import * as React from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { t } from '../app/i18n';
+import { textScale } from '../app/prefs';
+import type { MetricSource, Processed } from '../app/process';
+import { TTM_KEY } from '../app/quarters';
+import { endScrollLeft } from '../app/scroll-end';
+import { tableFit } from '../app/table-fit';
+import { formatValue, rowUnit } from './format';
+import type { ShownMetric } from './rows';
+import { TableBox } from './TableBox';
+import { derivedText, notMeaningfulText, revenueWarnText } from './words';
+
+// the sizes follow the text size of Settings through --scale (app/prefs.ts applyTextScale)
+const FS = 'calc(14px * var(--scale, 1))';
+const HEAD_FS = 'calc(11px * var(--scale, 1))';
+const CELL_PY = 'calc(10px * var(--scale, 1))';
+const MUTED = 'text-slate-500 dark:text-slate-400';
+const INK = 'text-slate-800 dark:text-slate-100';
+
+/** Text of a ratio cell that has no number because the ratio is not meaningful there; the tooltip says why. */
+function NotMeaningfulMark({ reason }: { reason: string }) {
+  const why = notMeaningfulText(reason);
+  return (
+    <span className="cursor-help underline decoration-dotted" title={why} aria-label={why}>
+      {t('n/m')}
+    </span>
+  );
+}
+
+/** Mark of a cell no filing reports for its own period (a Q4 as the year minus nine months, a Q4 EPS); the tooltip says how. */
+function DerivedMark({ kind }: { kind: string }) {
+  const how = derivedText(kind);
+  return (
+    <span className="absolute left-0.5 top-0 cursor-help text-[10px] opacity-60" title={how} aria-label={how} data-derived={kind}>
+      {kind === 'perShare' ? '÷' : 'Δ'}
+    </span>
+  );
+}
+
+/** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
+function RevenueWarn({ warn, unit, source }: { warn: NonNullable<ShownMetric['series'][number]['warn']>; unit: string; source?: MetricSource }) {
+  const lines = [
+    ...(warn.check ? [revenueWarnText(warn.check)] : []),
+    ...warn.otherTags.map((tag) => `${t('Another revenue tag of the same filing')}: ${tag.concept} = ${formatValue(tag.val, unit)} ${rowUnit(unit, source?.currency, null)}`),
+  ];
+  return (
+    <span className="absolute right-0.5 top-0 cursor-help text-[10px] text-amber-500" title={lines.join('\n')} aria-label={lines.join('. ')}>
+      ⚠
+    </span>
+  );
+}
+
+/** lays the table out for its box: natural widths first, then the fit of app/table-fit.ts when it scrolls sideways */
+function fitTable(table: HTMLTableElement): void {
+  const box = table.parentElement;
+  const heads = table.querySelectorAll<HTMLTableCellElement>('thead > tr:first-child > th');
+  const cols = Array.from(table.querySelectorAll('col'));
+  if (!box || heads.length < 2) return;
+  const atEnd = box.scrollLeft >= box.scrollWidth - box.clientWidth - 1;
+  table.removeAttribute('data-fit');
+  box.removeAttribute('data-fitted');
+  box.style.scrollPaddingLeft = '';
+  table.style.tableLayout = '';
+  cols.forEach((c) => (c.style.width = ''));
+  table.style.width = 'max-content';
+  const widths = Array.from(heads).map((th) => th.getBoundingClientRect().width);
+  table.style.width = '';
+  const fit = tableFit(box.clientWidth, widths[0]!, Math.max(...widths.slice(1)), widths.length - 1);
+  if (fit) {
+    table.setAttribute('data-fit', fit.wrap ? 'wrap' : 'fixed');
+    box.setAttribute('data-fitted', '');
+    table.style.tableLayout = 'fixed';
+    table.style.width = `${fit.sticky + (widths.length - 1) * fit.col}px`;
+    cols.forEach((c, i) => (c.style.width = `${i === 0 ? fit.sticky : fit.col}px`));
+    // a scroll that comes to rest lines a period up with the pinned edge (index.css, touch screens)
+    box.style.scrollPaddingLeft = `${fit.sticky}px`;
+  }
+  if (atEnd) box.scrollLeft = endScrollLeft(box.scrollWidth, box.clientWidth);
+}
+
+export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: ShownMetric[]; pd: Processed; ticker: string; headCurrency: string | null }) {
+  const pks = pd.periodKeys;
+  const table = useRef<HTMLTableElement>(null);
+  const refit = useCallback(() => {
+    if (table.current) fitTable(table.current);
+  }, []);
+  // after every draw: the language, the mode or the company may have changed a width
+  useLayoutEffect(refit);
+  useEffect(() => {
+    const box = table.current?.parentElement;
+    let width = box?.clientWidth ?? 0;
+    const seen = typeof ResizeObserver === 'undefined' || !box ? null : new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      refit();
+    });
+    if (box) seen?.observe(box);
+    // the text size is a CSS variable: measured on the next frame, after the browser applied it
+    const stop = textScale.subscribe(() => requestAnimationFrame(refit));
+    void document.fonts?.ready.then(refit);
+    return () => {
+      seen?.disconnect();
+      stop();
+    };
+  }, [refit]);
+  return (
+    <TableBox columns={`${ticker}|${pks.join(',')}`}>
+      <table ref={table} className="w-full text-sm" style={{ fontSize: FS }}>
+        <colgroup>
+          <col />
+          {pks.map((pk) => <col key={pk} />)}
+        </colgroup>
+        <thead>
+          <tr className="bg-slate-50 dark:bg-slate-800">
+            <th
+              className={`text-left px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 font-bold uppercase tracking-wide ${MUTED}`}
+              style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
+            >
+              {t('Metric')}
+            </th>
+            {pks.map((pk, j) => (
+              <th
+                key={j}
+                className={`text-right px-3 font-bold uppercase tracking-wide ${MUTED} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
+                style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
+                title={pk === TTM_KEY ? t('Trailing twelve months: the sum of the last 4 quarters') : undefined}
+                data-ttm={pk === TTM_KEY ? '' : undefined}
+              >
+                {pk === TTM_KEY ? t('TTM') : pd.getLabel(pk)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {metrics.map((m) => (
+            <tr key={m.key} className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-700/20">
+              <td
+                className={`px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}
+                style={{ paddingTop: CELL_PY, paddingBottom: CELL_PY }}
+                title={m.tip}
+                data-tip={m.tip ? '' : undefined}
+                data-pin
+              >
+                {m.label}
+                {rowUnit(m.unit, m.source?.currency, headCurrency) && (
+                  <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
+                )}
+              </td>
+              {m.series.map((d, j) => (
+                <td
+                  key={j}
+                  className={`px-3 text-right num whitespace-nowrap ${d.warn || d.derived ? 'relative' : ''} ${
+                    d.value != null && d.value < 0 ? 'text-red-600 dark:text-red-400' : INK
+                  }`}
+                  style={{ paddingTop: CELL_PY, paddingBottom: CELL_PY }}
+                  // the provenance tooltip finds the cell by these (F16)
+                  data-cell={d.value != null || d.nm ? m.key : undefined}
+                  data-col={d.value != null || d.nm ? j : undefined}
+                >
+                  {d.nm ? <NotMeaningfulMark reason={d.nm} /> : formatValue(d.value, m.unit)}
+                  {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} />}
+                  {d.derived && d.value != null && <DerivedMark kind={d.derived} />}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableBox>
+  );
+}

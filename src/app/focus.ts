@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Keyboard rules of the app, apart from the screens that use them (rules/reusable-components.md)
-// copied from accounts src/viewer/app/focus.ts, pattern no-leftover-focus (memory); only keysAfter and trackKeys so far
+// copied from accounts src/viewer/app/focus.ts, pattern no-leftover-focus (memory); keysAfter, trackKeys and trapIndex
 
 /**
  * The focus ring shows only while the keys walk the page (owner 2026-11-28: after ⤢ and Esc "I see this selection box",
@@ -29,4 +29,16 @@ export function trackKeys(doc: Document): () => void {
   doc.addEventListener('pointerdown', down, true);
   doc.addEventListener('keydown', key, true);
   return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('keydown', key, true); };
+}
+
+/**
+ * Tab and Shift+Tab inside a modal window (ui/Zoom.tsx): from the last control to the first and back, and an outside
+ * focus comes in; null = the browser's own step inside
+ */
+export function trapIndex(count: number, current: number, back: boolean): number | null {
+  if (count <= 0) return null;
+  if (current < 0) return back ? count - 1 : 0;
+  if (back && current === 0) return count - 1;
+  if (!back && current === count - 1) return 0;
+  return null;
 }

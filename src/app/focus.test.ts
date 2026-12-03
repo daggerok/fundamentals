@@ -1,10 +1,10 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// copied from accounts src/viewer/app/focus.test.ts (the keysAfter and trackKeys part), pattern no-leftover-focus
+// copied from accounts src/viewer/app/focus.test.ts (the keysAfter, trackKeys and trapIndex part), pattern no-leftover-focus
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { KEYS_ATTR, keysAfter, trackKeys } from './focus';
+import { KEYS_ATTR, keysAfter, trackKeys, trapIndex } from './focus';
 
 beforeAll(() => GlobalRegistrator.register());
 afterAll(() => GlobalRegistrator.unregister());
@@ -41,4 +41,15 @@ test('trackKeys marks <html> while the keys walk the page and stops when asked',
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
   expect(root.hasAttribute(KEYS_ATTR)).toBe(false);
   button.remove();
+});
+
+test('Tab and Shift+Tab wrap around inside a window and bring an outside focus in', () => {
+  expect(trapIndex(3, 2, false)).toBe(0);
+  expect(trapIndex(3, 0, true)).toBe(2);
+  expect(trapIndex(3, 1, false)).toBeNull();
+  expect(trapIndex(3, 1, true)).toBeNull();
+  expect(trapIndex(3, -1, false)).toBe(0);
+  expect(trapIndex(3, -1, true)).toBe(2);
+  expect(trapIndex(1, 0, false)).toBe(0);
+  expect(trapIndex(0, -1, false)).toBeNull();
 });

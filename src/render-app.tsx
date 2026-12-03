@@ -102,7 +102,7 @@ export async function renderApp(): Promise<{ unmount: () => Promise<void> }> {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   document.body.innerHTML = '';
-  const { App } = await import('./main');
+  const { App } = await import('./ui/App');
   // bun test keeps one module registry for every file: the language store was read when the first test imported it, so
   // a fresh start reads the stored language again, as a page load does
   (await import('./app/i18n')).reloadLang();
@@ -116,5 +116,5 @@ export async function renderApp(): Promise<{ unmount: () => Promise<void> }> {
 /** types nothing: the field already holds the saved ticker; presses the load button and waits for the sections */
 export async function loadSaved(): Promise<void> {
   await press(byLabel('Load company data'));
-  await until(() => document.querySelectorAll('h3').length > 0, 'the sections of the company');
+  await until(() => document.querySelectorAll('[data-card] h2').length > 0, 'the sections of the company');
 }

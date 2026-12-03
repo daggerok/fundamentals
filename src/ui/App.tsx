@@ -1,0 +1,654 @@
+/// <reference lib="esnext" />
+// The app (moved out of main.tsx, UI review U34, the accounts layout): the one-screen shell with the navbar, the
+// panels, the scrolling dashboard and the footer, the loading of the ticker list and of a company. The search field
+// (ui/TickerSearch.tsx) and the section cards (ui/Dashboard.tsx, ui/SectionCard.tsx) draw themselves; this file holds
+// the state they share
+import * as React from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lang as langStore, t } from '../app/i18n';
+import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from '../app/load-error';
+import { LAST, cacheGet, cacheSet } from '../app/cache';
+import {
+  PROXY_DATA_KEY,
+  PROXY_WWW_KEY,
+  applyTextScale,
+  loadPrefs,
+  readKey,
+  saveKey,
+  savePrefs,
+  textScale,
+  type DataSource,
+  type Mode,
+  type View,
+} from '../app/prefs';
+import { proc } from '../app/process';
+import { fiscalYearEnd } from '../app/provenance';
+import { TTM_KEY } from '../app/quarters';
+import {
+  DATA_CANDIDATES,
+  DEFAULT_DATA_PROXY,
+  DEFAULT_WWW_PROXY,
+  ProbeFailed,
+  UNIFIED,
+  WWW_CANDIDATES,
+  loadStaticFacts,
+  probe,
+  type Company,
+} from '../app/sec-client';
+import { hasInterimReports } from '../app/section-data';
+import { SEC } from '../app/statements';
+import { findTicker } from '../app/suggest';
+import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from '../data-utils';
+import { latestOnly } from '../request-guard';
+import { Banner } from './Banner';
+import { BRAND } from './brand';
+import { CellTipHost, type CellTipApi } from './CellTipHost';
+import { Dashboard } from './Dashboard';
+import { DebugBody } from './DebugPanel';
+import { formatValue, rowUnit } from './format';
+import { LangButton, LogButton, ThemeButton } from './IconButtons';
+import { Logo } from './Logo';
+import { MenuToggle, Slot, Traveler } from './MobileMenu';
+import { PeriodPills } from './PeriodPills';
+import type { CellInfo } from './ProvenanceTip';
+import { ProxyHelp } from './ProxyHelp';
+import { rowLabel, rowTip } from './rows';
+import { SettingsBody } from './SettingsPanel';
+import { SettingsResets } from './SettingsResets';
+import { SlidePanel } from './SlidePanel';
+import { TickerSearch } from './TickerSearch';
+import { PHONE_QUERY, useMedia } from './useMedia';
+import { useScrollbarRoom } from './useScrollbarRoom';
+import { useStore } from './useStore';
+import { useTheme } from './useTheme';
+import { ViewToggle } from './ViewToggle';
+import { derivedText, loadErrorText, notMeaningfulText } from './words';
+
+/** the browser's localStorage, or none in a blocked or private window */
+const storage = (): Storage | undefined => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+const REPO_URL = 'https://github.com/daggerok/fundamentals';
+/** the page title without a company (index.html) */
+const TITLE = 'SEC EDGAR Financial Dashboard';
+
+export function App() {
+  // the saved choices (app/prefs.ts), read once per mount; the theme, palette, language and proxy URLs have their own keys
+  const prefs = useMemo(() => loadPrefs(storage(), window.location), []);
+
+  // the language (app/i18n): t() reads it, this read re-renders the tree on a switch; the theme, palette, language and
+  // proxy URLs are stored when the visitor picks them, never on start, so a default that changes later reaches everyone
+  // who never picked one
+  const lang = useStore(langStore);
+  const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<LoadFailure | null>(null);
+  /** the symbol of the search that failed last: Retry asks for it again (U9) */
+  const [failed, setFailed] = useState<string | null>(null);
+  const [logs, setLogs] = useState<string[]>([]);
+  // The open panel (one at a time, like accounts): session UI only, closed after a reload
+  const [panel, setPanel] = useState<'settings' | 'debug' | null>(null);
+  const togglePanel = (which: 'settings' | 'debug') => setPanel((open) => (open === which ? null : which));
+  // the phone toolbar: its buttons fold under ☰ (ui/MobileMenu.tsx), the theme button travels between two slots
+  const phone = useMedia(PHONE_QUERY);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const themeHome = useRef<HTMLSpanElement>(null);
+  const themeAway = useRef<HTMLSpanElement>(null);
+  const [company, setCompany] = useState<any>(null);
+  /** the last company comes back from IndexedDB after the first paint (app/cache.ts); the empty text waits for it */
+  const [restoring, setRestoring] = useState(true);
+  /** the company restored from the cache: a search finds its CIK even before the ticker list arrives */
+  const restored = useRef<Company | null>(null);
+  /** the company on screen was just read from the cache: it is not written back */
+  const fromCache = useRef(false);
+  const [tickers, setTickers] = useState<any>(null);
+  const [tkL, setTkL] = useState(false);
+  const [wwwOk, setWwwOk] = useState(false);
+  const [dataOk, setDataOk] = useState(false);
+  // Configured proxy bases (editable in Settings; persisted)
+  const [wwwProxyUrl, setWwwProxyState] = useState(() => readKey(storage(), PROXY_WWW_KEY) || DEFAULT_WWW_PROXY);
+  const [dataProxyUrl, setDataProxyState] = useState(() => readKey(storage(), PROXY_DATA_KEY) || DEFAULT_DATA_PROXY);
+  const setWwwProxyUrl = (url: string) => {
+    saveKey(storage(), PROXY_WWW_KEY, url);
+    setWwwProxyState(url);
+  };
+  const setDataProxyUrl = (url: string) => {
+    saveKey(storage(), PROXY_DATA_KEY, url);
+    setDataProxyState(url);
+  };
+  /** the visitor set a proxy URL of their own: a hosted page in CACHE mode may then ask it too (U10) */
+  const proxyUrlSet = wwwProxyUrl !== DEFAULT_WWW_PROXY || dataProxyUrl !== DEFAULT_DATA_PROXY;
+  /** only a local host can run the proxies, so only there the proxy command is shown */
+  const local = isLocalHost(window.location.hostname);
+  // Last successfully probed bases (may equal configured, or a fallback candidate)
+  const [wwwBase, setWwwBase] = useState<string | null>(null);
+  const [dataBase, setDataBase] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>(prefs.mode);
+  const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
+  const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
+  const [view, setView] = useState<View>(prefs.view);
+  // light, dark or system (ui/useTheme.ts): the class on <html> is set by the boot script before the first paint and
+  // kept in step by the hook; the page colours are the classes of <body> (index.html)
+  const theme = useTheme();
+  const dark = theme.dark;
+  const [factsCache, setFactsCache] = useState<any>(null);
+  // the text size has its own store (app/prefs.ts textScale) and lives in CSS as --scale: a step in Settings draws no
+  // card again (UI review U27, U35); seeded from the saved prefs before the first paint
+  useLayoutEffect(() => {
+    textScale.set(prefs.scale);
+    applyTextScale(prefs.scale);
+  }, [prefs]);
+  // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useScrollbarRoom(scrollBox, true);
+
+  // Processed dashboard data is derived, computed once per facts, mode and currency preference.
+  const pd = useMemo(
+    () => (factsCache ? proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker) : null),
+    [factsCache, mode, preferUsd, company?.ticker],
+  );
+  const reporting: ReportingInfo | null = pd?.reporting ?? null;
+  const searchGuard = useMemo(() => latestOnly(), []);
+  // the newest fiscal year end of the company header (U4)
+  const fye = useMemo(() => (factsCache ? fiscalYearEnd(normalizeFacts(factsCache)) : null), [factsCache]);
+  useEffect(() => {
+    document.title = company?.ticker ? `${company.ticker} - ${company.title || company.ticker} - fundamentals` : TITLE;
+  }, [company?.ticker, company?.title]);
+
+  // The provenance tooltip of a table cell (F16): one element for the page (ui/CellTipHost.tsx), the sections hand it
+  // their mouse events, so a hover never re-renders the tables
+  const tipApi = useRef<CellTipApi>(null);
+
+  const log = useCallback((msg: string) => {
+    console.log(msg);
+    setLogs((p) => [...p.slice(-29), msg]);
+  }, []);
+
+  // the last company from IndexedDB (app/cache.ts): a search that began meanwhile wins over it
+  useEffect(() => {
+    const current = searchGuard.begin();
+    cacheGet(LAST)
+      .then((text) => {
+        if (!current()) return;
+        let cached: any = null;
+        try {
+          cached = JSON.parse(text || 'null');
+        } catch {
+          // a broken entry is no cache
+        }
+        if (cached?.facts && cached?.company) {
+          const comp: Company = cached.company;
+          restored.current = comp;
+          fromCache.current = true;
+          setCompany(comp);
+          setFactsCache(normalizeFacts(cached.facts));
+          setTicker(comp.ticker || prefs.ticker);
+          setDataOk(true);
+          log(`✅ Restored ${comp.ticker} (cache)`);
+        }
+      })
+      .finally(() => setRestoring(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // every change of the choices is saved at once (no beforeunload: the stored record is always current)
+  useEffect(() => {
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd });
+  }, [ticker, mode, view, dataSource, preferUsd]);
+
+  // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
+  useEffect(() => {
+    if (!company || !factsCache) return;
+    if (fromCache.current) {
+      fromCache.current = false;
+      return;
+    }
+    void cacheSet(LAST, JSON.stringify({ facts: factsCache, company }));
+  }, [company, factsCache]);
+
+  useEffect(() => {
+    // screen readers and the browser's hyphenation and translation read the page language here (U26)
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const init = async () => {
+    setTkL(true);
+    setError(null);
+    setLogs([]);
+    log('Probing www.sec.gov proxy…');
+    let probed = false;
+    try {
+      // Prefer static tickers on GitHub Pages
+      let data: any = null;
+      try {
+        const r = await fetch(staticDataUrl('company_tickers.json', document.baseURI));
+        if (r.ok) {
+          data = await r.json();
+          const n = data && typeof data === 'object' ? Object.keys(data).length : 0;
+          if (n >= 50) {
+            setTickers(data);
+            setWwwOk(true);
+            log(`✅ static tickers (${n})`);
+            setTkL(false);
+            return;
+          }
+          data = null;
+        }
+      } catch {}
+
+      // a hosted page in CACHE mode does not ask the local proxies (U10)
+      if (!shouldProbeLocal(window.location.hostname, dataSource, proxyUrlSet)) {
+        throw new Error(`static ${staticDataUrl('company_tickers.json', document.baseURI)} not available`);
+      }
+      const cands = [
+        ...new Set(
+          [wwwProxyUrl, ...WWW_CANDIDATES, ...UNIFIED].filter(Boolean) as string[],
+        ),
+      ];
+      probed = true;
+      const { base, res } = await probe(cands, '/files/company_tickers.json');
+      setWwwOk(true);
+      setWwwBase(base);
+      log(`✅ www proxy: ${base}`);
+      data = await res.json();
+      setTickers(data);
+      log(`✅ ${Object.keys(data).length} tickers`);
+    } catch (e: any) {
+      log(`❌ ${e.message}`);
+      const statuses = e instanceof ProbeFailed ? e.statuses : [];
+      setError({
+        kind: loadErrorKind({ list: true, listed: false, cacheMiss: true, probed, statuses }),
+        sym: null,
+        cik: null,
+        cacheMiss: true,
+        detail: e.message,
+      });
+      setWwwOk(false);
+    } finally {
+      setTkL(false);
+    }
+  };
+
+  useEffect(() => {
+    init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const search = async (sym: string) => {
+    // Every await below is followed by `if (!current()) return`: a newer search owns the state.
+    const current = searchGuard.begin();
+    sym = (sym || '').trim().toUpperCase();
+    // The loaded company stays on screen (dimmed) until the new one arrives, and stays after a failure (U8)
+    setError(null);
+    setFailed(null);
+    if (!sym) return;
+    // the App's symbol is what was searched last: saved in the choices, shown again by the field (ui/TickerSearch.tsx)
+    setTicker(sym);
+    // Allow refresh even while tickers still loading if we already know CIK from company/cache
+    setLoading(true);
+    setLogs([]);
+    // what happened, for the words of the Banner (app/load-error.ts)
+    let listed = true;
+    let cacheMiss = false;
+    let probed = false;
+    let empty = false;
+    let cik: string | null = null;
+    try {
+      let co: any = null;
+      if (tickers) {
+        co = findTicker(tickers, sym);
+      }
+      if (!co && company?.ticker === sym && company?.cik) {
+        co = { ticker: company.ticker, title: company.title, cik_str: Number(company.cik) };
+      }
+      const saved = restored.current;
+      if (!co && saved?.ticker === sym && saved?.cik) {
+        co = {
+          ticker: saved.ticker,
+          title: saved.title,
+          cik_str: Number(saved.cik),
+        };
+      }
+      if (!co) {
+        // CACHE may still have ./data/fundamentals/{TICKER}.json even if ticker map is stubby
+        if (dataSource === 'cache') {
+          const cachedFile = await loadStaticFacts(sym);
+          if (!current()) return;
+          if (cachedFile) {
+            setDataOk(true);
+            setWwwOk(true);
+            setFactsCache(cachedFile.facts);
+            setCompany(cachedFile.company);
+            log(`${sym} → CIK ${cachedFile.company.cik}`);
+            log(`✅ CACHE ./data/fundamentals/${sym}.json`);
+            log('✅ Done');
+            return;
+          }
+          cacheMiss = true;
+        }
+        listed = false;
+        throw new Error(`"${sym}" not found`);
+      }
+      cik = String(co.cik_str ?? co.cik).padStart(10, '0');
+      log(`${sym} → CIK ${cik}`);
+
+      // --- CACHE mode: same-origin ./data/fundamentals/{TICKER}.json (options-desk pattern) ---
+      if (dataSource === 'cache') {
+        const cachedFile = await loadStaticFacts(sym);
+        if (!current()) return;
+        if (cachedFile) {
+          setDataOk(true);
+          setWwwOk(true);
+          setFactsCache(cachedFile.facts);
+          setCompany(cachedFile.company);
+          log(`✅ CACHE ./data/fundamentals/${sym}.json`);
+          log('✅ Done');
+          return;
+        }
+        cacheMiss = true;
+        // a hosted page stops here (U10); a local one falls through to the proxy
+        if (!shouldProbeLocal(window.location.hostname, dataSource, proxyUrlSet)) {
+          throw new Error(`CACHE miss ./data/fundamentals/${sym}.json`);
+        }
+        log(`CACHE miss ./data/fundamentals/${sym}.json — trying LIVE proxy`);
+      }
+
+      // --- LIVE mode: SEC via proxy ---
+      const dataCands = [
+        ...new Set(
+          [dataProxyUrl, dataBase || '', ...DATA_CANDIDATES, ...UNIFIED].filter(
+            Boolean,
+          ) as string[],
+        ),
+      ];
+      probed = true;
+      const { base, res } = await probe(
+        dataCands,
+        `/api/xbrl/companyfacts/CIK${cik}.json`,
+      );
+      if (!current()) return;
+      setDataOk(true);
+      setDataBase(base);
+      log(`✅ data proxy: ${base}`);
+      if (wwwBase) log(`✅ www proxy: ${wwwBase}`);
+      const raw = await res.json();
+      if (!current()) return;
+      const facts = normalizeFacts(raw);
+      if (!hasUsableFacts(facts)) {
+        empty = true;
+        throw new Error('No usable fact taxonomies in companyfacts');
+      }
+      setFactsCache(facts);
+      const comp: Company = { title: co.title || raw?.entityName, cik, ticker: sym, source: 'live', updated: new Date().toISOString() };
+      setCompany(comp);
+      log('✅ Done');
+    } catch (e: any) {
+      if (!current()) return;
+      log(`❌ ${e.message}`);
+      const statuses = e instanceof ProbeFailed ? e.statuses : [];
+      setError({ kind: loadErrorKind({ listed, cacheMiss, probed, statuses, empty }), sym, cik, cacheMiss, detail: e.message });
+      // the saved company is the one still on screen: a typo must not wipe it
+      setFailed(sym);
+    } finally {
+      if (current()) setLoading(false);
+    }
+  };
+
+  // Retry repeats what failed (U9): the last failed search, or the ticker list when that is what failed
+  const retry = () => {
+    if (tickers && failed) search(failed);
+    else init();
+  };
+
+  /** what the provenance tooltip of a table cell says (F16): the row key and the column index of the cell */
+  const tipInfo = (key: string, col: number): CellInfo | null => {
+    if (!pd) return null;
+    for (const section of SEC) {
+      const computed = (section.computed || []).find((c) => c.key === key);
+      const m = computed || section.metrics.find((c) => c.key === key);
+      if (!m) continue;
+      const d = (computed ? pd.computedSeries : pd.metricSeries)[m.key]?.[col];
+      if (!d) return null;
+      const source = (computed ? pd.computedSource : pd.metricSource)[m.key];
+      const unit = rowUnit(m.unit, source?.currency, null);
+      const how = d.derived
+        ? derivedText(d.derived).replace(/^[^:]*:\s*/, '')
+        : computed
+          ? rowTip(m.key, mode) || t('computed from the rows of this column')
+          : d.periodKey === TTM_KEY
+            ? t('Trailing twelve months: the sum of the last 4 quarters')
+            : undefined;
+      return {
+        title: `${rowLabel(m.key, m.label, mode)}, ${d.periodKey === TTM_KEY ? t('TTM') : pd.getLabel(d.periodKey)}`,
+        value: d.nm ? t('n/m') : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
+        ...(d.nm ? { note: notMeaningfulText(d.nm) } : {}),
+        ...(how ? { how } : {}),
+        ...(d.src ? { prov: d.src } : {}),
+      };
+    }
+    return null;
+  };
+
+  const bg = dark ? 'bg-slate-950/95 text-slate-100' : 'bg-white/95 text-slate-900';
+  const bdr = dark ? 'border-slate-800' : 'border-slate-200';
+  const inp = `${dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-300'} ${BRAND.text}`;
+  const mt = dark ? 'text-slate-400' : 'text-slate-500';
+  const t1 = dark ? 'text-slate-100' : 'text-slate-800';
+  const t2 = dark ? 'text-slate-300' : 'text-slate-600';
+  const hR = dark ? 'hover:bg-slate-700/20' : 'hover:bg-slate-50';
+  /** Proxy health is only meaningful in LIVE mode; CACHE mutes the indicators. */
+  const proxyLive = dataSource === 'live';
+  const proxyStatusCls = (ok: boolean) =>
+    !proxyLive ? (dark ? 'text-slate-500' : 'text-slate-400') : ok ? BRAND.ok : 'text-red-500';
+  const proxyStatusLabel = (ok: boolean) =>
+    !proxyLive ? t('● n/a') : ok ? t('● online') : t('● offline');
+
+  /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
+  const interim = hasInterimReports(reporting?.availableForms);
+  const showCurrencyPreference = Boolean(pd?.primaryCurrency && pd.primaryCurrency !== 'USD');
+  const debugStatus = loading || tkL
+    ? t('Loading')
+    : error
+      ? t('Error: {detail}', { detail: error.detail.split('\n')[0] ?? '' })
+      : company && dataOk
+        ? t('Ready')
+        : t('Idle');
+
+  // one component in the toolbar and in Settings: the icon is the theme in use, the title says what a click does
+  const themeButton = <ThemeButton theme={theme} />;
+
+  return (
+    // the page is exactly one screen tall, like accounts (owner 2026-11-23 there: the footer must always be visible): the
+    // navbar on top, the footer in the bottom gutter, and only the part between them scrolls
+    <div className="flex h-dvh flex-col font-sans">
+      <div className="relative z-40 shrink-0 px-4 pt-4 lg:px-6 lg:pt-6" data-navbar>
+        {/* the navbar of the sibling apps (UI review U31, accounts ui/App.tsx): the logo left, the icon buttons right
+            (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
+            search and the period and view switches, fundamentals' own content. A phone (U1): ☰, the logo and the theme
+            button in one row, the icon buttons folded under ☰ (ui/MobileMenu.tsx), the search field on its own row and the
+            period and view on the next, right-aligned; from sm up the buttons share the logo's row, from xl up everything
+            is one row */}
+        <div className="relative">
+        <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2 sm:px-6">
+          <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
+          <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none"><Logo /></h1>
+          {phone && <Slot slot={themeHome} />}
+
+          {/* the search and the period and view switches: one row from xl up between the logo and the buttons (at lg the
+              Russian words left the search field 26 px wide), their own row below xl, the search field at least 14 rem
+              wide (the switches wrap under it first) and on a row of its own on a phone */}
+          <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-2 max-sm:mt-2 max-sm:pb-1 xl:order-none xl:w-auto xl:min-w-0 xl:flex-1 xl:flex-nowrap xl:gap-x-5">
+            <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={search} />
+
+            {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
+                the title and the accessible name */}
+            <div className="ml-auto flex flex-none items-center gap-3 max-sm:w-full max-sm:justify-end">
+              <PeriodPills mode={mode} setMode={setMode} interim={interim} />
+              <ViewToggle view={view} setView={setView} />
+            </div>
+          </div>
+
+          <div className="hidden flex-1 sm:block xl:hidden" />
+          {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
+          <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
+          <div className="flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end sm:-ml-[9px]">
+            {/* order (accounts): the log, settings, language, then the theme last on the right */}
+            <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
+            <button
+              type="button"
+              onClick={() => togglePanel('settings')}
+              title={t('Settings')}
+              aria-label={t('Settings')}
+              aria-expanded={panel === 'settings'}
+              aria-controls="settings-wrap"
+              className={`tb ${panel === 'settings' ? 'on' : ''}`}
+            >
+              ⚙️
+            </button>
+            <LangButton />
+            {phone ? <Slot slot={themeAway} /> : themeButton}
+          </div>
+          </div></div>
+        </header>
+        {phone && <Traveler away={menuOpen} home={themeHome} target={themeAway}>{themeButton}</Traveler>}
+        </div>
+      </div>
+      {/* the panels slide down OVER the page under the navbar, one open at a time; the navbar's button, ✕ and Escape close
+          them, a press on the page does not (owner 2026-12-03) */}
+      <SlidePanel
+        id="settings-wrap"
+        open={panel === 'settings'}
+        title={t('Settings')}
+        onClose={() => setPanel(null)}
+        tools={
+          <SettingsResets />
+        }
+      >
+        <SettingsBody
+          mt={mt}
+          t1={t1}
+          t2={t2}
+          inp={inp}
+          bdr={bdr}
+          hR={hR}
+          theme={theme}
+          dataSource={dataSource}
+          setDataSource={setDataSource}
+          showCurrencyPreference={showCurrencyPreference}
+          preferUsd={preferUsd}
+          setPreferUsd={setPreferUsd}
+          proxyStatusCls={proxyStatusCls}
+          proxyStatusLabel={proxyStatusLabel}
+          wwwOk={wwwOk}
+          dataOk={dataOk}
+          wwwProxyUrl={wwwProxyUrl}
+          setWwwProxyUrl={setWwwProxyUrl}
+          dataProxyUrl={dataProxyUrl}
+          setDataProxyUrl={setDataProxyUrl}
+          wwwBase={wwwBase}
+          dataBase={dataBase}
+          company={company}
+          local={local}
+          onProxyRetry={() => {
+            setWwwOk(false);
+            setDataOk(false);
+            init();
+          }}
+        />
+      </SlidePanel>
+      <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
+        <DebugBody
+          mt={mt}
+          t1={t1}
+          t2={t2}
+          bdr={bdr}
+          dark={dark}
+          error={error}
+          loading={loading}
+          tkL={tkL}
+          debugStatus={debugStatus}
+          company={company}
+          ticker={ticker}
+          dataSource={dataSource}
+          mode={mode}
+          pd={pd}
+          preferUsd={preferUsd}
+          reporting={reporting}
+          proxyStatusCls={proxyStatusCls}
+          proxyStatusLabel={proxyStatusLabel}
+          wwwOk={wwwOk}
+          dataOk={dataOk}
+          wwwBase={wwwBase}
+          dataBase={dataBase}
+          wwwProxyUrl={wwwProxyUrl}
+          dataProxyUrl={dataProxyUrl}
+          logs={logs}
+        />
+      </SlidePanel>
+
+      {/* the scrolling part: the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable),
+          so the cards end on the navbar's line with or without a scrollbar, the bar in the middle of the gutter (accounts
+          app/scrollbar-room.ts); the cards start one gutter below the navbar and end one gutter above the bottom, where the
+          footer sits */}
+      <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
+        <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
+        {error && (
+          <Banner>
+            <div className="flex flex-col gap-2" data-load-error={error.kind}>
+              <div className="flex items-start gap-2">
+                <span className="flex-shrink-0">✕</span>
+                <span className="flex-1 min-w-0 break-words">
+                  {loadErrorText(error)}{' '}
+                  {error.kind === 'not-cached' && error.cik && (
+                    <a href={edgarUrl(error.cik)} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                      {t('Its filings on SEC EDGAR')}
+                    </a>
+                  )}
+                  {error.kind !== 'not-cached' && error.kind !== 'unknown-ticker' && (
+                    <span className="opacity-70">{t('The details are in Debug.')}</span>
+                  )}
+                </span>
+              </div>
+              {error.kind === 'proxy-down' && local && (
+                <div className="pl-5">
+                  <ProxyHelp codeClass={dark ? BRAND.mono : 'bg-rose-100 text-rose-800'} />
+                </div>
+              )}
+              <div className="pl-5">
+                <button type="button" onClick={retry} className="text-xs hover:underline font-semibold">
+                  {t('Retry')}
+                </button>
+              </div>
+            </div>
+          </Banner>
+        )}
+
+        {company && pd && (
+          // the company on screen stays while another loads or after it failed, dimmed (U8, U13)
+          <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} dark={dark} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
+        )}
+
+        {company && pd && (
+          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
+        )}
+
+        {!company && !loading && !restoring && tickers && (
+          <div className={`text-center py-20 ${mt}`}>{t('Enter a ticker (AAPL, MSFT, NVDA…)')}</div>
+        )}
+        </div>
+      </div>
+      {/* always in sight, centred in the bottom gutter (16 px, 24 px from lg), the accounts footer */}
+      <footer className="flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">
+          daggerok &copy; {new Date().getFullYear()}
+        </a>
+      </footer>
+    </div>
+  );
+}
+

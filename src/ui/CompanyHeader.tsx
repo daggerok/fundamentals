@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 // The company header above the sections (UI review U4, financial review F16 and F18): which company, ticker, CIK, fiscal
 // year end, currency, where the numbers come from (CACHE or LIVE) and when they were fetched, and a link to the
-// company's filings on EDGAR. A card like the section cards (the accounts card look, accounts-playbook.md); the h2 is
+// company's filings on EDGAR. A card like the section cards (.card, the accounts card look); the h2 is
 // the page's company title
 import * as React from 'react';
 import { t } from '../app/i18n';
@@ -16,7 +16,6 @@ export const CompanyHeader = ({
   filingsUrl,
   lang,
   dark,
-  card,
 }: {
   company: Company;
   /** the newest fiscal year end, YYYY-MM-DD (app/provenance.ts fiscalYearEnd) */
@@ -27,13 +26,11 @@ export const CompanyHeader = ({
   /** the language of the month name */
   lang: 'en' | 'ru';
   dark: boolean;
-  /** the class of the section cards */
-  card: string;
 }) => {
   const source = company.source;
   const when = company.updated ? stamp(company.updated) : null;
   return (
-    <section className={`${card} border rounded-xl shadow-lg px-4 py-3`} aria-labelledby="company-title" data-company-header>
+    <section className="card" aria-labelledby="company-title" data-company-header>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id="company-title" className="text-lg font-bold leading-tight min-w-0 break-words">
           {company.title}

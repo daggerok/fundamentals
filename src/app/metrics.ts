@@ -3,7 +3,7 @@
 // the values of a column. A ratio whose denominator is missing has no value; at or below zero it is not meaningful
 // (n/m) and `nm` says why. Banks and brokers: the industrial ratios are n/m (isBankFacts).
 
-/** Why a cell shows n/m instead of a number; the tooltip text is `nm.<reason>` of the texts in main.tsx. */
+/** Why a cell shows n/m instead of a number; the tooltip text is `nm.<reason>` of the texts (ui/words.ts). */
 export type MetricNm =
   | 'negativeEquity'
   | 'negativeBase'

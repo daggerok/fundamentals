@@ -5,7 +5,7 @@
 // avg = сред. Kept as is: CACHE, LIVE, TTM, EPS, CF, FCF, EBITDA, CAGR, ROE, ROA, DSO, DIO, DPO, SBC, CapEx, SEC,
 // EDGAR, IFRS, US-GAAP, 10-K, 20-F, 6-K, tickers. Address: informal «ты» (Введи, Подожди, Запусти), one form in the whole app (pattern i18n-en-ru; i18n.test.ts rejects «вы» forms)
 export const RU: Record<string, string> = {
-  // main.tsx
+  // ui/App.tsx and the dashboard cards
   TTM: 'TTM',
   avg: 'сред.',
   'Net income of the last 4 quarters over the average of the opening and closing balance': 'Чистая прибыль 4 последних кварталов к среднему балансу на начало и конец периода',
@@ -108,6 +108,7 @@ export const RU: Record<string, string> = {
   'Color palette': 'Цветовая палитра',
   // ui/ProvenanceTip.tsx
   Close: 'Закрыть',
+  'Open big': 'Открыть крупно',
   Derived: 'Расчёт',
   Value: 'Значение',
   reported: 'из отчёта',

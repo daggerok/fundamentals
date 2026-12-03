@@ -1,0 +1,20 @@
+/// <reference lib="esnext" />
+// Line icons for the card corners (owner 2026-11-24 in accounts: the ⤢ glyph was too small, then a bit too big): an
+// 18 px box whose drawing (13.5 px) is as tall as the capitals of a card title; the text colour
+// copied from accounts src/viewer/ui/icons.tsx, pattern cards (ExpandIcon, CloseIcon, CORNER_BUTTON; the other icons are
+// accounts-only)
+import * as React from 'react';
+
+const svg = (children: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-[18px]" aria-hidden>{children}</svg>
+);
+export const ExpandIcon = () => svg(<><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></>);
+export const CloseIcon = () => svg(<path d="M18 6 6 18M6 6l12 12" />);
+
+// the corner icon (owner 2026-11-24: "same spacing" as the title): measured live, the title's first letter starts 26 px
+// from the left and 28 px from the top of the card. The drawing keeps 2.25 px inside its 18 px box and the button 4 px
+// of padding, so the right margin of -5px lands the drawing 26 px from the right; centred on the title's line it starts
+// 28 px from the top. No background on hover, only the colour, so it reads as an icon, not a button. On a touch screen
+// its invisible hit area is 44 px tall (index.css .hit), the 26 px button was easy to miss
+// no focus box on an icon, ever (owner 2026-12-01: "do not select like so any icons"): the keys see the focus as the brand colour
+export const CORNER_BUTTON = 'hit [--hit-y:9px] -my-1 -ml-1 -mr-[5px] grid flex-none place-items-center p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:text-white';
