@@ -38,6 +38,12 @@ const list = () => document.getElementById(field().getAttribute('aria-controls')
 const options = () => Array.from(list().querySelectorAll<HTMLElement>('[role="option"]'));
 const active = () => field().getAttribute('aria-activedescendant');
 const status = () => document.querySelector('[role="status"]')!;
+// the start gives the focus to the load button 50 ms after the first draw (ui/TickerSearch.tsx): waited for, so it does
+// not take the focus from the field in the middle of a test (a slow CI run did)
+const startFocus = async () => {
+  const { byLabel, until } = await kit();
+  await until(() => document.activeElement === byLabel('Load company data'), 'the focus on the load button after the start');
+};
 const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
 
 test('the ticker field is a combobox: Down and Up move the active option, Enter loads it, Escape closes the list', async () => {
@@ -46,6 +52,7 @@ test('the ticker field is a combobox: Down and Up move the active option, Enter 
   // the published cache, as on the Pages site (no proxy runs in a test)
   savePrefs({ dataSource: 'cache' });
   unmount = (await renderApp()).unmount;
+  await startFocus();
   expect(field().getAttribute('aria-expanded')).toBe('false');
   expect(field().getAttribute('aria-autocomplete')).toBe('list');
   expect(list().getAttribute('role')).toBe('listbox');
@@ -93,6 +100,7 @@ test('a press on an option loads it; the list closes when the focus leaves the f
   stubFetch();
   savePrefs({ dataSource: 'cache' });
   unmount = (await renderApp()).unmount;
+  await startFocus();
   field().focus();
   await typeTicker('AAP');
   const { act } = await import('react');
