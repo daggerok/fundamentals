@@ -36,7 +36,6 @@ import { TTM_KEY, chartPoints } from './app/quarters';
 import { hasValues, proc, type MetricSource } from './app/process';
 import {
   LANG_KEY,
-  PALETTE_KEY,
   PROXY_DATA_KEY,
   PROXY_WWW_KEY,
   loadPrefs,
@@ -57,6 +56,7 @@ import { revealScrollbars } from './ui/scrollbars';
 import { SEC, TTM_RATIOS } from './app/statements';
 import { findTicker, stepIndex, suggestions } from './app/suggest';
 import { SettingsBody } from './ui/SettingsPanel';
+import { BRAND } from './ui/brand';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
 import { MenuToggle, Slot, Traveler } from './ui/MobileMenu';
@@ -68,78 +68,6 @@ import type { CellInfo } from './ui/ProvenanceTip';
 import { CellTipHost, type CellTipApi } from './ui/CellTipHost';
 
 export type Language = 'en' | 'ru';
-
-/**
- * Shared color palettes across daggerok apps (fundamentals + options-desk).
- * Each product keeps its native default; the other palette is selectable so a
- * future merge ships with both UIs already consistent.
- *  - fundamentals → Emerald Ledger (emerald accents, slate-950 dark surface)
- *  - options-desk → Indigo Desk     (indigo accents, slate-900 dark surface)
- */
-type ColorThemeId = 'fundamentals' | 'options-desk';
-const DEFAULT_COLOR_THEME: ColorThemeId = 'fundamentals';
-
-export type AccentPalette = {
-  btn: string;
-  pillActive: string;
-  focusBorder: string;
-  accentInput: string;
-  textDark: string;
-  textLight: string;
-  textSoftDark: string;
-  textSoftLight: string;
-  chipActiveDark: string;
-  chipActiveLight: string;
-  monoBlockDark: string;
-  monoBlockLight: string;
-  statusOk: string;
-  dotOnDark: string;
-  dotOnLight: string;
-  sun: string;
-};
-
-const ACCENT: Record<ColorThemeId, AccentPalette> = {
-  fundamentals: {
-    btn: 'bg-emerald-500 hover:bg-emerald-400',
-    pillActive: 'bg-emerald-500 text-white shadow-sm',
-    focusBorder: 'focus:border-emerald-500',
-    accentInput: 'accent-emerald-500',
-    textDark: 'text-emerald-400',
-    textLight: 'text-emerald-700',
-    textSoftDark: 'text-emerald-300',
-    textSoftLight: 'text-emerald-700',
-    chipActiveDark: 'bg-slate-700 text-emerald-400',
-    chipActiveLight: 'bg-slate-200 text-emerald-700',
-    monoBlockDark: 'bg-slate-900 text-emerald-300',
-    monoBlockLight: 'bg-slate-50 text-emerald-700',
-    statusOk: 'text-emerald-500',
-    dotOnDark: 'bg-emerald-500',
-    dotOnLight: 'bg-emerald-600',
-    sun: 'text-yellow-400',
-  },
-  'options-desk': {
-    btn: 'bg-indigo-600 hover:bg-indigo-500',
-    pillActive: 'bg-indigo-600 text-white shadow-sm',
-    focusBorder: 'focus:border-indigo-500',
-    accentInput: 'accent-indigo-600',
-    textDark: 'text-indigo-400',
-    textLight: 'text-indigo-700',
-    textSoftDark: 'text-indigo-300',
-    textSoftLight: 'text-indigo-700',
-    chipActiveDark: 'bg-slate-700 text-indigo-400',
-    chipActiveLight: 'bg-slate-200 text-indigo-700',
-    monoBlockDark: 'bg-slate-900 text-indigo-300',
-    monoBlockLight: 'bg-slate-50 text-indigo-700',
-    statusOk: 'text-indigo-500',
-    dotOnDark: 'bg-indigo-500',
-    dotOnLight: 'bg-indigo-600',
-    sun: 'text-yellow-400',
-  },
-};
-
-function normalizeColorTheme(v: unknown): ColorThemeId {
-  return v === 'options-desk' ? 'options-desk' : DEFAULT_COLOR_THEME;
-}
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
@@ -183,10 +111,6 @@ const translations: Record<Language, Record<string, string>> = {
     'settings.data': 'Data & proxy',
     'settings.debug': 'Debug',
     'settings.theme': 'Theme',
-    'settings.colorTheme': 'Color palette',
-    'settings.colorTheme.hint': 'Shared with Options Desk for a consistent merge-ready UI.',
-    'colorTheme.fundamentals': 'Emerald Ledger',
-    'colorTheme.options-desk': 'Indigo Desk',
     'settings.lang': 'Language',
     'settings.view': 'View',
     'settings.mode': 'Period',
@@ -416,10 +340,13 @@ const translations: Record<Language, Record<string, string>> = {
     'settings.data': 'Данные и прокси',
     'settings.debug': 'Отладка',
     'settings.theme': 'Тема',
-    'settings.colorTheme': 'Цветовая палитра',
-    'settings.colorTheme.hint': 'Общая с Options Desk — единый UI при будущем слиянии.',
-    'colorTheme.fundamentals': 'Изумрудный Ledger',
-    'colorTheme.options-desk': 'Индиго Desk',
+    'Color palette': 'Цветовая палитра',
+    'Emerald Ledger': 'Изумрудный Ledger',
+    'Indigo Desk': 'Индиго Desk',
+    'Ocean blue': 'Синий океан',
+    'Green accents, the default': 'Зелёные акценты, по умолчанию',
+    'Deep indigo accents': 'Глубокие акценты индиго',
+    'Bright blue accents': 'Яркие синие акценты',
     'settings.lang': 'Язык',
     'settings.view': 'Вид',
     'settings.mode': 'Период',
@@ -909,12 +836,6 @@ export function App() {
   // kept in step by the hook; the page colours are the classes of <body> (index.html)
   const theme = useTheme();
   const dark = theme.dark;
-  // fundamentals-palette holds green or indigo, the names of the palette PR; until then they draw Emerald Ledger or Indigo Desk
-  const [colorTheme, setColorThemeState] = useState<ColorThemeId>(() => (readKey(storage(), PALETTE_KEY) === 'indigo' ? 'options-desk' : 'fundamentals'));
-  const setColorTheme = (id: ColorThemeId) => {
-    saveKey(storage(), PALETTE_KEY, id === 'options-desk' ? 'indigo' : 'green');
-    setColorThemeState(id);
-  };
   const [factsCache, setFactsCache] = useState<any>(null);
   const [sug, setSug] = useState<any[]>([]);
   const [showSug, setShowSug] = useState(false);
@@ -994,10 +915,6 @@ export function App() {
     // screen readers and the browser's hyphenation and translation read the page language here (U26)
     document.documentElement.lang = lang;
   }, [lang]);
-
-  useEffect(() => {
-    document.documentElement.dataset.palette = colorTheme;
-  }, [colorTheme]);
 
   // After tickers load, enable load button focus if input already has a symbol
   useEffect(() => {
@@ -1308,22 +1225,12 @@ export function App() {
     return null;
   };
 
-  const a = ACCENT[colorTheme];
-  const bg =
-    colorTheme === 'fundamentals'
-      ? dark
-        ? 'bg-slate-950/95 text-slate-100'
-        : 'bg-white/95 text-slate-900'
-      : dark
-        ? 'bg-slate-900/95 text-slate-100'
-        : 'bg-white/95 text-slate-900';
+  const bg = dark ? 'bg-slate-950/95 text-slate-100' : 'bg-white/95 text-slate-900';
   const bdr = dark ? 'border-slate-800' : 'border-slate-200';
   const card = dark
     ? 'bg-slate-800 border-slate-600 text-slate-100'
     : 'bg-white border-slate-200 text-slate-900 shadow-sm';
-  const inp = dark
-    ? `bg-slate-800 border-slate-700 ${a.textDark}`
-    : `bg-slate-50 border-slate-300 ${a.textLight}`;
+  const inp = `${dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-300'} ${BRAND.text}`;
   const mt = dark ? 'text-slate-400' : 'text-slate-500';
   const t1 = dark ? 'text-slate-100' : 'text-slate-800';
   const t2 = dark ? 'text-slate-300' : 'text-slate-600';
@@ -1333,12 +1240,12 @@ export function App() {
   const sugBg = dark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-lg';
   const sugH = dark ? 'bg-slate-700' : 'bg-slate-100';
   const sugH2 = dark ? 'hover:bg-slate-700/50' : 'hover:bg-slate-50';
-  const dotOn = dark ? a.dotOnDark : a.dotOnLight;
+  const dotOn = BRAND.dot;
   const dotOff = dark ? 'bg-slate-600' : 'bg-slate-300';
   /** Proxy health is only meaningful in LIVE mode; CACHE mutes the indicators. */
   const proxyLive = dataSource === 'live';
   const proxyStatusCls = (ok: boolean) =>
-    !proxyLive ? (dark ? 'text-slate-500' : 'text-slate-400') : ok ? a.statusOk : 'text-red-500';
+    !proxyLive ? (dark ? 'text-slate-500' : 'text-slate-400') : ok ? BRAND.ok : 'text-red-500';
   const proxyStatusLabel = (ok: boolean) =>
     !proxyLive ? '● n/a' : ok ? '● online' : '● offline';
 
@@ -1395,7 +1302,7 @@ export function App() {
                 placeholder={t('search.placeholder', lang)}
                 title={t('tip.search', lang)}
                 aria-label={t('tip.search', lang)}
-                className={`w-full ${inp} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${a.focusBorder} transition-colors uppercase`}
+                className={`w-full ${inp} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${BRAND.focusBorder} transition-colors uppercase`}
                 disabled={!tickers}
               />
               {showSug && sug.length > 0 && (
@@ -1414,9 +1321,7 @@ export function App() {
                       }`}
                     >
                       <span
-                        className={`font-mono font-bold text-sm w-14 flex-shrink-0 ${
-                          dark ? a.textDark : a.textLight
-                        }`}
+                        className={`font-mono font-bold text-sm w-14 flex-shrink-0 ${BRAND.text}`}
                       >
                         {s.ticker}
                       </span>
@@ -1439,7 +1344,7 @@ export function App() {
               disabled={loading || !tickers}
               title={t('tip.load', lang)}
               aria-label={t('tip.load', lang)}
-              className={`flex-shrink-0 flex items-center ${a.btn} text-white font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
+              className={`flex-shrink-0 flex items-center ${BRAND.btn} font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
             >
               {loading ? (
                 <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
@@ -1474,7 +1379,6 @@ export function App() {
                   options={modeOptions}
                   onChange={(k) => setMode(k as Mode)}
                   dark={dark}
-                  accent={a}
                   title={t('tip.mode', lang)}
                 />
               </div>
@@ -1489,7 +1393,6 @@ export function App() {
                   ]}
                   onChange={(k) => setView(k as View)}
                   dark={dark}
-                  accent={a}
                   title={t('tip.view', lang)}
                 />
               </div>
@@ -1555,7 +1458,6 @@ export function App() {
                   ]}
                   onChange={(k) => setDataSource(k as DataSource)}
                   dark={dark}
-                  accent={a}
                   title={`${t('tip.source', lang)}: ${t(`source.${dataSource}.hint`, lang)}`}
                 />
               </div>
@@ -1573,7 +1475,6 @@ export function App() {
                   ]}
                   onChange={(k) => setLang(k as Language)}
                   dark={dark}
-                  accent={a}
                   title={t('tip.lang', lang)}
                 />
               </div>
@@ -1628,11 +1529,8 @@ export function App() {
             inp={inp}
             bdr={bdr}
             hR={hR}
-            a={a}
             dark={dark}
             themeButton={themeButton}
-            colorTheme={colorTheme}
-            setColorTheme={(id) => setColorTheme(normalizeColorTheme(id))}
             view={view}
             setView={setView}
             mode={mode}
@@ -1683,7 +1581,6 @@ export function App() {
             t1={t1}
             t2={t2}
             bdr={bdr}
-            a={a}
             dark={dark}
             error={error}
             loading={loading}
@@ -1729,7 +1626,7 @@ export function App() {
               </div>
               {error.kind === 'proxy-down' && local && (
                 <div className="pl-5">
-                  <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? a.monoBlockDark : 'bg-rose-100 text-rose-800'} />
+                  <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? BRAND.mono : 'bg-rose-100 text-rose-800'} />
                 </div>
               )}
               <div className="pl-5">

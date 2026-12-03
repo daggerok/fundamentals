@@ -168,7 +168,7 @@ test('in CACHE mode the proxy dots are muted and every proxy status says n/a', a
   dotClasses().forEach((c) => {
     expect(c).toContain('bg-slate-400/50');
     expect(c).not.toContain('bg-red-500');
-    expect(c).not.toMatch(/bg-(emerald|indigo)-/);
+    expect(c).not.toContain('bg-[var(--brand-ring)]');
   });
   await press(gear());
   expect(statusTexts()).toEqual(['● n/a', '● n/a']);
@@ -181,7 +181,7 @@ test('in LIVE mode the dots and the labels say online or offline', async () => {
   expect(dots().getAttribute('data-proxy-indicators')).toBe('live');
   // the ticker list came from the static file (www ok), no company loaded through the data proxy yet (offline)
   const [www, data] = dotClasses();
-  expect(www).toMatch(/bg-(emerald|indigo)-/);
+  expect(www).toContain('bg-[var(--brand-ring)]');
   expect(data).toContain('bg-red-500');
   await press(gear());
   expect(statusTexts()).toEqual(['● online', '● offline']);

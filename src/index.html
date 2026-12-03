@@ -6,13 +6,17 @@
     <meta name="color-scheme" content="light dark" />
     <title>SEC EDGAR Financial Dashboard</title>
     <script id="theme-boot">
-      // No flash: set .dark before the first paint. Same logic as shared/theme (src/theme-inline.test.ts). The earlier
-      // sec-dash-prefs is read once more here: the bundle moves it (app/migrate.ts) only after this paint
+      // No flash: set .dark and the color palette before the first paint. Same logic as shared/theme
+      // (src/theme-inline.test.ts). The earlier sec-dash-prefs is read once more here: the bundle moves it (app/migrate.ts)
+      // only after this paint
       (function () {
+        var o = null;
+        try { o = JSON.parse(localStorage.getItem('sec-dash-prefs') || 'null'); } catch (e) {}
         var m = 'system';
         try {
           var v = localStorage.getItem('fundamentals-theme');
-          if (!v) { var o = JSON.parse(localStorage.getItem('sec-dash-prefs') || 'null'); if (o && o.dark === true) v = 'dark'; if (o && o.dark === false) v = 'light'; }
+          if (!v && o && o.dark === true) v = 'dark';
+          if (!v && o && o.dark === false) v = 'light';
           if (v === 'light' || v === 'dark' || v === 'system') m = v;
         } catch (e) {}
         var sys = false;
@@ -20,6 +24,13 @@
         var dark = m === 'system' ? sys : m === 'dark';
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.dataset.themeMode = m;
+        var p = 'green';
+        try {
+          var q = localStorage.getItem('fundamentals-palette');
+          if (!q && o && o.colorTheme === 'options-desk') q = 'indigo';
+          if (q === 'green' || q === 'indigo' || q === 'blue') p = q;
+        } catch (e) {}
+        document.documentElement.dataset.palette = p;
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">

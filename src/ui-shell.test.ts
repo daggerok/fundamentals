@@ -5,9 +5,6 @@ import { readFileSync } from 'node:fs';
 import { PROXY_COMMAND } from './app/sec-client';
 
 const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
-const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
-// the Settings body moved out of main.tsx into its panel (P2-4); its source counts as the App's for these checks
-const settings = readFileSync(new URL('./ui/SettingsPanel.tsx', import.meta.url), 'utf8');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const updateWorkflow = readFileSync(
   new URL('../.github/workflows/update-data.yml', import.meta.url),
@@ -37,21 +34,6 @@ describe('SEC cache schedule', () => {
     expect(updateWorkflow).toContain('MAX_FETCHES: "500"');
     expect(updateWorkflow).toContain('MAX_RETRIES: "2"');
     expect(updateWorkflow).toContain('REQUEST_SLEEP: "0.5"');
-  });
-});
-
-describe('color theme settings', () => {
-  test('exposes shared Emerald Ledger / Indigo Desk palettes with fundamentals default', () => {
-    expect(main).toContain("type ColorThemeId = 'fundamentals' | 'options-desk'");
-    expect(main).toContain("const DEFAULT_COLOR_THEME: ColorThemeId = 'fundamentals'");
-    expect(main).toContain('setColorTheme(normalizeColorTheme(id))');
-    expect(settings).toContain("t('settings.colorTheme', lang)");
-    expect(main).toContain("'colorTheme.fundamentals': 'Emerald Ledger'");
-    expect(main).toContain("'colorTheme.options-desk': 'Indigo Desk'");
-    expect(settings).toContain('t(`colorTheme.${colorTheme}`, lang)');
-    expect(main).toContain("dataset.palette = colorTheme");
-    expect(main).toContain("ACCENT[colorTheme]");
-    expect(css).toContain("data-palette='options-desk'");
   });
 });
 

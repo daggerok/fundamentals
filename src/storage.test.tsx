@@ -53,7 +53,8 @@ test('the earlier sec-* choices are moved once on start: language, theme, palett
   // drawn with the moved choices: Russian, light, Indigo Desk, JPM in the field
   expect(document.documentElement.lang).toBe('ru');
   expect(document.documentElement.classList.contains('dark')).toBe(false);
-  expect(document.documentElement.dataset.palette).toBe('options-desk');
+  // the palette is painted by the boot script of index.html (theme-inline.test.ts) and Settings; here its key
+  expect(localStorage.getItem('fundamentals-palette')).toBe('indigo');
   expect((document.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('JPM');
   // the load button speaks Russian now
   const load = () => byLabel('Загрузить данные компании');

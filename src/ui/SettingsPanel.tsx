@@ -1,12 +1,14 @@
 /// <reference lib="esnext" />
 // The body of the Settings panel: display, data source and the proxies (UI review U2, U3: moved unchanged out of the
-// toolbar popover into a SlidePanel). Its words and colours come as props until the i18n and theme PRs of P4 (accounts
+// toolbar popover into a SlidePanel). Its words and theme classes come as props until the i18n PR of P4 (accounts
 // playbook, section 4), the folding sections come with P4-7
 import * as React from 'react';
-import type { AccentPalette, Language } from '../main';
+import type { Language } from '../main';
 import type { DataSource, Mode, View } from '../app/prefs';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
 import { Pill, type PillOption } from './Pill';
+import { BRAND } from './brand';
+import { PalettePicker } from './PalettePicker';
 import { ProxyHelp } from './ProxyHelp';
 
 export type SettingsBodyProps = {
@@ -20,12 +22,9 @@ export type SettingsBodyProps = {
   inp: string;
   bdr: string;
   hR: string;
-  a: AccentPalette;
   dark: boolean;
   /** the theme button of the toolbar (ui/IconButtons.tsx), the same component here */
   themeButton: React.ReactNode;
-  colorTheme: string;
-  setColorTheme: (id: string) => void;
   view: View;
   setView: (view: View) => void;
   mode: Mode;
@@ -58,7 +57,7 @@ export type SettingsBodyProps = {
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, a, dark, themeButton, colorTheme, setColorTheme, view, setView, mode, setMode, modeOptions,
+  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, dark, themeButton, view, setView, mode, setMode, modeOptions,
     dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
     proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
     onProxyRetry, onClearCache } = p;
@@ -73,24 +72,9 @@ export function SettingsBody(p: SettingsBodyProps) {
           <span className={`text-xs ${t2}`}>{t('settings.theme', lang)}</span>
           {themeButton}
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`} title={t('settings.colorTheme.hint', lang)}>
-            {t('settings.colorTheme', lang)}
-          </span>
-          <Pill
-            value={colorTheme}
-            options={[
-              { k: 'fundamentals', l: '📗' },
-              { k: 'options-desk', l: '📘' },
-            ]}
-            onChange={setColorTheme}
-            dark={dark}
-            accent={a}
-            title={t('settings.colorTheme.hint', lang)}
-          />
-        </div>
-        <div className={`text-[10px] ${mt}`}>
-          {t(`colorTheme.${colorTheme}`, lang)} — {t('settings.colorTheme.hint', lang)}
+        <div className="space-y-1.5">
+          <span className={`text-xs ${t2}`}>{t('Color palette', lang)}</span>
+          <PalettePicker translate={(text) => t(text, lang)} />
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`}>{t('settings.lang', lang)}</span>
@@ -102,7 +86,6 @@ export function SettingsBody(p: SettingsBodyProps) {
             ]}
             onChange={(k) => setLang(k as Language)}
             dark={dark}
-            accent={a}
             title={t('tip.lang', lang)}
           />
         </div>
@@ -116,7 +99,6 @@ export function SettingsBody(p: SettingsBodyProps) {
             ]}
             onChange={(k) => setView(k as View)}
             dark={dark}
-            accent={a}
             title={t('tip.view', lang)}
           />
         </div>
@@ -127,7 +109,6 @@ export function SettingsBody(p: SettingsBodyProps) {
             options={modeOptions}
             onChange={(k) => setMode(k as Mode)}
             dark={dark}
-            accent={a}
             title={t('tip.mode', lang)}
           />
         </div>
@@ -143,7 +124,6 @@ export function SettingsBody(p: SettingsBodyProps) {
             ]}
             onChange={(k) => setDataSource(k as DataSource)}
             dark={dark}
-            accent={a}
             title={t('tip.source', lang)}
           />
         </div>
@@ -159,7 +139,7 @@ export function SettingsBody(p: SettingsBodyProps) {
                 type="checkbox"
                 checked={preferUsd}
                 onChange={(event) => setPreferUsd(event.target.checked)}
-                className={`h-4 w-4 ${a.accentInput} cursor-pointer`}
+                className={`h-4 w-4 ${BRAND.check} cursor-pointer`}
               />
             </label>
             <div className={`text-[10px] ${mt}`}>
@@ -208,7 +188,7 @@ export function SettingsBody(p: SettingsBodyProps) {
             spellCheck={false}
             title={t('settings.proxyWwwUrl', lang)}
             placeholder={DEFAULT_WWW_PROXY}
-            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${a.focusBorder}`}
+            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
           />
           <div className="flex items-center justify-between gap-2">
             <label className={`text-xs ${t2}`} htmlFor="proxy-data-url">
@@ -226,7 +206,7 @@ export function SettingsBody(p: SettingsBodyProps) {
             spellCheck={false}
             title={t('settings.proxyDataUrl', lang)}
             placeholder={DEFAULT_DATA_PROXY}
-            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${a.focusBorder}`}
+            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
           />
           <div className={`text-[10px] space-y-0.5 font-mono ${mt}`}>
             <div>
@@ -263,7 +243,7 @@ export function SettingsBody(p: SettingsBodyProps) {
         </div>
         {local && (
           <div className={mt}>
-            <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? a.monoBlockDark : a.monoBlockLight} />
+            <ProxyHelp label={t('proxy.actual', lang)} codeClass={BRAND.mono} />
           </div>
         )}
         <button
