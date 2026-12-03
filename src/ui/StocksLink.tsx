@@ -10,10 +10,10 @@ import { useRef, useState } from 'react';
 import { lang, t } from '../app/i18n';
 import { stocksFrame, stocksTicker, stocksUrl } from '../app/stocks';
 import { Chip } from './Chip';
-import { ExpandIcon } from './icons';
 import { useStocksCovered } from './useStocksCovered';
 import { useStore } from './useStore';
 import { Zoom } from './Zoom';
+import { ZoomButton } from './ZoomButton';
 
 export function StocksLink({ ticker }: { ticker: string | undefined }) {
   const [open, setOpen] = useState(false);
@@ -30,17 +30,13 @@ export function StocksLink({ ticker }: { ticker: string | undefined }) {
   return (
     <span className="inline-flex items-center gap-0.5" data-stocks={covered === null ? 'unknown' : 'covered'}>
       <Chip name="Stocks" value={t('scores, valuation')} href={page} title={`${tip} (${t('Open in a new tab')})`} data="stocks" />
-      <button
+      <ZoomButton
         ref={from}
-        type="button"
         className="grid place-items-center rounded-md p-1 text-slate-500 outline-none transition-colors hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:text-white"
-        title={t('Open Stocks in a window')}
-        aria-label={t('Open Stocks in a window')}
+        label={t('Open Stocks in a window')}
         onClick={() => setOpen(true)}
         data-stocks-window
-      >
-        <ExpandIcon />
-      </button>
+      />
       <Zoom
         open={open}
         title={title}

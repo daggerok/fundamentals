@@ -1,7 +1,9 @@
 /// <reference lib="esnext" />
 // One statement section as a card (UI review U34, U35): the title in the brand colour, the currency of its money rows
-// after it in a table, ⤢ to open it big (ui/Card.tsx, ui/Zoom.tsx); the body is the charts or the table of its rows and
-// the line of the rows the company does not report. A section without data keeps its head and ⤢ and says why (U12).
+// after it in a table, ⤢ to open the table big (ui/Card.tsx, ui/Zoom.tsx); the body is the charts or the table of its
+// rows and the line of the rows the company does not report. In the Charts view the card has no ⤢: each chart has its
+// own (ui/MetricChart.tsx, owner 2026-12-03: "we must have it for each individual chart but not for the card"). A
+// section without data keeps its head (and its ⤢ in the Table view) and says why (U12).
 // memo: typing in the search, a log line or an open panel draws no section again; only its own inputs do. `lang` is one
 // of them because the words come from t(). ⬇ Export in the head gives the section's table as CSV (ui/SectionExport.tsx),
 // switched off on a card with nothing to export
@@ -47,10 +49,11 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   const title = sectionTitle(section.titleKey) ?? section.title;
   const exportTool = <SectionExport sectionKey={section.titleKey} metrics={shown} pd={pd} ticker={ticker} mode={mode} />;
 
-  // a section without data keeps its head and its ⤢ (controls always shown) and says why in one line (U12)
+  // a section without data keeps its head and, in the Table view, its ⤢ (controls always shown) and says why in one
+  // line (U12)
   if (!shown.length) {
     const why = <p className={`text-sm ${MUTED}`} data-section-empty>{emptyText(emptyReason(mode, interim))}</p>;
-    return <Card id={section.titleKey} title={title} tools={exportTool} expand={why}>{why}</Card>;
+    return <Card id={section.titleKey} title={title} tools={exportTool} expand={view === 'T' ? why : undefined}>{why}</Card>;
   }
 
   // the currency of the money rows of a table, said once in the head instead of in every row (U17); a chart says its
@@ -83,7 +86,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
     </>
   );
   return (
-    <Card id={section.titleKey} title={title} lead={lead || undefined} tools={exportTool} expand={body}>
+    <Card id={section.titleKey} title={title} lead={lead || undefined} tools={exportTool} expand={view === 'T' ? body : undefined}>
       {body}
     </Card>
   );

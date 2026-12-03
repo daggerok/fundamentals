@@ -123,6 +123,8 @@ export const RU: Record<string, string> = {
   '{name}, {from} to {to}, latest {value}': '{name}, с {from} по {to}, последнее значение {value}',
   'Latest: {period}': 'Последнее: {period}',
   'Against {period}': 'По сравнению с {period}',
+  // ui/MetricChart.tsx: ⤢ of one chart, for a screen reader
+  'Open {name} big': 'Открыть крупно: {name}',
   '{n} pp': '{n} п.п.',
   Derived: 'Расчёт',
   Value: 'Значение',
