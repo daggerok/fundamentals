@@ -38,9 +38,9 @@ const open = async (ticker: string) => {
 };
 /** the cells of the row whose name starts with this text */
 const row = (name: string): string[] => {
-  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('td')?.textContent?.startsWith(name));
+  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('th')?.textContent?.startsWith(name));
   if (!tr) throw new Error(`no row ${name}`);
-  return Array.from(tr.querySelectorAll('td')).slice(1).map((td) => td.textContent ?? '');
+  return Array.from(tr.querySelectorAll('td')).map((td) => td.textContent ?? '');
 };
 const known = (cells: string[]) => cells.filter((c) => c !== '--');
 
@@ -67,14 +67,14 @@ test('negatives have an ASCII minus; the money unit is in the head and only per 
   expect(negative.length).toBeGreaterThan(0);
   negative.forEach((c) => expect(c).toMatch(/^-\d{1,3}(,\d{3})*$/));
   expect(Array.from(document.querySelectorAll('[data-section-unit]')).map((u) => u.textContent)).toEqual(['USD, millions', 'USD, millions', 'USD, millions']);
-  const names = Array.from(document.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent ?? '');
+  const names = Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent ?? '');
   expect(names).toContain('Revenue');
   expect(names).toContain('EPS diluted (USD)');
   expect(names).toContain('Net Margin');
   expect(names).toContain('Shares Outstanding (M)');
   expect(names.some((n) => n.includes('$'))).toBe(false);
   // every value cell draws with tabular figures
-  const cells = Array.from(document.querySelectorAll('tbody td')).filter((td) => td !== td.parentElement!.firstElementChild);
+  const cells = Array.from(document.querySelectorAll('tbody td'));
   expect(cells.length).toBeGreaterThan(50);
   cells.forEach((td) => expect(td.classList.contains('num')).toBe(true));
 });

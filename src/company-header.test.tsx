@@ -42,10 +42,10 @@ const open = async (ticker: string, mode: 'Y' | 'Q' = 'Y', view: 'T' | 'C' = 'T'
 const chip = (name: string) => document.querySelector<HTMLElement>(`[data-chip="${name}"]`);
 /** the cell of the row whose name starts with this text, in the column with this header */
 const cell = (name: string, column: string): HTMLElement => {
-  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('td')?.textContent?.startsWith(name));
+  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('th')?.textContent?.startsWith(name));
   if (!tr) throw new Error(`no row ${name}`);
   const heads = Array.from(tr.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent ?? '');
-  return tr.querySelectorAll<HTMLElement>('td')[heads.indexOf(column)]!;
+  return tr.children[heads.indexOf(column)] as HTMLElement;
 };
 const mouse = async (type: 'mouseover' | 'mouseout', el: Element, related: Element | null = null) => {
   const { act } = await import('react');
