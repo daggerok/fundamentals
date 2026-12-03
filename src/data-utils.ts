@@ -47,6 +47,12 @@ export type ExtractOptions = {
    * to SalesRevenueNet 82,006; FINV tags Revenues in thousands), and the largest alias wins.
    */
   totalFirst?: string[];
+  /**
+   * Take every tagged value as its absolute amount before periods and year-to-date differences
+   * are built. For payment concepts whose sign is not meaningful: IDR FY2016-FY2018, ASM and
+   * PAGS tag capital expenditure as a negative payment, and FCF = OCF - CapEx then added it.
+   */
+  absolute?: boolean;
 };
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
@@ -517,7 +523,9 @@ export function extractMetric(
     for (const concept of keys) {
       for (const [unit, rows] of Object.entries(taxonomy?.[concept]?.units || {})) {
         if (!Array.isArray(rows)) continue;
-        const supportedRows = rows.filter((row) => rowIsSupported(row, mode));
+        const supportedRows = rows
+          .filter((row) => rowIsSupported(row, mode))
+          .map((row) => (options.absolute && typeof row.val === 'number' && row.val < 0 ? { ...row, val: -row.val } : row));
         if (supportedRows.length) {
           candidates.push({ taxonomy: taxonomyName, concept, unit, rows: supportedRows });
         }
@@ -780,6 +788,99 @@ export function withGrossProfitFallback(
   return [...grossProfit, ...fallback];
 }
 
+const byPeriodKey = (rows: ExtractedFact[]) => new Map(rows.map((row) => [row._periodKey, row]));
+
+/** A row's number when it is in the given currency. */
+function amountIn(row: ExtractedFact | undefined, currency: string | null): number | undefined {
+  return row && typeof row.val === 'number' && row._currency === currency ? row.val : undefined;
+}
+
+/** The net income concept that is attributable to the parent as tagged. */
+const PARENT_NET_INCOME = 'NetIncomeLoss';
+
+/**
+ * Net income attributable to the parent where NetIncomeLoss is not tagged: ProfitLoss (which
+ * includes noncontrolling interests) minus NetIncomeLossAttributableToNoncontrollingInterest of
+ * the same period and currency, marked derived. It replaces "available to common" (after
+ * preferred dividends: OXY FY2024 2,364) and a bare ProfitLoss. Without the minority interest tag
+ * the row stays as extracted: ProfitLoss alone overstates filers with large minority interests
+ * (IBKR FY2025 4,357 vs 984, FCX FY2025 4,152 vs 2,204), so "available to common" keeps its place.
+ */
+export function withParentNetIncome(
+  netIncome: ExtractedFact[],
+  profitLoss: ExtractedFact[],
+  noncontrolling: ExtractedFact[],
+): ExtractedFact[] {
+  const total = byPeriodKey(profitLoss);
+  const minority = byPeriodKey(noncontrolling);
+  return netIncome.map((row) => {
+    if (row._concept === PARENT_NET_INCOME) return row;
+    const whole = total.get(row._periodKey);
+    const all = amountIn(whole, row._currency);
+    const minorityShare = amountIn(minority.get(row._periodKey), row._currency);
+    if (!whole || all === undefined || minorityShare === undefined) return row;
+    return {
+      ...whole,
+      val: all - minorityShare,
+      _periodLabel: row._periodLabel,
+      _fiscal: row._fiscal,
+      _concept: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest',
+      _derived: true,
+    };
+  });
+}
+
+/**
+ * Bank revenue = net interest income + noninterest income, marked derived, for a period whose
+ * revenue is missing (WFC, GS, MS, RF tag no total) or is not a reported total and is smaller
+ * (TBBK, HBAN, RF tag only fee revenue under the contract tag). A reported total (`totals`,
+ * Revenues or RevenuesNetOfInterestExpense) is never replaced. Both parts must be tagged for the
+ * period: NoninterestIncome is a bank line, so industrial filers that tag InterestIncomeExpenseNet
+ * alone are left as they are.
+ */
+export function withBankRevenue(
+  revenue: ExtractedFact[],
+  netInterest: ExtractedFact[],
+  noninterest: ExtractedFact[],
+  totals: string[],
+): ExtractedFact[] {
+  const currency = revenue[0]?._currency;
+  const other = byPeriodKey(noninterest);
+  const out = byPeriodKey(revenue);
+  for (const interest of netInterest) {
+    if (typeof interest.val !== 'number') continue;
+    if (revenue.length && interest._currency !== currency) continue;
+    const fees = amountIn(other.get(interest._periodKey), interest._currency);
+    if (fees === undefined) continue;
+    const sum = interest.val + fees;
+    if (!(sum > 0)) continue;
+    const chosen = out.get(interest._periodKey);
+    if (chosen && (totals.includes(chosen._concept) || !(typeof chosen.val === 'number' && chosen.val < sum))) continue;
+    out.set(interest._periodKey, {
+      ...interest,
+      val: sum,
+      _concept: 'InterestIncomeExpenseNet + NoninterestIncome',
+      _derived: true,
+    });
+  }
+  return [...out.values()];
+}
+
+/**
+ * D&A from its parts where only Depreciation is tagged among the D&A concepts: Depreciation plus
+ * AmortizationOfIntangibleAssets of the same period and currency, marked derived (AMD tags the
+ * amortization of acquired intangibles apart). Without the amortization tag the row stays as is.
+ */
+export function withAmortization(depreciation: ExtractedFact[], amortization: ExtractedFact[]): ExtractedFact[] {
+  const extra = byPeriodKey(amortization);
+  return depreciation.map((row) => {
+    if (row._concept !== 'Depreciation' || typeof row.val !== 'number') return row;
+    const amount = amountIn(extra.get(row._periodKey), row._currency);
+    if (amount === undefined) return row;
+    return { ...row, val: row.val + amount, _concept: 'Depreciation + AmortizationOfIntangibleAssets', _derived: true };
+  });
+}
+
 /** Why a period's revenue-based ratios are not meaningful, or null when they are. */
 export type RevenueCheck = 'belowNetIncome' | 'belowGrossProfit' | null;
 
@@ -816,24 +917,39 @@ function sameAmount(a: number | undefined, b: number | undefined): boolean {
  * Short-term borrowings: ShortTermBorrowings, else CommercialPaper, else IFRS ShorttermBorrowings.
  * They are left out when they equal LongTermDebtCurrent to the dollar: the filer tagged one line
  * twice (AMD FY2025 874 and 874, ICE FY2025 1,035 and 1,035).
+ * Aliases that only fill a gap (the Stocks tag map): LongTermDebtAndCapitalLeaseObligations is the
+ * noncurrent part when neither LongTermDebtNoncurrent nor LongTermDebt is tagged, and
+ * LongTermDebtAndCapitalLeaseObligationsCurrent the current maturities when LongTermDebtCurrent is not.
+ * Then DebtLongtermAndShorttermCombinedAmount is the whole debt, and last the note lines REITs tag
+ * (O: NotesPayable or SeniorNotes or UnsecuredDebt, plus SecuredDebt, LineOfCredit) + short-term borrowings.
  * Without any long-term part the total is unknown, not the current part alone: CVX FY2024 tags
  * only DebtCurrent and JPM only ShortTermBorrowings, which gave Debt/Equity 0.08x and 0.18x.
  */
 export function totalDebt(part: (concept: string) => number | undefined): number | null {
-  const currentMaturities = part('LongTermDebtCurrent');
+  const currentMaturities = part('LongTermDebtCurrent') ?? part('LongTermDebtAndCapitalLeaseObligationsCurrent');
   let borrowings = part('ShortTermBorrowings') ?? part('CommercialPaper') ?? part('ShorttermBorrowings') ?? 0;
   if (sameAmount(borrowings, currentMaturities)) borrowings = 0;
-  const noncurrent = part('LongTermDebtNoncurrent');
-  const current = part('DebtCurrent');
   const total = part('LongTermDebt');
+  const noncurrent =
+    part('LongTermDebtNoncurrent') ?? (total === undefined ? part('LongTermDebtAndCapitalLeaseObligations') : undefined);
+  const current = part('DebtCurrent');
   const borrowingsIfrs = part('LongtermBorrowings');
+  const combined = part('DebtLongtermAndShorttermCombinedAmount');
   let debt: number;
   if (noncurrent !== undefined && current !== undefined) debt = noncurrent + current;
   else if (noncurrent !== undefined && currentMaturities !== undefined) debt = noncurrent + currentMaturities + borrowings;
   else if (total !== undefined) debt = total + borrowings;
   else if (noncurrent !== undefined) debt = noncurrent + borrowings;
   else if (borrowingsIfrs !== undefined) debt = borrowingsIfrs + borrowings;
-  else return null;
+  else if (combined !== undefined) debt = combined;
+  else {
+    const lineOfCredit = part('LineOfCredit');
+    const notes = [part('NotesPayable') ?? part('SeniorNotes') ?? part('UnsecuredDebt'), part('SecuredDebt'), lineOfCredit];
+    const tagged = notes.filter((value): value is number => value !== undefined);
+    if (!tagged.length) return null;
+    if (sameAmount(borrowings, lineOfCredit)) borrowings = 0;
+    debt = tagged.reduce((sum, value) => sum + value, 0) + borrowings;
+  }
   return debt || null;
 }
 

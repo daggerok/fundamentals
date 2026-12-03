@@ -1,6 +1,6 @@
 // Which SEC concepts each dashboard row reads, and the rules that choose between them.
-// scripts/fundamentals-data.py KEEP_CONCEPTS keeps exactly these concepts in the static cache
-// (src/concepts-parity.test.ts checks it).
+// scripts/fundamentals-data.py KEEP_CONCEPTS keeps exactly these concepts and PART_CON in the
+// static cache (src/concepts-parity.test.ts checks it).
 import {
   type CurrencyPreference,
   type DataMode,
@@ -13,13 +13,18 @@ import {
   type ShareCheck,
   sharesAgree,
   totalDebt,
+  withAmortization,
+  withBankRevenue,
   withGrossProfitFallback,
+  withParentNetIncome,
 } from './data-utils';
 
 export const CON: Record<string, string[]> = {
   revenue: [
     'RevenueFromContractWithCustomerExcludingAssessedTax',
     'Revenues',
+    // Banks: total revenue net of interest expense
+    'RevenuesNetOfInterestExpense',
     'SalesRevenueNet',
     'SalesRevenueGoodsNet',
     'RevenueFromContractWithCustomerIncludingAssessedTax',
@@ -44,9 +49,9 @@ export const CON: Record<string, string[]> = {
   // Without NetIncomeLoss neither alias is the net income attributable to the parent:
   // "available to common" is after preferred dividends (OXY FY2024 2,364 vs ProfitLoss 3,078),
   // ProfitLoss includes noncontrolling interests (IBKR FY2025 4,357 vs 984 attributable, FCX
-  // 4,152 vs 2,204). The second error is larger and more common in the cache, so "available to
-  // common" stays first until NetIncomeLossAttributableToNoncontrollingInterest is cached and
-  // ProfitLoss minus it can be used.
+  // 4,152 vs 2,204). The second error is larger and more common, so "available to common" stays
+  // before ProfitLoss; extractRows replaces both with ProfitLoss minus
+  // NetIncomeLossAttributableToNoncontrollingInterest where that is tagged (withParentNetIncome).
   netIncome: [
     'NetIncomeLoss',
     'NetIncomeLossAvailableToCommonStockholdersBasic',
@@ -57,11 +62,14 @@ export const CON: Record<string, string[]> = {
     'EarningsPerShareDiluted',
     // IFRS
     'DilutedEarningsLossPerShare',
+    // One number for both kinds (no dilutive securities)
+    'EarningsPerShareBasicAndDiluted',
   ],
   epsBasic: [
     'EarningsPerShareBasic',
     // IFRS
     'BasicEarningsLossPerShare',
+    'EarningsPerShareBasicAndDiluted',
   ],
   ocf: [
     'NetCashProvidedByUsedInOperatingActivities',
@@ -71,18 +79,24 @@ export const CON: Record<string, string[]> = {
     'NetCashFlowsFromUsedInOperatingActivities',
     'CashGeneratedFromOperatingActivities',
   ],
+  // Absolute amounts (metricOptions): some filers tag the payment negative
   capex: [
     'PaymentsToAcquirePropertyPlantAndEquipment',
     'PaymentsForCapitalImprovements',
+    // PP&E and intangibles together (the Stocks tag map), then a PP&E line of its own
+    'PaymentsToAcquireProductiveAssets',
+    'PaymentsToAcquireOtherPropertyPlantAndEquipment',
     // IFRS
     'PurchaseOfPropertyPlantAndEquipment',
     'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
   ],
-  // The widest tag first: Depreciation alone leaves out amortization (IDR, SCHW)
+  // The widest tag first: Depreciation alone leaves out amortization (IDR, SCHW); extractRows adds
+  // AmortizationOfIntangibleAssets to Depreciation where both are tagged (withAmortization)
   depreciation: [
     'DepreciationDepletionAndAmortization',
     'DepreciationAndAmortization',
     'DepreciationAmortizationAndAccretionNet',
+    'DepreciationAmortizationAndOther',
     'Depreciation',
     // IFRS
     'DepreciationAndAmortisationExpense',
@@ -125,9 +139,17 @@ export const CON: Record<string, string[]> = {
     'LongTermDebtCurrent',
     'CommercialPaper',
     'ShorttermBorrowings',
+    // with finance leases
+    'LongTermDebtAndCapitalLeaseObligationsCurrent',
   ],
   // LongTermDebt includes the current maturities, so the noncurrent part comes first
-  longTermDebt: ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongtermBorrowings'],
+  longTermDebt: [
+    'LongTermDebtNoncurrent',
+    'LongTermDebt',
+    'LongtermBorrowings',
+    // noncurrent, with finance leases
+    'LongTermDebtAndCapitalLeaseObligations',
+  ],
   inventory: ['InventoryNet', 'Inventories'],
   receivables: [
     'AccountsReceivableNetCurrent',
@@ -155,6 +177,23 @@ export const CON: Record<string, string[]> = {
 };
 
 /**
+ * Concepts that are not rows of their own. The rules of extractRows and totalDebt read them, the
+ * last group is kept in the cache for rows to come (F15: SBC-adjusted FCF, interest coverage).
+ */
+export const PART_CON: Record<string, string[]> = {
+  profitLoss: ['ProfitLoss'],
+  noncontrollingNetIncome: ['NetIncomeLossAttributableToNoncontrollingInterest'],
+  netInterestIncome: ['InterestIncomeExpenseNet'],
+  noninterestIncome: ['NoninterestIncome'],
+  amortization: ['AmortizationOfIntangibleAssets'],
+  debt: ['DebtLongtermAndShorttermCombinedAmount', 'NotesPayable', 'SeniorNotes', 'UnsecuredDebt', 'SecuredDebt', 'LineOfCredit'],
+  notReadYet: ['ShareBasedCompensation', 'InterestExpense'],
+};
+
+/** Every concept the static cache keeps (KEEP_CONCEPTS of scripts/fundamentals-data.py). */
+export const KEPT_CONCEPTS: string[] = [...new Set([...Object.values(CON), ...Object.values(PART_CON)].flat())].sort();
+
+/**
  * Revenue concepts of one filing compete as totals (`maxOf`).
  * RevenueFromContractWithCustomerIncludingAssessedTax stays out: it adds excise taxes
  * (PM, STZ report net revenues without them), so it is used only when nothing else is tagged.
@@ -169,7 +208,7 @@ export const REVENUE_TOTALS = CON.revenue.filter(
  * Without it the largest alias of the filing is the total (ALLY: fee revenue under the contract
  * tag, the total under Revenues).
  */
-export const REVENUE_TOTAL_FIRST = ['Revenues', 'Revenue'];
+export const REVENUE_TOTAL_FIRST = ['Revenues', 'RevenuesNetOfInterestExpense', 'Revenue'];
 
 /**
  * Filers whose Revenues tag is a part, not the total: BLK tags Revenues 11,061 for FY2022 while
@@ -181,6 +220,7 @@ export const REVENUE_TOTAL_BY_TICKER: Record<string, string[]> = {
 
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
+  if (key === 'capex') return { absolute: true };
   if (key !== 'revenue') return {};
   return {
     maxOf: REVENUE_TOTALS,
@@ -188,7 +228,12 @@ export function metricOptions(key: string, ticker?: string | null): ExtractOptio
   };
 }
 
-/** Every dashboard row of one company, with gross profit falling back to revenue minus cost. */
+/**
+ * Every dashboard row of one company. Rules on top of the concept order, each a no-op when its
+ * part is not tagged: net income attributable to the parent from ProfitLoss minus minority
+ * interest, bank revenue from net interest and noninterest income, D&A from depreciation plus
+ * amortization, and gross profit as revenue minus cost.
+ */
 export function extractRows(
   facts: any,
   mode: DataMode,
@@ -199,12 +244,16 @@ export function extractRows(
   for (const [key, concepts] of Object.entries(CON)) {
     rows[key] = extractMetric(facts, concepts, mode, preference, metricOptions(key, ticker));
   }
+  const part = (key: string) => extractMetric(facts, PART_CON[key], mode, preference);
+  rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), part('noncontrollingNetIncome'));
+  rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
+  rows.depreciation = withAmortization(rows.depreciation, part('amortization'));
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
   return rows;
 }
 
 /** Debt concepts read one by one: totalDebt() combines them without double counting. */
-export const DEBT_PARTS = [...CON.longTermDebt, ...CON.shortTermDebt];
+export const DEBT_PARTS = [...CON.longTermDebt, ...CON.shortTermDebt, ...PART_CON.debt];
 
 /** Each concept extracted on its own (no fallback between them), keyed by concept. */
 export function extractParts(

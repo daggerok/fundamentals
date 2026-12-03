@@ -137,7 +137,7 @@ describe('revenue below net income or gross profit hides revenue-based ratios (F
   });
 });
 
-describe('net income stays attributable to the parent (F3 waits for the cache refresh)', () => {
+describe('net income stays attributable to the parent (F3)', () => {
   test('FCX and IBKR: ProfitLoss includes large noncontrolling interests, so it is not used', () => {
     const fcx = rows('FCX');
     const ibkr = rows('IBKR');
@@ -368,5 +368,30 @@ describe('share counts that do not match net income / EPS are not used for per-s
     const annual = balance('AAPL');
     if (!annual) return;
     for (const row of annual.company.sharesOut) expect(annual.shares(row._periodKey)?.count).toBe(row.val);
+  });
+});
+
+describe('CapEx is the paid amount: negative tags are taken as their absolute value (F14)', () => {
+  test('IDR FY2017 and PAGS FY2015 tag a negative payment, D 2010 Q3 had a negative year-to-date row', () => {
+    const idr = rows('IDR');
+    const pags = rows('PAGS');
+    const d = rows('D', 'Q');
+    if (!idr || !pags || !d) return;
+    expect(at(idr.capex, '2017-12-31').val).toBe(144464);
+    expect(at(pags.capex, '2015-12-31').val).toBe(3219000);
+    expect(at(d.capex, '2010-09-30').val).toBe(855000000); // was -4,163M: the 9-month total was tagged negative
+  });
+
+  test('AAPL and MSFT CapEx is unchanged', () => {
+    for (const ticker of ['AAPL', 'MSFT']) {
+      const facts = load(ticker);
+      if (!facts) continue;
+      for (const mode of ['Y', 'Q'] as DataMode[]) {
+        const now = extractRows(facts, mode, {}, ticker).capex;
+        const before = extractMetric(facts, ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsForCapitalImprovements', 'PurchaseOfPropertyPlantAndEquipment', 'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities'], mode);
+        expect(now.length).toBeGreaterThan(5);
+        expect(now.map((row) => row.val)).toEqual(before.map((row) => row.val));
+      }
+    }
   });
 });

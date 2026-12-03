@@ -12,7 +12,10 @@ import {
   periodLabels,
   staticDataUrl,
   totalDebt,
+  withAmortization,
+  withBankRevenue,
   withGrossProfitFallback,
+  withParentNetIncome,
 } from './data-utils';
 
 function loadFixture(name: string): any | null {
@@ -617,6 +620,27 @@ describe('total debt (values in $M from the cache)', () => {
     expect(totalDebt(parts({ ShortTermBorrowings: 64776 }))).toBeNull();
     expect(totalDebt(parts({ LongTermDebtCurrent: 10, CommercialPaper: 5 }))).toBeNull();
   });
+
+  test('debt with finance leases fills only a missing part (F5 aliases)', () => {
+    // noncurrent with leases + DebtCurrent, current maturities with leases + noncurrent
+    expect(totalDebt(parts({ LongTermDebtAndCapitalLeaseObligations: 100, DebtCurrent: 20 }))).toBe(120);
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 100, LongTermDebtAndCapitalLeaseObligationsCurrent: 15, ShortTermBorrowings: 5 }))).toBe(120);
+    // a tagged LongTermDebtNoncurrent, LongTermDebt or LongTermDebtCurrent keeps its place
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 90, LongTermDebtAndCapitalLeaseObligations: 100, DebtCurrent: 20 }))).toBe(110);
+    expect(totalDebt(parts({ LongTermDebt: 130, LongTermDebtAndCapitalLeaseObligations: 100, ShortTermBorrowings: 4 }))).toBe(134);
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 100, LongTermDebtCurrent: 10, LongTermDebtAndCapitalLeaseObligationsCurrent: 12 }))).toBe(110);
+  });
+
+  test('combined debt, then the note lines REITs tag, only when no long-term part exists', () => {
+    expect(totalDebt(parts({ DebtLongtermAndShorttermCombinedAmount: 500, DebtCurrent: 50 }))).toBe(500);
+    expect(totalDebt(parts({ DebtLongtermAndShorttermCombinedAmount: 500, LongTermDebt: 400 }))).toBe(400);
+    // notes (first of NotesPayable, SeniorNotes, UnsecuredDebt) + secured + line of credit + short-term borrowings
+    expect(totalDebt(parts({ NotesPayable: 300, SeniorNotes: 280, SecuredDebt: 40, LineOfCredit: 10, CommercialPaper: 5 }))).toBe(355);
+    expect(totalDebt(parts({ SeniorNotes: 280, UnsecuredDebt: 290 }))).toBe(280);
+    // a revolver tagged as both LineOfCredit and ShortTermBorrowings counts once
+    expect(totalDebt(parts({ LineOfCredit: 50, ShortTermBorrowings: 50 }))).toBe(50);
+    expect(totalDebt(parts({ SecuredDebt: 0 }))).toBeNull();
+  });
 });
 
 describe('ratios over equity (F11)', () => {
@@ -798,5 +822,84 @@ describe('stock splits (real SEC rows)', () => {
     const rows = extractMetric(facts, ['WeightedAverageNumberOfDilutedSharesOutstanding'], 'Y');
     expect(rows.find((row) => row._periodKey === '2007-12-31')?.val).toBe(5700);
     expect(rows.every((row) => row._splitFactor === undefined)).toBe(true);
+  });
+});
+
+describe('rules on top of the concept order, each a no-op without its part (cache refresh P3-1)', () => {
+  const fact = (periodKey: string, val: number, concept: string, extra: Record<string, unknown> = {}) =>
+    ({ _periodKey: periodKey, _periodLabel: periodKey, _fiscal: null, _derived: false, _taxonomy: 'us-gaap', _concept: concept, _secUnit: 'USD', _currency: 'USD', val, ...extra }) as any;
+
+  test('net income: ProfitLoss minus minority interest replaces "available to common" and a bare ProfitLoss (F3)', () => {
+    const netIncome = [
+      fact('2024-12-31', 2364, 'NetIncomeLossAvailableToCommonStockholdersBasic'),
+      fact('2025-12-31', 4357, 'ProfitLoss'),
+      fact('2023-12-31', 4696, 'NetIncomeLoss'),
+      fact('2022-12-31', 900, 'NetIncomeLossAvailableToCommonStockholdersBasic'),
+    ];
+    const profitLoss = [fact('2024-12-31', 3078, 'ProfitLoss', { accn: 'pl' }), fact('2025-12-31', 4357, 'ProfitLoss'), fact('2023-12-31', 4700, 'ProfitLoss'), fact('2022-12-31', 1000, 'ProfitLoss')];
+    const minority = [fact('2024-12-31', 22, 'NetIncomeLossAttributableToNoncontrollingInterest'), fact('2025-12-31', 3373, 'NetIncomeLossAttributableToNoncontrollingInterest'), fact('2023-12-31', 4, 'NetIncomeLossAttributableToNoncontrollingInterest')];
+    const out = withParentNetIncome(netIncome, profitLoss, minority);
+    expect(out[0]).toMatchObject({ val: 3056, _concept: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest', _derived: true, accn: 'pl' });
+    expect(out[1].val).toBe(984);
+    expect(out[2]).toBe(netIncome[2]); // NetIncomeLoss is attributable to the parent as tagged
+    expect(out[3]).toBe(netIncome[3]); // no minority interest tag: unchanged
+    expect(withParentNetIncome(netIncome, profitLoss, [])).toEqual(netIncome);
+    // a minority interest in another currency does not count
+    expect(withParentNetIncome(netIncome, profitLoss, [{ ...minority[0], _currency: 'EUR' }])[0]).toBe(netIncome[0]);
+  });
+
+  test('bank revenue: net interest + noninterest income where revenue is missing or a smaller non-total (F2)', () => {
+    const totals = ['Revenues', 'RevenuesNetOfInterestExpense', 'Revenue'];
+    const revenue = [
+      fact('2025-12-31', 141, 'RevenueFromContractWithCustomerExcludingAssessedTax'),
+      fact('2024-12-31', 50000, 'Revenues'),
+      fact('2023-12-31', 9000, 'RevenueFromContractWithCustomerExcludingAssessedTax'),
+    ];
+    const nii = [fact('2025-12-31', 380, 'InterestIncomeExpenseNet'), fact('2024-12-31', 30000, 'InterestIncomeExpenseNet'), fact('2023-12-31', 300, 'InterestIncomeExpenseNet'), fact('2022-12-31', 280, 'InterestIncomeExpenseNet')];
+    const nonii = [fact('2025-12-31', 120, 'NoninterestIncome'), fact('2024-12-31', 25000, 'NoninterestIncome'), fact('2023-12-31', 100, 'NoninterestIncome'), fact('2022-12-31', 90, 'NoninterestIncome')];
+    const out = new Map(withBankRevenue(revenue, nii, nonii, totals).map((row) => [row._periodKey, row]));
+    expect(out.get('2025-12-31')).toMatchObject({ val: 500, _concept: 'InterestIncomeExpenseNet + NoninterestIncome', _derived: true });
+    expect(out.get('2024-12-31')).toBe(revenue[1]); // a reported total is never replaced
+    expect(out.get('2023-12-31')).toBe(revenue[2]); // a larger revenue stays (an industrial with interest income)
+    expect(out.get('2022-12-31')?.val).toBe(370); // missing revenue is filled
+    // one part alone (InterestIncomeExpenseNet without NoninterestIncome) changes nothing
+    expect(withBankRevenue(revenue, nii, [], totals)).toEqual(revenue);
+    expect(withBankRevenue([], nii, [], totals)).toEqual([]);
+  });
+
+  test('D&A: Depreciation plus AmortizationOfIntangibleAssets when only the parts are tagged (F13)', () => {
+    const depreciation = [fact('2025-12-27', 521, 'Depreciation'), fact('2024-12-28', 3000, 'DepreciationDepletionAndAmortization'), fact('2023-12-30', 500, 'Depreciation')];
+    const amortization = [fact('2025-12-27', 2400, 'AmortizationOfIntangibleAssets'), fact('2024-12-28', 2300, 'AmortizationOfIntangibleAssets')];
+    const out = withAmortization(depreciation, amortization);
+    expect(out[0]).toMatchObject({ val: 2921, _concept: 'Depreciation + AmortizationOfIntangibleAssets', _derived: true });
+    expect(out[1]).toBe(depreciation[1]); // a D&A tag already holds the amortization
+    expect(out[2]).toBe(depreciation[2]);
+    expect(withAmortization(depreciation, [])).toEqual(depreciation);
+  });
+
+  test('absolute: a negative payment is taken as its amount before year-to-date differences', () => {
+    const row = (start: string, end: string, val: number, form: string, filed: string, fp: string) => ({ start, end, val, form, filed, fy: 2010, fp, accn: `${form}-${filed}` });
+    const facts = {
+      'us-gaap': {
+        PaymentsToAcquirePropertyPlantAndEquipment: {
+          units: {
+            USD: [
+              row('2010-01-01', '2010-03-31', 100, '10-Q', '2010-05-01', 'Q1'),
+              row('2010-01-01', '2010-06-30', 250, '10-Q', '2010-08-01', 'Q2'),
+              row('2010-01-01', '2010-09-30', -400, '10-Q', '2010-11-01', 'Q3'),
+              row('2010-01-01', '2010-12-31', -560, '10-K', '2011-02-01', 'FY'),
+            ],
+          },
+        },
+      },
+    };
+    const keys = ['PaymentsToAcquirePropertyPlantAndEquipment'];
+    const value = (rows: any[], key: string) => rows.find((r) => r._periodKey === key)?.val;
+    const signed = extractMetric(facts, keys, 'Q');
+    const absolute = extractMetric(facts, keys, 'Q', {}, { absolute: true });
+    expect(value(signed, '2010-09-30')).toBe(-650);
+    expect(value(absolute, '2010-09-30')).toBe(150);
+    expect(value(absolute, '2010-12-31|FY')).toBe(560);
+    expect(value(extractMetric(facts, keys, 'Y', {}, { absolute: true }), '2010-12-31')).toBe(560);
   });
 });

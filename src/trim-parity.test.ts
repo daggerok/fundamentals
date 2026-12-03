@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CON } from './concepts';
+import { CON, PART_CON } from './concepts';
 import { type DataMode, detectPrimaryCurrency, extractMetric, normalizeFacts } from './data-utils';
 import { withTestDir } from './test-dir';
 
@@ -35,7 +35,8 @@ function dashboardNumbers(facts: any, mode: DataMode, preferUsd: boolean, con: R
   return { primaryCurrency, metrics };
 }
 
-const con = CON;
+// The rows and the parts their rules read (net income attributable to the parent, bank revenue, D&A, debt)
+const con = { ...CON, ...Object.fromEntries(Object.entries(PART_CON).map(([key, list]) => [`part.${key}`, list])) };
 // AAPL: plain us-gaap 10-K/10-Q; JPM: bank (no revenue/COGS concepts); VICI: REIT with CAD units; TTE: IFRS 20-F
 const TICKERS = ['AAPL', 'JPM', 'VICI', 'TTE'];
 
