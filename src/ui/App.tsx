@@ -38,6 +38,7 @@ import {
 import { hasInterimReports } from '../app/section-data';
 import { SEC } from '../app/statements';
 import { findTicker } from '../app/suggest';
+import { loadStatus } from '../app/status';
 import { readUrlState, writeUrlState } from '../app/url-state';
 import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from '../data-utils';
 import { latestOnly } from '../request-guard';
@@ -57,6 +58,7 @@ import { rowLabel, rowTip } from './rows';
 import { SettingsBody } from './SettingsPanel';
 import { SettingsResets } from './SettingsResets';
 import { SlidePanel } from './SlidePanel';
+import { StatusLine } from './StatusLine';
 import { TickerSearch } from './TickerSearch';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useScrollbarRoom } from './useScrollbarRoom';
@@ -151,7 +153,7 @@ export function App() {
     applyTextScale(prefs.scale);
   }, [prefs]);
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
-  const scrollBox = useRef<HTMLDivElement>(null);
+  const scrollBox = useRef<HTMLElement>(null);
   useScrollbarRoom(scrollBox, true);
 
   // Processed dashboard data is derived, computed once per facts, mode and currency preference.
@@ -649,9 +651,11 @@ export function App() {
       {/* the scrolling part: the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable),
           so the cards end on the navbar's line with or without a scrollbar, the bar in the middle of the gutter (accounts
           app/scrollbar-room.ts); the cards start one gutter below the navbar and end one gutter above the bottom, where the
-          footer sits */}
-      <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
+          footer sits. It is the page's main landmark (U25), the navbar its header, the footer its footer */}
+      <main ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
         <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
+        {/* what loads and what came on screen, for a screen reader (U13); a failure is the Banner's alert */}
+        <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error, company })} />
         {error && (
           <Banner>
             <div className="flex flex-col gap-2" data-load-error={error.kind}>
@@ -696,7 +700,7 @@ export function App() {
           <div className={`text-center py-20 ${mt}`}>{t('Enter a ticker (AAPL, MSFT, NVDA…)')}</div>
         )}
         </div>
-      </div>
+      </main>
       {/* always in sight, centred in the bottom gutter (16 px, 24 px from lg), the accounts footer */}
       <footer className="flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
         <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">

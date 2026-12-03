@@ -109,7 +109,7 @@ export function SettingsBody(p: SettingsBodyProps) {
                 spellCheck={false}
                 title={t('www proxy base URL')}
                 placeholder={DEFAULT_WWW_PROXY}
-                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
+                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] ${BRAND.focusBorder}`}
               />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -125,7 +125,7 @@ export function SettingsBody(p: SettingsBodyProps) {
                 spellCheck={false}
                 title={t('data proxy base URL')}
                 placeholder={DEFAULT_DATA_PROXY}
-                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
+                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] ${BRAND.focusBorder}`}
               />
             </div>
           </div>
