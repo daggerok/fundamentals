@@ -1,24 +1,20 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// The core metrics (financial review F6, F15, F17) as proc() in main.tsx hands them to the screen, on the cached SEC
+// The core metrics (financial review F6, F15, F17) as proc() in app/process.ts hands them to the screen, on the cached SEC
 // facts in data/fundamentals: AAPL and MSFT (industrial companies), JPM (a bank), AMD and IDR for the n/m rules.
 // Amounts in USD millions in the comments; the rules themselves are tested in app/metrics.test.ts.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { proc } from './app/process';
 
 const log = console.log;
-let proc: (facts: any, mode: 'Y' | 'Q' | 'I', preferUsd: boolean, ticker?: string) => any;
-beforeAll(async () => {
-  GlobalRegistrator.register({ url: 'http://127.0.0.1:1234/' });
+beforeAll(() => {
   console.log = () => {};
-  proc = (await import('./main')).proc;
 });
 afterAll(() => {
   console.log = log;
-  GlobalRegistrator.unregister();
 });
 
 const file = (ticker: string) => fileURLToPath(new URL(`../data/fundamentals/${ticker}.json`, import.meta.url));

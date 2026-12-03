@@ -84,6 +84,6 @@ describe('state safety', () => {
 
   test('processed data is derived once from the facts, not stored and recomputed by hand', () => {
     expect(main).not.toContain('setPd(');
-    expect(main.match(/\bproc\(/g)).toHaveLength(2); // definition + the useMemo
+    expect(main.match(/\bproc\(/g)).toHaveLength(1); // the useMemo; proc itself lives in app/process.ts
   });
 });

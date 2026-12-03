@@ -12,7 +12,7 @@ function load(ticker: string): any | null {
   return existsSync(url) ? normalizeFacts(JSON.parse(readFileSync(url, 'utf8'))) : null;
 }
 
-/** The rows and column labels proc() in main.tsx shows. */
+/** The rows and column labels proc() in app/process.ts shows. */
 function table(ticker: string, mode: DataMode) {
   const facts = load(ticker);
   if (!facts) return null;

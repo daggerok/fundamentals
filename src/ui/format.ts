@@ -4,8 +4,9 @@
 // with one fixed decimal; an ASCII minus, "--" when unknown. The unit is said once, in the section head or the row label,
 // never in every cell; the cells draw with tabular figures (.num in index.css)
 // copied from accounts src/viewer/ui/format.ts, pattern number format (one tested module for every number on screen)
+import type { MetricSource } from '../app/process';
 
-/** the unit kinds of the metric definitions (SEC in main.tsx) */
+/** the unit kinds of the metric definitions (SEC in app/statements.ts) */
 export type Unit = '$M' | '$' | '%' | 'x' | '#M' | 'd';
 
 export const DASH = '--';
@@ -131,3 +132,11 @@ export const monthDay = (date: string | null | undefined, lang: 'en' | 'ru'): st
   const day = Number(m[2]);
   return lang === 'ru' ? `${day} ${month}` : `${month} ${day}`;
 };
+
+/** the name of a chart: a money metric of a company that reports in another currency says which */
+export function metricTitle(label: string, unit: string, source?: MetricSource): string {
+  if ((unit === '$M' || unit === '$') && source?.currency && source.currency !== 'USD') {
+    return `${label} (${source.currency})`;
+  }
+  return label;
+}

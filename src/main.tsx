@@ -9,74 +9,45 @@ import React, {
   useCallback,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CON, DEBT_PARTS, debtAt, EXTRA_CON, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
-import {
-  detectPrimaryCurrency,
-  equityRatio,
-  hasUsableFacts,
-  inspectReporting,
-  normalizeFacts,
-  periodLabels,
-  revenueCheck,
-  staticDataUrl,
-  type NotMeaningful,
-  type ReportingInfo,
-} from './data-utils';
+import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from './data-utils';
 import { latestOnly } from './request-guard';
 import { Banner } from './ui/Banner';
 import { ProxyHelp } from './ui/ProxyHelp';
-import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY, ProbeFailed, probe } from './app/sec-client';
+import {
+  DATA_CANDIDATES,
+  DEFAULT_DATA_PROXY,
+  DEFAULT_WWW_PROXY,
+  ProbeFailed,
+  UNIFIED,
+  WWW_CANDIDATES,
+  loadStaticFacts,
+  probe,
+  type Company,
+} from './app/sec-client';
 import { trackKeys } from './app/focus';
 import { DebugBody } from './ui/DebugPanel';
 import { Pill, type PillOption } from './ui/Pill';
 import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
-import { compact, formatValue, rowUnit, sectionCurrency } from './ui/format';
+import { compact, formatValue, metricTitle, rowUnit, sectionCurrency } from './ui/format';
 import { chartScale, xLabelIndexes } from './app/chart-scale';
-import {
-  TTM_KEY,
-  averageBalance,
-  chartPoints,
-  derivedKind,
-  isQuarterKey,
-  isYearKey,
-  newestQuarter,
-  trailingQuarters,
-  trailingSum,
-  yearEarlier,
-  yearsEarlier,
-} from './app/quarters';
-import {
-  BANK_NM,
-  cagr,
-  daysOf,
-  financialKind,
-  growth,
-  type Metric,
-  minus,
-  netDebtOf,
-  over,
-  overAverageEquity,
-  percentOf,
-  plus,
-  shareGrowth,
-  shareholderReturn,
-} from './app/metrics';
+import { TTM_KEY, chartPoints } from './app/quarters';
+import { hasValues, proc, type MetricSource } from './app/process';
+import type { DataSource, Mode, View } from './app/prefs';
+import { SEC, TTM_RATIOS } from './app/statements';
+import { defaultDataSource } from './app/source';
+import { findTicker, stepIndex, suggestions } from './app/suggest';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
 import { MenuToggle, Slot, Traveler } from './ui/MobileMenu';
 import { PHONE_QUERY, useMedia } from './ui/useMedia';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
-import { fiscalYearEnd, provenanceOf } from './app/provenance';
+import { fiscalYearEnd } from './app/provenance';
 import { CompanyHeader } from './ui/CompanyHeader';
 import type { CellInfo } from './ui/ProvenanceTip';
 import { CellTipHost, type CellTipApi } from './ui/CellTipHost';
 
 export type Language = 'en' | 'ru';
-export type Mode = 'Y' | 'Q' | 'I';
-export type View = 'T' | 'C';
-/** CACHE = same-origin ./data/fundamentals/{TICKER}.json (GitHub Pages); LIVE = SEC via proxy */
-export type DataSource = 'cache' | 'live';
 
 /**
  * Shared color palettes across daggerok apps (fundamentals + options-desk).
@@ -626,132 +597,6 @@ function metricLabel(key: string, fallback: string, lang: Language): string {
   return t(`m.${key}`, lang) || fallback || key;
 }
 
-type MetricDef = { key: string; label: string; unit: string; raw?: boolean };
-type SectionDef = {
-  titleKey: string;
-  title: string;
-  color: string;
-  hc: string;
-  hcL: string;
-  /** Amounts over a period (income statement, cash flow): Q mode sums the last 4 quarters of them in the TTM column. */
-  flow?: boolean;
-  metrics: MetricDef[];
-  computed?: MetricDef[];
-};
-
-const SEC: SectionDef[] = [
-  {
-    titleKey: 'section.income',
-    title: '📊 Income Statement',
-    color: 'emerald',
-    hc: 'from-emerald-900/30 to-teal-900/20',
-    hcL: 'from-emerald-50 to-teal-50',
-    flow: true,
-    metrics: [
-      { key: 'revenue', label: 'Revenue', unit: '$M' },
-      { key: 'costOfRevenue', label: 'Cost of Revenue', unit: '$M' },
-      { key: 'grossProfit', label: 'Gross Profit', unit: '$M' },
-      { key: 'rnd', label: 'R&D Expense', unit: '$M' },
-      { key: 'sga', label: 'SG&A Expense', unit: '$M' },
-      { key: 'operatingIncome', label: 'Operating Income', unit: '$M' },
-      { key: 'interestExpense', label: 'Interest Expense', unit: '$M' },
-      { key: 'netIncome', label: 'Net Income', unit: '$M' },
-      { key: 'epsDiluted', label: 'EPS diluted', unit: '$', raw: true },
-      { key: 'epsBasic', label: 'EPS basic', unit: '$', raw: true },
-    ],
-    computed: [
-      { key: 'grossMargin', label: 'Gross Margin', unit: '%' },
-      { key: 'netMargin', label: 'Net Margin', unit: '%' },
-      { key: 'opMargin', label: 'Operating Margin', unit: '%' },
-      { key: 'revenueGrowth', label: 'Revenue YoY', unit: '%' },
-      { key: 'netIncomeGrowth', label: 'Net Income YoY', unit: '%' },
-      { key: 'revenueCagr3', label: 'Revenue CAGR 3Y', unit: '%' },
-      { key: 'revenueCagr5', label: 'Revenue CAGR 5Y', unit: '%' },
-      { key: 'netIncomeCagr3', label: 'Net Income CAGR 3Y', unit: '%' },
-      { key: 'netIncomeCagr5', label: 'Net Income CAGR 5Y', unit: '%' },
-      { key: 'ebitda', label: 'EBITDA', unit: '$M' },
-      { key: 'interestCoverage', label: 'Interest Coverage', unit: 'x' },
-    ],
-  },
-  {
-    titleKey: 'section.cash',
-    title: '💰 Cash Flow',
-    color: 'blue',
-    hc: 'from-blue-900/30 to-cyan-900/20',
-    hcL: 'from-blue-50 to-cyan-50',
-    flow: true,
-    metrics: [
-      { key: 'ocf', label: 'Operating CF', unit: '$M' },
-      { key: 'capex', label: 'CapEx', unit: '$M' },
-      { key: 'depreciation', label: 'D&A', unit: '$M' },
-      { key: 'sbc', label: 'Stock-based Comp.', unit: '$M' },
-      { key: 'dividendsPaid', label: 'Dividends Paid', unit: '$M' },
-      { key: 'shareRepurchase', label: 'Share Buybacks', unit: '$M' },
-    ],
-    computed: [
-      { key: 'fcf', label: 'Free Cash Flow', unit: '$M' },
-      { key: 'fcfMargin', label: 'FCF Margin', unit: '%' },
-      { key: 'cashConversion', label: 'Cash Conversion', unit: 'x' },
-      { key: 'fcfAfterSbc', label: 'FCF minus SBC', unit: '$M' },
-      { key: 'payoutFcf', label: 'Payout / FCF', unit: '%' },
-    ],
-  },
-  {
-    titleKey: 'section.balance',
-    title: '🏦 Balance Sheet',
-    color: 'purple',
-    hc: 'from-purple-900/30 to-pink-900/20',
-    hcL: 'from-purple-50 to-pink-50',
-    metrics: [
-      { key: 'assets', label: 'Total Assets', unit: '$M' },
-      { key: 'currentAssets', label: 'Current Assets', unit: '$M' },
-      { key: 'cash', label: 'Cash & Equiv.', unit: '$M' },
-      { key: 'receivables', label: 'Receivables', unit: '$M' },
-      { key: 'inventory', label: 'Inventory', unit: '$M' },
-      { key: 'ppe', label: 'PP&E', unit: '$M' },
-      { key: 'goodwill', label: 'Goodwill', unit: '$M' },
-      { key: 'intangibles', label: 'Intangibles', unit: '$M' },
-      { key: 'liabilities', label: 'Total Liabilities', unit: '$M' },
-      { key: 'currentLiabilities', label: 'Current Liabilities', unit: '$M' },
-      { key: 'payables', label: 'Accounts Payable', unit: '$M' },
-      { key: 'shortTermDebt', label: 'Short-term Debt', unit: '$M' },
-      { key: 'longTermDebt', label: 'Long-term Debt', unit: '$M' },
-      { key: 'equity', label: 'Equity', unit: '$M' },
-    ],
-    computed: [
-      { key: 'roe', label: 'ROE', unit: '%' },
-      { key: 'roa', label: 'ROA', unit: '%' },
-      { key: 'debtToEquity', label: 'Debt/Equity', unit: 'x' },
-      { key: 'currentRatio', label: 'Current Ratio', unit: 'x' },
-      { key: 'netDebt', label: 'Net Debt', unit: '$M' },
-      { key: 'netDebtToEbitda', label: 'Net Debt/EBITDA', unit: 'x' },
-      { key: 'dso', label: 'DSO, days', unit: 'd' },
-      { key: 'dio', label: 'DIO, days', unit: 'd' },
-      { key: 'dpo', label: 'DPO, days', unit: 'd' },
-    ],
-  },
-  {
-    titleKey: 'section.pershare',
-    title: '📈 Per Share & Other',
-    color: 'amber',
-    hc: 'from-amber-900/30 to-orange-900/20',
-    hcL: 'from-amber-50 to-orange-50',
-    metrics: [
-      { key: 'sharesOut', label: 'Shares Outstanding', unit: '#M' },
-      { key: 'dilutedShares', label: 'Diluted Shares (weighted)', unit: '#M' },
-    ],
-    computed: [
-      { key: 'revenuePerShare', label: 'Revenue/Share', unit: '$' },
-      { key: 'fcfPerShare', label: 'FCF/Share', unit: '$' },
-      { key: 'dilution', label: 'Share Dilution YoY', unit: '%' },
-    ],
-  },
-];
-
-/** Rows of the flow sections: the TTM column sums them. */
-const FLOW_KEYS = new Set(SEC.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
-/** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
-const TTM_RATIOS = new Set(['roe', 'roa']);
 /** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
 function rowLabel(key: string, fallback: string, mode: Mode, lang: Language): string {
   const name = metricLabel(key, fallback, lang);
@@ -789,37 +634,8 @@ const TC: Record<
   },
 };
 
-function isGitHubPagesHost(): boolean {
-  try {
-    const h = window.location.hostname;
-    const p = window.location.pathname;
-    if (h.endsWith('github.io')) return true;
-    if (p.includes('/fundamentals')) return true;
-    // localhost / dev → live (proxy), everything else hosted → cache
-    if (
-      h === 'localhost' ||
-      h === '127.0.0.1' ||
-      h === '0.0.0.0' ||
-      h.endsWith('.local')
-    )
-      return false;
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-function defaultDataSource(): DataSource {
-  // GitHub Pages → cache (static data/*.json), local dev → live (proxy)
-  return isGitHubPagesHost() ? 'cache' : 'live';
-}
-
 const LS_WWW_PROXY = 'sec-proxy-www';
 const LS_DATA_PROXY = 'sec-proxy-data';
-
-const WWW_CANDIDATES = [8011, 8010, 8080, 3000, 8012].map((p) => `http://localhost:${p}/proxy`);
-const DATA_CANDIDATES = [8012, 8010, 8080, 3000, 8011].map((p) => `http://localhost:${p}/proxy`);
-const UNIFIED = ['http://localhost:8012', 'http://localhost:8010'];
 
 function lp(): any {
   try {
@@ -889,424 +705,8 @@ function cc() {
   } catch {}
 }
 
-/**
- * The company on screen: `source` says where its facts came from, `updated` when (the cache file's fetch time, or the
- * time of a LIVE load); both are missing in a company saved before they existed
- */
-export type Company = { ticker: string; title: string; cik: string; source?: 'cache' | 'live'; updated?: string };
-
-/** options-desk-style static file: data/{TICKER}.json → { symbol, cik, title, facts } */
-async function loadStaticFacts(sym: string): Promise<{
-  facts: any;
-  company: Company;
-} | null> {
-  const url = staticDataUrl(`${sym}.json`, document.baseURI);
-  try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!r.ok) return null;
-    const ct = r.headers.get('content-type') || '';
-    // SPA hosts sometimes return index.html for missing files
-    if (ct.includes('text/html')) return null;
-    const doc = await r.json();
-    const facts = normalizeFacts(doc.facts || doc);
-    if (!hasUsableFacts(facts)) return null;
-    const ticker = String(doc.ticker || doc.symbol || sym).toUpperCase();
-    const cik = String(doc.cik || '').padStart(10, '0');
-    const title = doc.title || doc.entityName || ticker;
-    // the time the fetcher wrote the file (F18: a stale cache shows its date in the company header)
-    const updated = typeof doc.updated === 'string' ? doc.updated : undefined;
-    return { facts, company: { ticker, title, cik, source: 'cache', ...(updated ? { updated } : {}) } };
-  } catch {
-    return null;
-  }
-}
-
-async function loadStaticManifest(): Promise<{
-  /** Ticker symbols present in the static cache (list; legacy map keys also accepted). */
-  files: string[];
-  names: Record<string, string>;
-  count: number;
-} | null> {
-  try {
-    const r = await fetch(staticDataUrl('index.json', document.baseURI), {
-      headers: { Accept: 'application/json' },
-    });
-    if (!r.ok) return null;
-    const doc = await r.json();
-    const rawFiles = doc?.files;
-    const files = Array.isArray(rawFiles)
-      ? rawFiles.map((x: unknown) => String(x)).filter(Boolean)
-      : rawFiles && typeof rawFiles === 'object'
-        ? Object.keys(rawFiles)
-        : [];
-    return {
-      files,
-      names: doc.names || {},
-      count: typeof doc.count === 'number' ? doc.count : files.length,
-    };
-  } catch {
-    return null;
-  }
-}
-
-type MetricSource = { secUnit: string | null; currency: string | null };
-
-function metricTitle(label: string, unit: string, source?: MetricSource): string {
-  if ((unit === '$M' || unit === '$') && source?.currency && source.currency !== 'USD') {
-    return `${label} (${source.currency})`;
-  }
-  return label;
-}
 const sliderToScale = (v: number) => 0.7 + (v / 100) * 0.8;
 const DEFAULT_SCALE_SLIDER = 50;
-
-export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
-  const primaryCurrency = detectPrimaryCurrency(facts, mode);
-  const preference = { preferUsd, preferredCurrency: primaryCurrency };
-  const ex: Record<string, any[]> = extractRows(facts, mode, preference, ticker);
-  // Every debt and share count concept on its own: totalDebt combines the debt parts without
-  // double counting, perShareCounts checks the share count against net income / EPS.
-  const debtParts = extractParts(facts, DEBT_PARTS, mode, preference);
-  const shareCounts = perShareCounts(ex, extractParts(facts, CON.sharesOut, mode, preference));
-  const allE = Object.values(ex).flat() as any[];
-  // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
-  Object.assign(ex, extractExtras(facts, mode, preference));
-  // banks, brokers and insurers: the industrial ratios are n/m (F17)
-  const financial = financialKind(facts, CON.revenue);
-  const source: Record<string, MetricSource> = {};
-  for (const [key, rows] of Object.entries(ex)) {
-    const first = rows[0];
-    source[key] = {
-      secUnit: first?._secUnit || null,
-      currency: first?._currency || null,
-    };
-  }
-
-  // Keys are period end dates (`${end}|FY` for annual columns in Q mode, `${end}|${start}` in
-  // I mode), so a plain string sort is chronological: a Q4 column comes right before its fiscal year.
-  const periodKeys = [...new Set(allE.map((row) => row._periodKey).filter(Boolean))].sort();
-
-  const labelByKey = periodLabels(allE, mode);
-  const rowAt = (key: string, periodKey: any) => ex[key]?.find((row: any) => row._periodKey === periodKey);
-  const raw = (key: string, periodKey: any) => rowAt(key, periodKey)?.val;
-  // Q mode: the trailing twelve months of a flow at a quarter column, its opening balance one year earlier (app/quarters.ts)
-  const quarterKeys = mode === 'Q' ? periodKeys.filter(isQuarterKey) : [];
-  const yearKeys = mode === 'Q' ? periodKeys.filter(isYearKey) : [];
-  const newest = mode === 'Q' ? newestQuarter(periodKeys) : undefined;
-  const ttmAt = (key: string, quarterKey: string) => {
-    const four = trailingQuarters(quarterKeys, quarterKey);
-    return four ? trailingSum(four.map((q) => raw(key, q))) : null;
-  };
-  const ttmColumn = (key: string) => (FLOW_KEYS.has(key) && newest ? ttmAt(key, newest) ?? undefined : undefined);
-  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => !(key in EXTRA_CON) && ttmColumn(key) !== undefined);
-  // the TTM column at the newest end holds the flows summed over the last 4 quarters; balances stay empty there
-  const pK = hasTtm ? [...periodKeys, TTM_KEY] : periodKeys;
-  const gv = (key: string, periodKey: any) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
-  /** a flow over the twelve months that end at the column: the year itself, or the last 4 quarters */
-  const trailing = (key: string, periodKey: string): number | null => {
-    const at = periodKey === TTM_KEY ? newest : periodKey;
-    if (!at) return null;
-    if (isYearKey(at)) return raw(key, at) ?? null;
-    return ttmAt(key, at);
-  };
-  /** I mode: the length of a period keyed `${end}|${start}` in days, null for a balance sheet date */
-  const lengthOf = (key: string): number | null => {
-    const [end, start] = key.split('|');
-    return start ? (Date.parse(end!) - Date.parse(start)) / 86_400_000 : null;
-  };
-  /**
-   * The column `years` fiscal years before (one by default): Q mode quarters among quarters and years among years, I mode
-   * among periods of the same length, none for TTM (app/quarters.ts yearsEarlier)
-   */
-  const earlierKey = (periodKey: string, years = 1): string | undefined => {
-    if (periodKey === TTM_KEY) return undefined;
-    if (mode === 'Q') return yearsEarlier(isYearKey(periodKey) ? yearKeys : quarterKeys, periodKey, years);
-    if (mode === 'I') {
-      const length = lengthOf(periodKey);
-      if (length == null) return undefined;
-      const like = periodKeys.filter((key) => {
-        const other = lengthOf(key);
-        return other != null && Math.abs(other - length) <= 15;
-      });
-      return yearsEarlier(like, periodKey, years);
-    }
-    return yearsEarlier(periodKeys, periodKey, years);
-  };
-  /** the average of a balance at the column and one fiscal year before it (Q mode TTM: at the newest quarter) */
-  const averageAt = (key: string, periodKey: string): number | null => {
-    const close = periodKey === TTM_KEY ? newest : periodKey;
-    if (!close) return null;
-    const open = earlierKey(close);
-    return open ? averageBalance(raw(key, open), raw(key, close)) : null;
-  };
-  /** the column whose balance sheet a ratio reads: the newest quarter for TTM */
-  const balanceKey = (periodKey: string): string | undefined => (periodKey === TTM_KEY ? newest : periodKey);
-  /**
-   * A flow over the twelve months to the column, for ratios that set a flow against a balance: Y the year, Q the year or
-   * the last 4 quarters (TTM), I only a period about a year long
-   */
-  const twelve = (key: string, periodKey: string): number | null => {
-    if (mode === 'Q') return trailing(key, periodKey);
-    if (mode === 'I') {
-      const length = lengthOf(periodKey);
-      if (length == null || length < 340 || length > 380) return null;
-    }
-    return raw(key, periodKey) ?? null;
-  };
-  /** growth over the same period a year earlier: a quarter against the same quarter, TTM against the TTM a year earlier */
-  const yoy = (key: string, periodKey: string, rule: (current: unknown, earlier: unknown) => Metric = growth): Metric => {
-    if (periodKey === TTM_KEY) {
-      const before = newest ? yearEarlier(quarterKeys, newest) : undefined;
-      return rule(ttmColumn(key), before ? ttmAt(key, before) : null);
-    }
-    const before = earlierKey(periodKey);
-    return rule(raw(key, periodKey), before ? raw(key, before) : null);
-  };
-  /** compound growth over `years`: Q mode on the twelve months to the column (the year or TTM) */
-  const cagrAt = (key: string, periodKey: string, years: number): Metric => {
-    const close = mode === 'Q' ? balanceKey(periodKey) : periodKey;
-    const open = close ? earlierKey(close, years) : undefined;
-    if (!close || !open) return { value: null };
-    const like = (at: string) => (mode === 'Q' ? trailing(key, at) : raw(key, at) ?? null);
-    return cagr(like(close), like(open), years);
-  };
-  /**
-   * total debt (as Debt/Equity reads it) minus cash and equivalents and minus short-term investments at a balance sheet
-   * column; the investments only when the cash line does not hold them already and their currency matches
-   */
-  const netDebtAt = (periodKey: string | undefined): number | null => {
-    if (!periodKey || periodKey === TTM_KEY || !compatible('cash', 'equity')) return null;
-    const investments = compatible('cash', 'equity', 'shortTermInvestments') ? raw('shortTermInvestments', periodKey) : null;
-    const cashHoldsInvestments = rowAt('cash', periodKey)?._concept === 'CashCashEquivalentsAndShortTermInvestments';
-    return netDebtOf(debtAt(debtParts, periodKey, currency('equity'), ticker), raw('cash', periodKey), investments, cashHoldsInvestments);
-  };
-  const gl = (periodKey: any) =>
-    periodKey === TTM_KEY ? TTM_KEY : labelByKey.get(String(periodKey)) || String(periodKey);
-  const currency = (key: string) => source[key]?.currency || null;
-  const compatible = (...keys: string[]) => {
-    const currencies = keys.map(currency).filter(Boolean);
-    return new Set(currencies).size <= 1;
-  };
-
-  const ms: any = {};
-  const metricKeys = new Set<string>();
-  SEC.forEach((section) => section.metrics.forEach((metric) => metricKeys.add(metric.key)));
-  // Revenue that cannot be the total hides the revenue-based ratios of its period (F2).
-  const revenueIssue = (periodKey: any) =>
-    compatible('revenue', 'netIncome', 'grossProfit')
-      ? revenueCheck(gv('revenue', periodKey), gv('netIncome', periodKey), gv('grossProfit', periodKey))
-      : null;
-  for (const key of metricKeys) {
-    ms[key] = pK.map((periodKey) => {
-      const point: any = { label: gl(periodKey), value: gv(key, periodKey), periodKey };
-      // where the number comes from (F16): concept, form, filing and accession of the fact, for the cell's tooltip
-      const src = periodKey === TTM_KEY ? undefined : provenanceOf(rowAt(key, periodKey));
-      if (src && point.value != null) point.src = src;
-      const derived = derivedKind(rowAt(key, periodKey));
-      if (derived) point.derived = derived;
-      if (key === 'revenue') {
-        const row = rowAt('revenue', periodKey);
-        point.warn = { check: revenueIssue(periodKey), otherTags: row?._otherTags || [] };
-        if (!point.warn.check && !point.warn.otherTags.length) delete point.warn;
-      }
-      return point;
-    });
-  }
-
-  const computedSource: Record<string, MetricSource> = {};
-  const computedCurrency = (key: string): string | null => {
-    switch (key) {
-      case 'fcf':
-      case 'fcfPerShare':
-        return compatible('ocf', 'capex') ? currency('ocf') || currency('capex') : null;
-      case 'revenuePerShare':
-        return currency('revenue');
-      case 'ebitda':
-        return compatible('operatingIncome', 'depreciation') ? currency('operatingIncome') || currency('depreciation') : null;
-      case 'fcfAfterSbc':
-        return compatible('ocf', 'capex', 'sbc') ? currency('ocf') || currency('capex') : null;
-      case 'netDebt':
-        return compatible('cash', 'equity') ? currency('equity') || currency('cash') : null;
-      default:
-        return null;
-    }
-  };
-
-  const cs = (key: string) => {
-    computedSource[key] = {
-      secUnit: null,
-      currency: computedCurrency(key),
-    };
-    return pK.map((periodKey) => {
-      const rev = revenueIssue(periodKey) ? null : gv('revenue', periodKey),
-        gp = gv('grossProfit', periodKey),
-        ni = gv('netIncome', periodKey),
-        oi = gv('operatingIncome', periodKey),
-        ocf = gv('ocf', periodKey),
-        cx = gv('capex', periodKey),
-        eq = gv('equity', periodKey),
-        ast = gv('assets', periodKey),
-        ca = gv('currentAssets', periodKey),
-        cl = gv('currentLiabilities', periodKey),
-        shares = shareCounts.get(periodKey === TTM_KEY ? newest : periodKey),
-        sh = shares?.count;
-      let value: any;
-      // Why a ratio has no number although its inputs are tagged: the cell shows n/m (F4, F11, F15, F17).
-      let nm: NotMeaningful | 'shareCount' | Metric['nm'] | undefined;
-      const shareCountIssue = () => {
-        if (shares?.issue) nm = 'shareCount';
-      };
-      const use = (metric: Metric) => {
-        value = metric.value;
-        nm = metric.nm;
-      };
-      const none: Metric = { value: null };
-      if (financial && BANK_NM.has(key)) return { label: gl(periodKey), value: null, periodKey, nm: financial };
-      switch (key) {
-        case 'grossMargin':
-          value = compatible('grossProfit', 'revenue') && gp != null && rev ? (gp / rev) * 100 : null;
-          break;
-        case 'netMargin':
-          value = compatible('netIncome', 'revenue') && ni != null && rev ? (ni / rev) * 100 : null;
-          break;
-        case 'opMargin':
-          value = compatible('operatingIncome', 'revenue') && oi != null && rev ? (oi / rev) * 100 : null;
-          break;
-        case 'fcf':
-          value = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
-          break;
-        // Q mode: net income of the trailing twelve months over the average balance of the year (F6), the label says TTM;
-        // Y mode: the net income of the year over the average of its opening and closing balance, the label says avg.
-        // Both are n/m when equity is <= 0 at either end (ABBV FY2025 3,325 to -3,270 would give 15,367%)
-        case 'roe': {
-          if (mode === 'Y' || mode === 'Q') {
-            const close = balanceKey(periodKey);
-            const opening = close ? earlierKey(close) : undefined;
-            const income = mode === 'Q' ? trailing('netIncome', periodKey) : ni;
-            const closing = close ? raw('equity', close) : null;
-            const roe = compatible('netIncome', 'equity') ? overAverageEquity(income, opening ? raw('equity', opening) : null, closing) : none;
-            use(percentOf(roe));
-            break;
-          }
-          const roe = compatible('netIncome', 'equity') ? equityRatio(ni, eq) : { value: null };
-          value = roe.value == null ? null : roe.value * 100;
-          nm = roe.nm;
-          break;
-        }
-        case 'roa': {
-          const [income, base] =
-            mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('assets', periodKey)] : mode === 'Y' ? [ni, averageAt('assets', periodKey)] : [ni, ast];
-          value = compatible('netIncome', 'assets') && income != null && base ? (income / base) * 100 : null;
-          break;
-        }
-        case 'debtToEquity': {
-          const currenciesMatch = compatible('longTermDebt', 'shortTermDebt', 'equity');
-          const debt = debtAt(debtParts, periodKey, currency('equity'), ticker);
-          const ratio = currenciesMatch && debt ? equityRatio(debt, eq) : { value: null };
-          value = ratio.value;
-          nm = ratio.nm;
-          break;
-        }
-        case 'currentRatio':
-          value = compatible('currentAssets', 'currentLiabilities') && ca != null && cl ? ca / cl : null;
-          break;
-        case 'revenuePerShare':
-          value = rev != null && sh ? rev / sh : null;
-          if (rev != null) shareCountIssue();
-          break;
-        case 'fcfPerShare': {
-          const fcf = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
-          value = fcf != null && sh ? fcf / sh : null;
-          if (fcf != null) shareCountIssue();
-          break;
-        }
-        // F15 core metrics (app/metrics.ts): growth on the same period a year earlier, CAGR on the twelve months
-        case 'revenueGrowth': {
-          const before = earlierKey(periodKey);
-          use(percentOf(revenueIssue(periodKey) || (before && revenueIssue(before)) ? none : yoy('revenue', periodKey)));
-          break;
-        }
-        case 'netIncomeGrowth':
-          use(percentOf(yoy('netIncome', periodKey)));
-          break;
-        case 'revenueCagr3':
-        case 'revenueCagr5':
-          use(percentOf(revenueIssue(periodKey) ? none : cagrAt('revenue', periodKey, key === 'revenueCagr3' ? 3 : 5)));
-          break;
-        case 'netIncomeCagr3':
-        case 'netIncomeCagr5':
-          use(percentOf(cagrAt('netIncome', periodKey, key === 'netIncomeCagr3' ? 3 : 5)));
-          break;
-        case 'ebitda':
-          value = compatible('operatingIncome', 'depreciation') ? plus(oi, gv('depreciation', periodKey)) : null;
-          break;
-        case 'interestCoverage':
-          use(compatible('operatingIncome', 'interestExpense') ? over(oi, gv('interestExpense', periodKey), 'noInterest') : none);
-          break;
-        case 'fcfMargin':
-          use(percentOf(compatible('ocf', 'capex', 'revenue') ? over(minus(ocf, cx), rev, 'negativeRevenue') : none));
-          break;
-        case 'cashConversion':
-          use(compatible('ocf', 'netIncome') ? over(ocf, ni, 'negativeIncome') : none);
-          break;
-        case 'fcfAfterSbc':
-          value = compatible('ocf', 'capex', 'sbc') ? minus(minus(ocf, cx), gv('sbc', periodKey)) : null;
-          break;
-        case 'payoutFcf': {
-          const paid = shareholderReturn(gv('dividendsPaid', periodKey), gv('shareRepurchase', periodKey));
-          use(percentOf(compatible('ocf', 'capex', 'dividendsPaid', 'shareRepurchase') ? over(paid, minus(ocf, cx), 'negativeFcf') : none));
-          break;
-        }
-        case 'netDebt':
-          value = netDebtAt(periodKey);
-          break;
-        // a balance against a flow: Q mode sets the balance at the column against the twelve months to it (TTM)
-        case 'netDebtToEbitda': {
-          const ebitda = plus(twelve('operatingIncome', periodKey), twelve('depreciation', periodKey));
-          use(compatible('operatingIncome', 'depreciation') ? over(netDebtAt(balanceKey(periodKey)), ebitda, 'negativeEbitda') : none);
-          break;
-        }
-        case 'dso': {
-          const at = balanceKey(periodKey);
-          const ok = compatible('receivables', 'revenue') && !revenueIssue(periodKey);
-          use(ok && at ? daysOf(raw('receivables', at), twelve('revenue', periodKey), 365, 'negativeRevenue') : none);
-          break;
-        }
-        case 'dio':
-        case 'dpo': {
-          const at = balanceKey(periodKey);
-          const part = key === 'dio' ? 'inventory' : 'payables';
-          use(compatible(part, 'costOfRevenue') && at ? daysOf(raw(part, at), twelve('costOfRevenue', periodKey), 365, 'negativeCost') : none);
-          break;
-        }
-        case 'dilution':
-          use(percentOf(yoy('dilutedShares', periodKey, shareGrowth)));
-          break;
-        default:
-          value = null;
-      }
-      return nm ? { label: gl(periodKey), value, periodKey, nm } : { label: gl(periodKey), value, periodKey };
-    });
-  };
-
-  const cS: any = {};
-  SEC.forEach((section) =>
-    (section.computed || []).forEach((computed) => {
-      cS[computed.key] = cs(computed.key);
-    }),
-  );
-  return {
-    metricSeries: ms,
-    computedSeries: cS,
-    metricSource: source,
-    computedSource,
-    reporting: inspectReporting(facts, allE),
-    primaryCurrency,
-    preferUsd,
-    periodKeys: pK,
-    getLabel: gl,
-  };
-}
 
 /** Text of a ratio cell that has no number because the ratio is not meaningful there; the tooltip says why. */
 function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language }) {
@@ -1536,7 +936,7 @@ export function App() {
   const [dataBase, setDataBase] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(prefs.mode || 'Y');
   const [dataSource, setDataSource] = useState<DataSource>(
-    () => (prefs.dataSource as DataSource) || defaultDataSource(),
+    () => (prefs.dataSource as DataSource) || defaultDataSource(window.location),
   );
   const [preferUsd, setPreferUsd] = useState<boolean>(() => prefs.preferUsd === true);
   const [view, setView] = useState<View>(prefs.view || 'C');
@@ -1756,7 +1156,7 @@ export function App() {
     try {
       let co: any = null;
       if (tickers) {
-        co = (Object.values(tickers) as any[]).find((c) => c.ticker === sym);
+        co = findTicker(tickers, sym);
       }
       if (!co && company?.ticker === sym && company?.cik) {
         co = { ticker: company.ticker, title: company.title, cik_str: Number(company.cik) };
@@ -1862,8 +1262,6 @@ export function App() {
     else init();
   };
 
-  const hd = (s: any) => s && s.some((d: any) => d.value != null || d.nm);
-
   const hIC = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
     setTicker(v);
@@ -1873,10 +1271,7 @@ export function App() {
       setShowSug(false);
       return;
     }
-    const q = v.trim().toUpperCase();
-    const list = (Object.values(tickers) as any[])
-      .filter((c) => c.ticker?.startsWith(q) || c.title?.toUpperCase().includes(q))
-      .slice(0, 12);
+    const list = suggestions(tickers, v);
     setSug(list);
     setShowSug(list.length > 0);
   };
@@ -1905,10 +1300,10 @@ export function App() {
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelIdx((i) => Math.min(i + 1, sug.length - 1));
+      setSelIdx((i) => stepIndex(i, 'ArrowDown', sug.length));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelIdx((i) => Math.max(i - 1, 0));
+      setSelIdx((i) => stepIndex(i, 'ArrowUp', sug.length));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (selIdx >= 0) selS(sug[selIdx].ticker);
@@ -2414,7 +1809,7 @@ export function App() {
                   // the formula of the row (F15)
                   tip: rowTip(m.key, mode, lang),
                 })),
-                (m) => hd(m.series),
+                (m) => hasValues(m.series),
               );
               const clr = TC[section.color][dark ? 'dark' : 'light'];
               // the currency of the money rows of a table, said once in the head instead of in every row (U17); a chart says

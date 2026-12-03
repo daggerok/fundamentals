@@ -18,7 +18,7 @@ function load(ticker: string): any | null {
   return existsSync(url) ? normalizeFacts(JSON.parse(readFileSync(url, 'utf8'))) : null;
 }
 
-/** The rows proc() in main.tsx shows: preferUsd off (the default), issuer currency preferred. */
+/** The rows proc() in app/process.ts shows: preferUsd off (the default), issuer currency preferred. */
 function rows(ticker: string, mode: DataMode = 'Y', withTicker = true) {
   const facts = load(ticker);
   if (!facts) return null;
@@ -287,7 +287,7 @@ describe('D&A takes the widest tag first (F13)', () => {
   });
 });
 
-/** Total debt, equity ratios and per-share counts of one company, as proc() in main.tsx computes them. */
+/** Total debt, equity ratios and per-share counts of one company, as proc() in app/process.ts computes them. */
 function balance(ticker: string, mode: DataMode = 'Y') {
   const facts = load(ticker);
   if (!facts) return null;

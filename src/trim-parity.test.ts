@@ -9,7 +9,7 @@ import { withTestDir } from './test-dir';
 
 // The static files are trimmed by scripts/fundamentals-data.py trim_facts (plan 04-4.2).
 // These tests run that exact Python function on real cached companyfacts and check that
-// everything the dashboard computes from the facts (proc() in main.tsx) is unchanged.
+// everything the dashboard computes from the facts (proc() in app/process.ts) is unchanged.
 
 const script = fileURLToPath(new URL('../scripts/fundamentals-data.py', import.meta.url));
 
