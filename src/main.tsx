@@ -6,6 +6,7 @@ import './app/migrate-boot';
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useCallback,
@@ -44,8 +45,8 @@ import {
   readKey,
   saveKey,
   savePrefs,
-  scaleToSlider,
-  sliderToScale,
+  applyTextScale,
+  textScale,
   type DataSource,
   type Mode,
   type View,
@@ -162,7 +163,6 @@ const MiniChart = ({
   tip,
   source,
   dark,
-  scale,
 }: {
   data: any[];
   color: { line: string; fill: string };
@@ -172,7 +172,6 @@ const MiniChart = ({
   tip?: string;
   source?: MetricSource;
   dark: boolean;
-  scale: number;
 }) => {
   const valid = data.filter((d) => d.value != null);
   const cRef = useRef<HTMLDivElement>(null);
@@ -196,12 +195,12 @@ const MiniChart = ({
       >
         <div
           className={`font-medium ${dark ? 'text-slate-400' : 'text-slate-600'} ${tip ? 'cursor-help' : ''}`}
-          style={{ fontSize: Math.round(12 * scale) }}
+          style={{ fontSize: 'calc(12px * var(--scale, 1))' }}
           title={tip}
         >
           {label}
         </div>
-        <div className="mt-3 num font-bold" style={{ color: color.line, fontSize: Math.round(20 * scale) }}>
+        <div className="mt-3 num font-bold" style={{ color: color.line, fontSize: 'calc(20px * var(--scale, 1))' }}>
           {formatValue(point.value, unit)}
           <span className={`ml-1 text-xs font-normal ${dark ? 'text-slate-500' : 'text-slate-500'}`}>
             {rowUnit(unit, source?.currency, null)}
@@ -247,7 +246,7 @@ const MiniChart = ({
     >
       <div
         className={`mb-1 font-medium text-center ${dark ? 'text-slate-400' : 'text-slate-600'} ${tip ? 'cursor-help' : ''}`}
-        style={{ fontSize: Math.round(12 * scale) }}
+        style={{ fontSize: 'calc(12px * var(--scale, 1))' }}
         title={tip}
       >
         {label}
@@ -354,9 +353,12 @@ export function App() {
   const [sug, setSug] = useState<any[]>([]);
   const [showSug, setShowSug] = useState(false);
   const [selIdx, setSelIdx] = useState(-1);
-  const [scale, setScale] = useState(prefs.scale);
-  const scaleSlider = scaleToSlider(scale);
-  const setScaleSlider = (v: number) => setScale(sliderToScale(v));
+  // the text size has its own store (app/prefs.ts textScale) and lives in CSS as --scale: a step in Settings draws no
+  // card again (UI review U27, U35); seeded from the saved prefs before the first paint
+  useLayoutEffect(() => {
+    textScale.set(prefs.scale);
+    applyTextScale(prefs.scale);
+  }, [prefs]);
   const iRef = useRef<HTMLInputElement>(null);
   const loadBtnRef = useRef<HTMLButtonElement>(null);
   const sRef = useRef<HTMLDivElement>(null);
@@ -415,8 +417,8 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale, dataSource, preferUsd });
-  }, [ticker, mode, view, scale, dataSource, preferUsd]);
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd });
+  }, [ticker, mode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
   useEffect(() => {
@@ -764,9 +766,10 @@ export function App() {
   const proxyStatusLabel = (ok: boolean) =>
     !proxyLive ? t('● n/a') : ok ? t('● online') : t('● offline');
 
-  const tblFs = `${Math.round(14 * scale)}px`;
-  const tblHFs = `${Math.round(11 * scale)}px`;
-  const tblCellPy = `${Math.round(10 * scale)}px`;
+  // the sizes follow the text size of Settings through --scale (app/prefs.ts applyTextScale)
+  const tblFs = 'calc(14px * var(--scale, 1))';
+  const tblHFs = 'calc(11px * var(--scale, 1))';
+  const tblCellPy = 'calc(10px * var(--scale, 1))';
 
   /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
   const interim = hasInterimReports(reporting?.availableForms);
@@ -935,20 +938,12 @@ export function App() {
           inp={inp}
           bdr={bdr}
           hR={hR}
-          themeButton={themeButton}
-          view={view}
-          setView={setView}
-          mode={mode}
-          setMode={setMode}
-          interim={interim}
+          theme={theme}
           dataSource={dataSource}
           setDataSource={setDataSource}
           showCurrencyPreference={showCurrencyPreference}
           preferUsd={preferUsd}
           setPreferUsd={setPreferUsd}
-          scale={scale}
-          scaleSlider={scaleSlider}
-          setScaleSlider={setScaleSlider}
           proxyStatusCls={proxyStatusCls}
           proxyStatusLabel={proxyStatusLabel}
           wwwOk={wwwOk}
@@ -965,16 +960,6 @@ export function App() {
             setWwwOk(false);
             setDataOk(false);
             init();
-          }}
-          onClearCache={() => {
-            searchGuard.cancel();
-            setLoading(false);
-            restored.current = null;
-            void cacheSet(LAST, null);
-            setCompany(null);
-            setFactsCache(null);
-            setDataOk(false);
-            log('cache cleared');
           }}
         />
       </SlidePanel>
@@ -1100,7 +1085,7 @@ export function App() {
                   <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
                     <h3
                       className={`font-semibold ${clr.text} min-w-0 truncate`}
-                      style={{ fontSize: `${Math.round(16 * scale)}px` }}
+                      style={{ fontSize: 'calc(16px * var(--scale, 1))' }}
                     >
                       {sectionTitle(section.titleKey) ?? section.title}
                     </h3>
@@ -1109,20 +1094,6 @@ export function App() {
                         {t('{cur}, millions').replace('{cur}', headCurrency)}
                       </span>
                     )}
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0" title={t('Text scale')}>
-                    <span className={`text-[10px] ${mt}`}>A</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={scaleSlider}
-                      onChange={(e) => setScaleSlider(Number(e.target.value))}
-                      className="scale-slider w-20"
-                      title={`${t('Text scale')}: ${Math.round(scale * 100)}%`}
-                      aria-label={t('Text scale')}
-                    />
-                    <span className={`text-xs font-bold ${mt}`}>A</span>
                   </div>
                 </div>
               );
@@ -1157,7 +1128,6 @@ export function App() {
                           tip={m.tip}
                           source={m.source}
                           dark={dark}
-                          scale={scale}
                         />
                       ))}
                     </div>

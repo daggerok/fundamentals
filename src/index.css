@@ -87,40 +87,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 
 /* scrollbars only while a box scrolls and 3 s after (ui/scrollbars.ts marks it is-scrolling): idle ones are transparent
    and keep their room, so the page never moves; a scrolling one has a slate thumb of the theme (accounts index.css) */
+/* the text size of Settings (app/prefs.ts applyTextScale): the tables and charts multiply their font sizes by it */
+:root { --scale: 1; }
 :root { --scroll-thumb: #cbd5e1; color-scheme: light; }
 :root.dark { --scroll-thumb: #475569; color-scheme: dark; }
 * { scrollbar-color: transparent transparent; }
 .is-scrolling { scrollbar-color: var(--scroll-thumb) transparent; }
 
-input[type='range'].scale-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-input[type='range'].scale-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  cursor: pointer;
-}
-input[type='range'].scale-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  cursor: pointer;
-  border: none;
-}
-
-/* the track of the theme, the thumb in the palette's ring colour */
-input[type='range'].scale-slider { background: #cbd5e1; }
-.dark input[type='range'].scale-slider { background: #334155; }
-input[type='range'].scale-slider::-webkit-slider-thumb { background: var(--brand-ring); }
-input[type='range'].scale-slider::-moz-range-thumb { background: var(--brand-ring); }
 /* the table cell whose provenance tooltip is open (ui/CellTipHost.tsx marks it, F16) */
 td[data-tip-on]{background-color:rgba(148,163,184,.18)}
 /* touch screens only (a mouse layout never moves): small controls (the period segments) get an invisible hit area around

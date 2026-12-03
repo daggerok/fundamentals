@@ -5,6 +5,7 @@
 // for all the owner's apps (rules/shared-origin-storage.md); the earlier sec-* names are moved once by app/migrate.ts
 // adapted from accounts src/viewer/app/prefs.ts, pattern namespaced browser storage
 import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
+import { createStore } from '../shared/store';
 import { defaultDataSource, type PageLocation } from './source';
 
 /** Y annual, Q quarterly (with a TTM column), I interim periods of a 6-K filer */
@@ -25,16 +26,25 @@ export type Prefs = {
   ticker: string;
   mode: Mode;
   view: View;
-  /** the text size factor of the tables and charts (0.7 to 1.5; the slider of Settings and of each section head) */
+  /** the text size factor of the tables and charts, one of SCALE_STEPS (A- and A+ in Settings) */
   scale: number;
   dataSource: DataSource;
   preferUsd: boolean;
 };
 
-/** the text size slider (0 to 100) and its factor: 0 is 70%, 50 is 110% (the default), 100 is 150% */
+/** the earlier text size slider (0 to 100) as a factor: 0 is 70%, 50 is 110%, 100 is 150% (app/migrate.ts reads it once) */
 export const sliderToScale = (v: number): number => Math.round((0.7 + (v / 100) * 0.8) * 1000) / 1000;
-export const scaleToSlider = (scale: number): number => Math.round(((scale - 0.7) / 0.8) * 100);
-export const DEFAULT_SCALE = sliderToScale(50);
+
+/**
+ * The text size steps of Settings (UI review U27: A- and A+ with a reset, 100% by default; the slider in every section
+ * head is gone). A stored factor between the steps (the earlier slider) takes the nearest one, the lower on a tie
+ */
+export const SCALE_STEPS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+export const DEFAULT_SCALE = 1;
+export const snapScale = (v: number): number =>
+  SCALE_STEPS.reduce((best, step) => (Math.abs(step - v) < Math.abs(best - v) - 1e-9 ? step : best), SCALE_STEPS[0]!);
+/** the next step up (1) or down (-1); the ends stay */
+export const stepScale = (v: number, dir: 1 | -1): number => SCALE_STEPS[Math.min(SCALE_STEPS.length - 1, Math.max(0, SCALE_STEPS.indexOf(snapScale(v)) + dir))]!;
 
 const MODES: readonly string[] = ['Y', 'Q', 'I'];
 const isScale = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0.7 && v <= 1.5;
@@ -46,7 +56,7 @@ export function cleanPrefs(raw: unknown, loc: PageLocation): Prefs {
     ticker: typeof p.ticker === 'string' && p.ticker ? p.ticker : 'AAPL',
     mode: typeof p.mode === 'string' && MODES.includes(p.mode) ? (p.mode as Mode) : 'Y',
     view: p.view === 'T' || p.view === 'C' ? p.view : 'C',
-    scale: isScale(p.scale) ? p.scale : DEFAULT_SCALE,
+    scale: isScale(p.scale) ? snapScale(p.scale) : DEFAULT_SCALE,
     dataSource: p.dataSource === 'cache' || p.dataSource === 'live' ? p.dataSource : defaultDataSource(loc),
     preferUsd: p.preferUsd === true,
   };
@@ -69,6 +79,30 @@ export function savePrefs(storage: Write | undefined, prefs: Prefs): void {
   } catch {
     // private window or a full storage: the choices live until reload
   }
+}
+
+/**
+ * The text size in use: Settings changes it without drawing the dashboard again, the sizes of the cards are CSS
+ * (calc with var(--scale)). App seeds it from the saved prefs and writes it with them
+ */
+export const textScale = createStore<number>(DEFAULT_SCALE);
+
+/** a step of Settings: the store, the --scale variable of <html> and the saved prefs record */
+export function setTextScale(v: number, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  const scale = snapScale(v);
+  textScale.set(scale);
+  applyTextScale(scale);
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
+    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), scale }));
+  } catch {
+    // private window or junk: the next save of App writes the whole record
+  }
+}
+
+/** --scale on <html>: the font sizes of the tables and charts read it (index.css, main.tsx) */
+export function applyTextScale(scale: number): void {
+  document.documentElement.style.setProperty('--scale', String(scale));
 }
 
 /** a stored text, or null when there is none or the storage is blocked */
