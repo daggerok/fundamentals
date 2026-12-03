@@ -22,5 +22,6 @@ export function rowTip(key: string, mode: Mode): string | undefined {
   return metricTip(key, mode);
 }
 
-/** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the mode */
-export type ShownMetric = MetricDef & { series: Point[]; source?: MetricSource; tip?: string };
+/** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the
+ * mode; `color` marks a company's row in Compare mode */
+export type ShownMetric = MetricDef & { series: Point[]; source?: MetricSource; tip?: string; color?: string };

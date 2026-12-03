@@ -16,6 +16,7 @@ export const CompanyHeader = ({
   currency,
   filingsUrl,
   lang,
+  onCompare,
 }: {
   company: Company;
   /** the newest fiscal year end, YYYY-MM-DD (app/provenance.ts fiscalYearEnd) */
@@ -25,6 +26,8 @@ export const CompanyHeader = ({
   filingsUrl: string;
   /** the language of the month name */
   lang: 'en' | 'ru';
+  /** opens Compare mode with this company (U24) */
+  onCompare?: () => void;
 }) => {
   const source = company.source;
   const when = company.updated ? stamp(company.updated) : null;
@@ -49,6 +52,7 @@ export const CompanyHeader = ({
         {when && <Chip name={source === 'live' ? t('Fetched') : t('Cache')} value={when} data="updated" />}
         {/* scores and valuation live in Stocks (owner 2026-12-03): its ticker page in a new tab or in a window */}
         <StocksLink ticker={company.ticker} />
+        {onCompare && <Chip name="⇄" value={t('Compare')} title={t('Compare with up to three other companies')} onClick={onCompare} data="compare" />}
       </div>
     </section>
   );

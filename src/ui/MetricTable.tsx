@@ -90,13 +90,16 @@ function fitTable(table: HTMLTableElement): void {
   if (atEnd) box.scrollLeft = endScrollLeft(box.scrollWidth, box.clientWidth);
 }
 
-export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
+export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner }: {
   metrics: ShownMetric[];
-  pd: Processed;
+  /** the columns and their headers: a company's processed facts, or the shared periods of Compare mode */
+  pd: Pick<Processed, 'periodKeys' | 'getLabel'>;
   ticker: string;
   headCurrency: string | null;
   /** what a screen reader hears first: the section, the company and the unit */
   caption: string;
+  /** the head of the names column: Metric, or Company in Compare mode */
+  corner?: string;
 }) {
   const pks = pd.periodKeys;
   // the first column printed on paper; the older ones carry data-print-old
@@ -142,7 +145,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
               className={`text-left px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 font-bold uppercase tracking-wide ${MUTED}`}
               style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
             >
-              {t('Metric')}
+              {corner ?? t('Metric')}
             </th>
             {pks.map((pk, j) => (
               <th
@@ -170,6 +173,8 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
                 data-tip={m.tip ? '' : undefined}
                 data-pin
               >
+                {/* a company of Compare mode: its colour, as on the chart */}
+                {m.color && <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full align-middle" style={{ background: m.color }} />}
                 {m.label}
                 {rowUnit(m.unit, m.source?.currency, headCurrency) && (
                   <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>

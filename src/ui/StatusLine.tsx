@@ -9,6 +9,7 @@ import type { LoadStatus } from '../app/status';
 function words(s: LoadStatus): string {
   if (s.kind === 'list') return t('Loading the ticker list…');
   if (s.kind === 'company') return t('Loading {sym}…', { sym: s.sym });
+  if (s.kind === 'compare') return t('Comparing {list}', { list: s.list });
   if (s.kind === 'done') return t('{sym} on screen: {title}', { sym: s.sym, title: s.title });
   return '';
 }

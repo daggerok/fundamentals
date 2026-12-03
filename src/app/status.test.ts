@@ -25,3 +25,11 @@ test('a company whose dashboard could not be drawn is not on screen: the red not
   // the notice gone (another period draws it again): on screen once more
   expect(loadStatus({ ...base, failed: false, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'done', sym: 'AAPL', title: 'Apple Inc.' });
 });
+
+test('Compare mode names its companies, not the dashboard company behind it; a navbar load still says what loads', () => {
+  const apple = { ticker: 'AAPL', title: 'Apple Inc.' };
+  expect(loadStatus({ ...base, company: apple, compare: ['AAPL', 'MSFT'] })).toEqual({ kind: 'compare', list: 'AAPL, MSFT' });
+  expect(loadStatus({ ...base, failed: true, company: apple, compare: ['MSFT'] })).toEqual({ kind: 'compare', list: 'MSFT' });
+  expect(loadStatus({ ...base, loading: true, ticker: 'JPM', company: apple, compare: ['AAPL'] })).toEqual({ kind: 'company', sym: 'JPM' });
+  expect(loadStatus({ ...base, company: apple, compare: [] })).toEqual({ kind: 'done', sym: 'AAPL', title: 'Apple Inc.' });
+});

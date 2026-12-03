@@ -109,3 +109,9 @@ test('dates of the company header: a UTC stamp of the cache file time, the month
   expect(monthDay('2025-12-31', 'en')).toBe('Dec 31');
   expect(monthDay(null, 'en')).toBe(DASH);
 });
+
+test('indexed growth of Compare mode: one fixed decimal, 100 at the start', () => {
+  expect(formatValue(100, 'idx')).toBe('100.0');
+  expect(formatValue(185.349, 'idx')).toBe('185.3');
+  expect(formatValue(null, 'idx')).toBe('--');
+});
