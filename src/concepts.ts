@@ -186,17 +186,28 @@ export const PART_CON: Record<string, string[]> = {
   noninterestIncome: ['NoninterestIncome'],
   amortization: ['AmortizationOfIntangibleAssets'],
   debt: ['DebtLongtermAndShorttermCombinedAmount', 'NotesPayable', 'SeniorNotes', 'UnsecuredDebt', 'SecuredDebt', 'LineOfCredit'],
+  // the insurer signal of financialKind (app/metrics.ts): net premiums earned over a full year
+  premiumsEarned: ['PremiumsEarnedNet'],
 };
 
 /**
  * Rows of the core metrics (F15) that make no columns: proc() reads them after the CON rows have set the columns, so a
  * period tagged only here adds none. SBC for FCF minus SBC, interest expense for the coverage, the diluted weighted
- * share count for the dilution (the counts a Q4 EPS divides by, Q4_EPS_SHARES).
+ * share count for the dilution (the counts a Q4 EPS divides by, Q4_EPS_SHARES), short-term investments for net debt.
  */
 export const EXTRA_CON: Record<string, string[]> = {
   sbc: ['ShareBasedCompensation'],
-  interestExpense: ['InterestExpense'],
+  // InterestExpense first; the aliases only fill a period it leaves empty (EXTRA_OPTIONS): AAPL stops tagging
+  // InterestExpense after FY2023, MSFT after FY2024
+  interestExpense: ['InterestExpense', 'InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt'],
   dilutedShares: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted'],
+  // the balance sheet line first, then the current marketable securities (AAPL), then the debt securities available for sale
+  shortTermInvestments: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
+};
+
+/** How extractExtras chooses between the concepts of one EXTRA_CON row. */
+const EXTRA_OPTIONS: Record<string, ExtractOptions> = {
+  interestExpense: { fallbackOnly: ['InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt'] },
 };
 
 /** Every concept the static cache keeps (KEEP_CONCEPTS of scripts/fundamentals-data.py). */
@@ -345,7 +356,7 @@ export function extractRows(
 /** The EXTRA_CON rows of one company (see there). */
 export function extractExtras(facts: any, mode: DataMode, preference: CurrencyPreference): Record<string, ExtractedFact[]> {
   const rows: Record<string, ExtractedFact[]> = {};
-  for (const [key, concepts] of Object.entries(EXTRA_CON)) rows[key] = extractMetric(facts, concepts, mode, preference);
+  for (const [key, concepts] of Object.entries(EXTRA_CON)) rows[key] = extractMetric(facts, concepts, mode, preference, EXTRA_OPTIONS[key]);
   return rows;
 }
 

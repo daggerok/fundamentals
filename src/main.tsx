@@ -49,10 +49,11 @@ import {
   BANK_NM,
   cagr,
   daysOf,
+  financialKind,
   growth,
-  isBankFacts,
   type Metric,
   minus,
+  netDebtOf,
   over,
   overAverageEquity,
   percentOf,
@@ -281,6 +282,7 @@ const translations: Record<Language, Record<string, string>> = {
     'nm.negativeCost': 'Not meaningful: cost of revenue is zero or negative',
     'nm.shareScale': 'Not meaningful: one share count is more than 20 times the other, a scale error (one year tagged in thousands)',
     'nm.bank': 'Not meaningful for a bank or a broker (the company reports noninterest income): interest is its business, deposits fund it, it has no inventory or trade receivables',
+    'nm.insurer': 'Not meaningful for an insurer (the company reports net premiums earned): premiums and the investments that back its reserves are its business, not trade working capital or a cost of debt',
     'derived.fyMinus9m': 'derived: FY minus 9 months',
     'derived.perShare': 'derived: Q4 net income / Q4 weighted shares',
     'ttm': 'TTM',
@@ -340,7 +342,7 @@ const translations: Record<Language, Record<string, string>> = {
     'avg': 'avg',
     'tip.roe.Y': 'Net income / the average of the opening and closing equity (opening = the previous fiscal year end); empty for the first year',
     'tip.roa.Y': 'Net income / the average of the opening and closing total assets (opening = the previous fiscal year end); empty for the first year',
-    'tip.interestExpense': 'Interest expense as the company tags it (InterestExpense)',
+    'tip.interestExpense': 'Interest expense as the company tags it (InterestExpense; a year without it: InterestExpenseNonoperating, InterestAndDebtExpense or InterestExpenseDebt)',
     'tip.revenueGrowth': 'Revenue / revenue of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
     'tip.netIncomeGrowth': 'Net income / net income of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
     'tip.revenueCagr3': 'Compound annual growth: (revenue / revenue 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)',
@@ -487,6 +489,7 @@ const translations: Record<Language, Record<string, string>> = {
     'nm.negativeCost': 'Не имеет смысла: себестоимость нулевая или отрицательная',
     'nm.shareScale': 'Не имеет смысла: одно число акций больше другого в 20 с лишним раз, ошибка масштаба (один год в тысячах)',
     'nm.bank': 'Не имеет смысла для банка или брокера (компания отчитывает непроцентный доход): проценты - его бизнес, его финансируют депозиты, у него нет запасов и торговой дебиторки',
+    'nm.insurer': 'Не имеет смысла для страховщика (компания отчитывает заработанные чистые премии): премии и инвестиции под резервы - его бизнес, а не торговый оборотный капитал или стоимость долга',
     'derived.fyMinus9m': 'расчёт: год минус 9 месяцев',
     'derived.perShare': 'расчёт: чистая прибыль Q4 / средневзвешенное число акций Q4',
     'ttm': 'TTM',
@@ -546,7 +549,7 @@ const translations: Record<Language, Record<string, string>> = {
     'avg': 'сред.',
     'tip.roe.Y': 'Чистая прибыль / среднее капитала на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
     'tip.roa.Y': 'Чистая прибыль / среднее активов на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
-    'tip.interestExpense': 'Процентные расходы, как их отмечает компания (InterestExpense)',
+    'tip.interestExpense': 'Процентные расходы, как их отмечает компания (InterestExpense; в году без него: InterestExpenseNonoperating, InterestAndDebtExpense или InterestExpenseDebt)',
     'tip.revenueGrowth': 'Выручка / выручка того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
     'tip.netIncomeGrowth': 'Чистая прибыль / чистая прибыль того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
     'tip.revenueCagr3': 'Среднегодовой рост: (выручка / выручка 3 года назад)^(1/3) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
@@ -916,8 +919,8 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const allE = Object.values(ex).flat() as any[];
   // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
   Object.assign(ex, extractExtras(facts, mode, preference));
-  // banks and brokers: the industrial ratios are n/m (F17)
-  const bank = isBankFacts(facts);
+  // banks, brokers and insurers: the industrial ratios are n/m (F17)
+  const financial = financialKind(facts, CON.revenue);
   const source: Record<string, MetricSource> = {};
   for (const [key, rows] of Object.entries(ex)) {
     const first = rows[0];
@@ -1015,10 +1018,15 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     const like = (at: string) => (mode === 'Q' ? trailing(key, at) : raw(key, at) ?? null);
     return cagr(like(close), like(open), years);
   };
-  /** total debt (as Debt/Equity reads it) minus cash and equivalents at a balance sheet column */
+  /**
+   * total debt (as Debt/Equity reads it) minus cash and equivalents and minus short-term investments at a balance sheet
+   * column; the investments only when the cash line does not hold them already and their currency matches
+   */
   const netDebtAt = (periodKey: string | undefined): number | null => {
     if (!periodKey || periodKey === TTM_KEY || !compatible('cash', 'equity')) return null;
-    return minus(debtAt(debtParts, periodKey, currency('equity'), ticker), raw('cash', periodKey));
+    const investments = compatible('cash', 'equity', 'shortTermInvestments') ? raw('shortTermInvestments', periodKey) : null;
+    const cashHoldsInvestments = rowAt('cash', periodKey)?._concept === 'CashCashEquivalentsAndShortTermInvestments';
+    return netDebtOf(debtAt(debtParts, periodKey, currency('equity'), ticker), raw('cash', periodKey), investments, cashHoldsInvestments);
   };
   const gl = (periodKey: any) =>
     periodKey === TTM_KEY ? TTM_KEY : labelByKey.get(String(periodKey)) || String(periodKey);
@@ -1098,7 +1106,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         nm = metric.nm;
       };
       const none: Metric = { value: null };
-      if (bank && BANK_NM.has(key)) return { label: gl(periodKey), value: null, periodKey, nm: 'bank' };
+      if (financial && BANK_NM.has(key)) return { label: gl(periodKey), value: null, periodKey, nm: financial };
       switch (key) {
         case 'grossMargin':
           value = compatible('grossProfit', 'revenue') && gp != null && rev ? (gp / rev) * 100 : null;

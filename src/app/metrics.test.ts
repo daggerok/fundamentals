@@ -1,6 +1,22 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { BANK_NM, cagr, daysOf, growth, isBankFacts, minus, over, overAverageEquity, percentOf, plus, shareGrowth, shareholderReturn } from './metrics';
+import {
+  BANK_NM,
+  cagr,
+  daysOf,
+  financialKind,
+  growth,
+  isBankFacts,
+  isInsurerFacts,
+  minus,
+  netDebtOf,
+  over,
+  overAverageEquity,
+  percentOf,
+  plus,
+  shareGrowth,
+  shareholderReturn,
+} from './metrics';
 
 describe('ratios: null when an input is missing, n/m when the denominator is zero or negative', () => {
   test('over', () => {
@@ -79,6 +95,15 @@ describe('amounts', () => {
     expect(plus(undefined, 5)).toBeNull();
   });
 
+  test('net debt subtracts short-term investments unless the cash line holds them or they are not tagged', () => {
+    // AAPL FY2026 style: debt 100, cash 30, current marketable securities 20
+    expect(netDebtOf(100, 30, 20, false)).toBe(50);
+    expect(netDebtOf(100, 30, 20, true)).toBe(70);
+    expect(netDebtOf(100, 30, null, false)).toBe(70);
+    expect(netDebtOf(100, null, 20, false)).toBeNull();
+    expect(netDebtOf(null, 30, 20, false)).toBeNull();
+  });
+
   test('shareholder return: dividends + buybacks, a missing one counts as 0 while the other is tagged', () => {
     expect(shareholderReturn(15, 90)).toBe(105);
     expect(shareholderReturn(15, undefined)).toBe(15);
@@ -103,5 +128,32 @@ describe('banks and brokers (F17)', () => {
   test('the industrial ratios are the ones a bank shows n/m for; growth, SBC and dilution stay', () => {
     for (const key of ['ebitda', 'netDebtToEbitda', 'dso', 'dio', 'dpo', 'fcfMargin', 'interestCoverage']) expect(BANK_NM.has(key)).toBe(true);
     for (const key of ['revenueGrowth', 'netIncomeGrowth', 'revenueCagr3', 'dilution', 'roe', 'roa', 'fcf']) expect(BANK_NM.has(key)).toBe(false);
+  });
+});
+
+describe('insurers (F17)', () => {
+  const REVENUE = ['Revenues'];
+  const year = (accn: string, val: number) => ({ accn, start: '2025-01-01', end: '2025-12-31', val, form: '10-K' });
+  const facts = (premiums: object[], revenue: object[] = [], extra: Record<string, object> = {}) => ({
+    'us-gaap': { PremiumsEarnedNet: { units: { USD: premiums } }, Revenues: { units: { USD: revenue } }, ...extra },
+  });
+
+  test('net premiums earned of at least a quarter of the revenue of the same filing make an insurer (MET, PRU)', () => {
+    expect(isInsurerFacts(facts([year('a', 45_000)], [year('a', 70_000)]), REVENUE)).toBe(true);
+    expect(isInsurerFacts(facts([year('a', 45_000)]), REVENUE)).toBe(true);
+    expect(financialKind(facts([year('a', 45_000)], [year('a', 70_000)]), REVENUE)).toBe('insurer');
+  });
+
+  test('small premiums beside a larger business, quarters only or no tag: no insurer', () => {
+    expect(isInsurerFacts(facts([year('a', 1_000)], [year('a', 70_000)]), REVENUE)).toBe(false);
+    expect(isInsurerFacts(facts([{ ...year('a', 45_000), start: '2025-10-01' }]), REVENUE)).toBe(false);
+    expect(isInsurerFacts(facts([year('a', -5)]), REVENUE)).toBe(false);
+    expect(isInsurerFacts({ 'us-gaap': {} }, REVENUE)).toBe(false);
+    expect(financialKind({ 'us-gaap': {} }, REVENUE)).toBeNull();
+  });
+
+  test('a bank that also books premiums stays a bank', () => {
+    const both = facts([year('a', 45_000)], [year('a', 70_000)], { NoninterestIncome: { units: { USD: [year('a', 20_000)] } } });
+    expect(financialKind(both, REVENUE)).toBe('bank');
   });
 });
