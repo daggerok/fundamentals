@@ -53,6 +53,13 @@ const mouse = async (type: 'mouseover' | 'mouseout', el: Element, related: Eleme
     el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: related }));
   });
 };
+/** waits longer than the tooltip's hide delay, inside act so its timer's update is drawn */
+const pause = async (ms = 250) => {
+  const { act } = await import('react');
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, ms));
+  });
+};
 const tip = () => document.querySelector<HTMLElement>('[role="tooltip"]#provenance-tip');
 const tipRow = (name: string) => tip()?.querySelector<HTMLElement>(`[data-tip-row="${name}"]`)?.textContent ?? null;
 
@@ -92,9 +99,8 @@ test('AAPL Y: a hover shows one tooltip with the concept, the 10-K and a link to
   expect(tip()!.textContent).toContain('Net Income, 2025');
   expect(revenue.hasAttribute('data-tip-on')).toBe(false);
   await mouse('mouseout', income, document.body);
-  await new Promise((r) => setTimeout(r, 200));
-  await (await kit()).settle();
-  expect(tip()).toBeNull();
+  await pause();
+  expect(tip() === null).toBe(true);
 });
 
 test('AAPL Y: a ratio says it is computed and how; an empty cell has no tooltip', async () => {
@@ -115,8 +121,7 @@ test('AAPL Q: a derived Q4 links both filings it is built from; a click pins the
   expect(tip()!.querySelectorAll('[data-tip-row="accn"] a').length).toBe(2);
   // pinned: leaving the cell keeps it
   await mouse('mouseout', q4, document.body);
-  await new Promise((r) => setTimeout(r, 200));
-  await (await kit()).settle();
+  await pause();
   expect(tip()).not.toBeNull();
   await key('Escape');
   expect(tip()).toBeNull();
