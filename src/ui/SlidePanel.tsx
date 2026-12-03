@@ -4,8 +4,7 @@
 // under the toolbar), is as tall as its content down to the footer strip and scrolls inside past that. Its button, ✕ and
 // Escape close it; a press on the page under it does not (owner 2026-12-03: menus stay open until explicitly toggled,
 // Escape closes). `tools` sit right after the title
-// copied from accounts src/viewer/ui/SlidePanel.tsx, pattern slide-down-panels; without the press-on-the-page close, the
-// box under fundamentals' sticky toolbar instead of a sticky one
+// copied from accounts src/viewer/ui/SlidePanel.tsx, pattern slide-down-panels; without the press-on-the-page close
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
@@ -46,14 +45,14 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
   }, [open, id]);
 
   return (
-    <div className="absolute inset-x-0 top-full z-[45] h-0" data-overlay={id}>
+    <div className="sticky top-0 z-[45] h-0" data-overlay={id}>
       {/* the gap above is padding inside the sliding part, so it opens and closes with the panel in one motion; closed it
           is inert: its fields leave the Tab order and the screen reader */}
       <div id={id} className={`slide-wrap absolute inset-x-0 top-0 ${open ? 'open' : ''}`} inert={!open}>
         <div className="slide-inner">
           {/* the gutters are inside the sliding part, so its halo has room on every side; they let a press through to the
               page under them */}
-          <div className="pointer-events-none p-4 xl:px-8">
+          <div className="pointer-events-none p-4 lg:p-6">
           {/* a soft halo one gutter wide around the panel: the page under it blurred and dimmed at the border, clear
               again at the gutter's end (index.css .panel-halo) */}
           <div className="pointer-events-auto relative">

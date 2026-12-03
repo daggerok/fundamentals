@@ -163,7 +163,7 @@ test('in CACHE mode the proxy dots are muted and every proxy status says n/a', a
   savePrefs({ dataSource: 'cache' });
   await draw();
   expect(dots().getAttribute('data-proxy-indicators')).toBe('disabled');
-  expect(dots().title).toContain('disabled in CACHE mode');
+  expect(debugButton().title).toContain('disabled in CACHE mode');
   // grey, neither the online colour nor the offline red
   dotClasses().forEach((c) => {
     expect(c).toContain('bg-slate-400/50');
@@ -185,4 +185,52 @@ test('in LIVE mode the dots and the labels say online or offline', async () => {
   expect(data).toContain('bg-red-500');
   await press(gear());
   expect(statusTexts()).toEqual(['● online', '● offline']);
+});
+
+const navbar = () => document.querySelector('header')!;
+
+test('the navbar of the sibling apps: the logo, the period as a radiogroup with names, the view as a switch, no data source', async () => {
+  const { press, readPrefs, savePrefs } = await kit();
+  savePrefs({ dataSource: 'cache', mode: 'Y', view: 'T' });
+  await draw();
+  expect(navbar().querySelector('h1')!.textContent).toBe('Fundamentals');
+  const group = navbar().querySelector('[role="radiogroup"]')!;
+  expect(group.getAttribute('aria-label')).toBe('Annual / quarterly / interim reports');
+  const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Annual', 'Quarterly', 'Interim (6-K)']);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+  await press(radios[1]!);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+  expect(readPrefs().mode).toBe('Q');
+  const view = navbar().querySelector<HTMLButtonElement>('[role="switch"]')!;
+  expect(view.getAttribute('aria-label')).toBe('Charts / table');
+  expect(view.textContent).toBe('ChartsTable');
+  // checked = the second choice, the table; a click flips it to charts and the title says what the next click does
+  expect(view.getAttribute('aria-checked')).toBe('true');
+  expect(view.title).toBe('Show charts');
+  await press(view);
+  expect(view.getAttribute('aria-checked')).toBe('false');
+  expect(view.title).toBe('Show the table');
+  expect(readPrefs().view).toBe('C');
+  // CACHE or LIVE lives in Settings only (UI review U31), as a switch there
+  expect(navbar().textContent).not.toContain('CACHE');
+  expect(panelOf('settings-wrap').querySelector('[role="switch"][data-toggle="cache"]')).not.toBeNull();
+});
+
+test('one screen tall: the navbar, a scrolling middle with the content and the footer always in the bottom gutter', async () => {
+  const { loadSaved, savePrefs } = await kit();
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', mode: 'Y', view: 'T' });
+  await draw();
+  await loadSaved();
+  const shell = document.getElementById('root')!.firstElementChild!;
+  expect(shell.className).toContain('h-dvh');
+  const scroll = shell.querySelector('[data-scroll]')!;
+  expect(scroll.className).toContain('overflow-y-auto');
+  expect(scroll.querySelectorAll('h3').length).toBe(4);
+  expect(scroll.contains(navbar())).toBe(false);
+  // the footer is the last part of the shell, outside the scrolling middle, its height the gutter (16 px, 24 px from lg)
+  const footer = shell.lastElementChild!;
+  expect(footer.tagName).toBe('FOOTER');
+  expect(footer.className).toContain('min-h-4');
+  expect(footer.className).toContain('lg:min-h-6');
 });

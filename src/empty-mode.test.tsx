@@ -36,8 +36,10 @@ const open = async (prefs: Record<string, unknown>) => {
   unmount = (await renderApp()).unmount;
   await loadSaved();
 };
-/** the toolbar pill with this text (the first one: Settings draws the same options further down) */
-const pill = (text: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === text)!;
+/** the navbar's period segment (the first one: Settings draws the same options further down) */
+const pill = (mode: string) => document.querySelector<HTMLButtonElement>(`[role="radio"][data-pill="${mode}"]`)!;
+/** the navbar's charts or table switch */
+const viewSwitch = () => document.querySelector<HTMLButtonElement>('[role="switch"][data-toggle]')!;
 const empties = () => Array.from(document.querySelectorAll('[data-section-empty]'));
 
 test('AAPL in mode I keeps the four section heads, each with the line why, and the I pill says it has no 6-K', async () => {
@@ -46,7 +48,7 @@ test('AAPL in mode I keeps the four section heads, each with the line why, and t
   expect(empties().length).toBe(4);
   empties().forEach((s) => expect(s.textContent).toContain('No interim (6-K) reports for this company'));
   expect(pill('I').disabled).toBe(true);
-  expect(pill('I').title).toBe('No interim (6-K) reports for this company');
+  expect(pill('I').title).toBe('Interim (6-K): No interim (6-K) reports for this company');
   expect(pill('Y').disabled).toBe(false);
   const { press } = await kit();
   await press(pill('Y'));
@@ -57,7 +59,7 @@ test('AAPL in mode I keeps the four section heads, each with the line why, and t
 test('a 6-K filer keeps mode I open', async () => {
   await open({ ticker: 'TSM', mode: 'Y' });
   expect(pill('I').disabled).toBe(false);
-  expect(pill('I').title).toBe('');
+  expect(pill('I').title).toBe('Interim (6-K)');
 });
 
 test('a bank names the income metrics it does not report under the section, in tables and in charts', async () => {
@@ -69,7 +71,7 @@ test('a bank names the income metrics it does not report under the section, in t
   const rows = Array.from(document.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent ?? '');
   expect(rows.some((r) => r.startsWith('Cost of Revenue'))).toBe(false);
   const { press } = await kit();
-  await press(pill('◔'));
+  await press(viewSwitch());
   expect(income().textContent).toContain('Cost of Revenue');
 });
 

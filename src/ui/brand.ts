@@ -5,8 +5,6 @@
 export const BRAND = {
   /** a filled primary button (Load) */
   btn: 'bg-[var(--brand-btn)] hover:bg-[var(--brand-btn-hover)] text-white',
-  /** the chosen option of a Pill */
-  pillOn: 'bg-[var(--brand-btn)] text-white shadow-sm',
   /** the focus border of a text field */
   focusBorder: 'focus:border-[var(--brand-strong)]',
   /** a checkbox */
@@ -15,8 +13,6 @@ export const BRAND = {
   text: 'text-[var(--brand-strong)]',
   /** a status that is fine (proxy up, a done log line) */
   ok: 'text-[var(--brand-ring)]',
-  /** a live dot */
-  dot: 'bg-[var(--brand-ring)]',
   /** a command block */
   mono: 'bg-slate-50 text-[var(--brand-strong)] dark:bg-slate-900',
 } as const;

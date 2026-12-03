@@ -22,8 +22,9 @@ export function cspFor(html: string): string {
   return [
     "default-src 'self'",
     `script-src 'self' ${inlineScriptHashes(html).join(' ')}`,
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self' data:",
+    // Inter from Google Fonts (index.html), like accounts
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data:",
     `connect-src ${CONNECT.join(' ')}`,
     "base-uri 'self'",

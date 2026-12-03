@@ -33,11 +33,14 @@
         document.documentElement.dataset.palette = p;
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- Inter, the font of the sibling apps (accounts index.html); build/csp.ts allows these two hosts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/x-icon" href="./favicon.ico">
     <link href="./index.css" type="text/css" rel="stylesheet" />
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-200">
 <div id="root"></div>
 <script src="./main.tsx" type="module"></script>
 </body>
