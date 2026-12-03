@@ -2,10 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   detectPrimaryCurrency,
+  equityRatio,
   extractMetric,
   hasUsableFacts,
   inspectReporting,
+  impliedShares,
   normalizeFacts,
+  perShareCount,
   periodLabels,
   staticDataUrl,
   totalDebt,
@@ -595,6 +598,97 @@ describe('total debt (values in $M from the cache)', () => {
     expect(totalDebt(parts({ LongTermDebtNoncurrent: 31067, LongTermDebt: 40294 }))).toBe(40294);
     expect(totalDebt(parts({ LongTermDebtNoncurrent: 100, LongTermDebtCurrent: 10, CommercialPaper: 5 }))).toBe(115);
     expect(totalDebt(parts({}))).toBeNull();
+  });
+
+  test('AMD and ICE FY2025: ShortTermBorrowings equal to LongTermDebtCurrent is one line tagged twice (F5)', () => {
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 2348, LongTermDebtCurrent: 874, ShortTermBorrowings: 874 }))).toBe(3222);
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 18609, LongTermDebtCurrent: 1035, ShortTermBorrowings: 1035, CommercialPaper: 1035 }))).toBe(19644);
+    // TMUS 2020: LongTermDebt 71,125 also holds debt to affiliates, so the noncurrent branch wins
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 61830, LongTermDebt: 71125, LongTermDebtCurrent: 4579, ShortTermBorrowings: 4579 }))).toBe(66409);
+  });
+
+  test('borrowings close to but not equal to the current maturities are both counted (AAPL 2021 Q3, WMT 2017 Q2)', () => {
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 105752, LongTermDebtCurrent: 8039, CommercialPaper: 8000 }))).toBe(121791);
+    expect(totalDebt(parts({ LongTermDebtNoncurrent: 33706, LongTermDebtCurrent: 3254, ShortTermBorrowings: 3262 }))).toBe(40222);
+  });
+
+  test('CVX FY2024 and JPM FY2025: only a current part is tagged, so the total is unknown (F5)', () => {
+    expect(totalDebt(parts({ DebtCurrent: 12656 }))).toBeNull();
+    expect(totalDebt(parts({ ShortTermBorrowings: 64776 }))).toBeNull();
+    expect(totalDebt(parts({ LongTermDebtCurrent: 10, CommercialPaper: 5 }))).toBeNull();
+  });
+});
+
+describe('ratios over equity (F11)', () => {
+  test('MCD FY2025 ROE and LOW FY2025 Debt/Equity: negative equity is not meaningful', () => {
+    expect(equityRatio(8563, -1791)).toEqual({ value: null, nm: 'negativeEquity' });
+    expect(equityRatio(39819, -9917)).toEqual({ value: null, nm: 'negativeEquity' });
+    expect(equityRatio(10, 0)).toEqual({ value: null, nm: 'negativeEquity' });
+  });
+
+  test('positive equity gives the ratio, a missing input gives nothing', () => {
+    expect(equityRatio(-50, 200)).toEqual({ value: -0.25 });
+    expect(equityRatio(undefined, -5)).toEqual({ value: null });
+    expect(equityRatio(5, undefined)).toEqual({ value: null });
+  });
+});
+
+describe('share count for per-share values (F4)', () => {
+  const count = (val: number, concept = 'CommonStockSharesOutstanding') => ({ val, concept });
+  const checks = (netIncome: number, ...eps: number[]) => eps.map((value) => impliedShares(netIncome, value)!);
+
+  test('implied shares need net income and EPS of the same sign', () => {
+    expect(impliedShares(8563e6, 12)).toEqual({ implied: 8563e6 / 12, eps: 12 });
+    expect(impliedShares(1289e6, -2.66)).toBeNull(); // ALLY FY2015: preferred dividends turn the EPS negative
+    expect(impliedShares(0, 1)).toBeNull();
+    expect(impliedShares(5, undefined)).toBeNull();
+  });
+
+  test('MCD FY2025: 716.4 shares typed for 716.4 million is not used', () => {
+    expect(perShareCount(count(716.4, 'WeightedAverageNumberOfDilutedSharesOutstanding'), [], checks(8563e6, 11.95))).toEqual({
+      count: null,
+      issue: 'scale',
+    });
+  });
+
+  test('HEI FY2020: one class of two is replaced by the diluted weighted count that matches EPS', () => {
+    const diluted = count(137.3e6, 'WeightedAverageNumberOfDilutedSharesOutstanding');
+    expect(perShareCount(count(54.2e6), [diluted], checks(314e6, 2.29))).toEqual({ count: 137.3e6, concept: diluted.concept });
+  });
+
+  test('WIX FY2020: a count that matches its neighbours stays when EPS is 1000 times off', () => {
+    const shown = count(56.03e6);
+    expect(perShareCount(shown, [], checks(-166.9e6, -3070), [52.4e6])).toEqual({ count: 56.03e6, concept: shown.concept });
+    expect(perShareCount(shown, [], checks(-166.9e6, -3070))).toEqual({ count: null, issue: 'scale' });
+  });
+
+  test('SIRI FY2022: a count on the old basis next to EPS restated on the new one is not used', () => {
+    const weighted = count(368e6, 'WeightedAverageNumberOfDilutedSharesOutstanding');
+    expect(perShareCount(count(3891e6), [weighted], checks(908e6, 2.96, 3.22))).toEqual({ count: null, issue: 'basis' });
+    // without a second count of the period there is no evidence of another basis (DUOL 2021 Q1 before its IPO)
+    expect(perShareCount(count(12.9e6), [], checks(-0.176e6, -1.04))).toEqual({ count: 12.9e6, concept: 'CommonStockSharesOutstanding' });
+  });
+
+  test('ICE 2015 Q2: consistent with basic EPS is enough when diluted EPS is a tagging error', () => {
+    expect(perShareCount(count(555e6), [], checks(283e6, 22400000, 0.51)).count).toBe(555e6);
+  });
+
+  test('CRWD 2020 Q2: EPS below 0.10 does not swap in another count', () => {
+    const shown = count(216.7e6, 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted');
+    const wrong = count(866.8e6, 'WeightedAverageNumberOfDilutedSharesOutstanding');
+    expect(perShareCount(shown, [wrong], checks(-29.874e6, -0.035)).count).toBe(216.7e6);
+  });
+
+  test('a zero or negative count is replaced by a matching one or not used (OXY 2016 Q1, SIRI FY2023)', () => {
+    const weighted = count(763.4e6, 'WeightedAverageNumberOfDilutedSharesOutstanding');
+    expect(perShareCount(count(-891.6e6), [weighted], checks(78e6, 0.1)).count).toBe(763.4e6);
+    expect(perShareCount(count(0), [count(362e6, 'WeightedAverageNumberOfDilutedSharesOutstanding')], checks(786e6, 2.77))).toEqual({ count: null });
+  });
+
+  test('consistent counts and counts without EPS stay as shown', () => {
+    expect(perShareCount(count(15.0e9), [], checks(112e9, 7.4)).count).toBe(15.0e9);
+    expect(perShareCount(count(15.0e9), [], []).count).toBe(15.0e9);
+    expect(perShareCount(undefined, [], [])).toEqual({ count: null });
   });
 });
 

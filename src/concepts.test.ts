@@ -1,8 +1,15 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CON, REVENUE_TOTALS, extractRows } from './concepts';
-import { type DataMode, detectPrimaryCurrency, extractMetric, normalizeFacts, revenueCheck } from './data-utils';
+import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractParts, extractRows, perShareCounts } from './concepts';
+import {
+  type DataMode,
+  detectPrimaryCurrency,
+  equityRatio,
+  extractMetric,
+  normalizeFacts,
+  revenueCheck,
+} from './data-utils';
 
 // Expected values are the cached SEC facts in data/fundamentals (values in USD unless said otherwise).
 
@@ -188,5 +195,178 @@ describe('D&A takes the widest tag first (F13)', () => {
       expect(now.length).toBeGreaterThan(5);
       expect(now.map((row) => row.val)).toEqual(before.map((row) => row.val));
     }
+  });
+});
+
+/** Total debt, equity ratios and per-share counts of one company, as proc() in main.tsx computes them. */
+function balance(ticker: string, mode: DataMode = 'Y') {
+  const facts = load(ticker);
+  if (!facts) return null;
+  const preference = { preferUsd: false, preferredCurrency: detectPrimaryCurrency(facts, mode) };
+  const company = extractRows(facts, mode, preference, ticker);
+  const debtParts = extractParts(facts, DEBT_PARTS, mode, preference);
+  const counts = perShareCounts(company, extractParts(facts, CON.sharesOut, mode, preference));
+  const currency = company.equity[0]?._currency ?? null;
+  const val = (key: string, periodKey: string) => at(company[key], periodKey)?.val;
+  const debt = (periodKey: string) => debtAt(debtParts, periodKey, currency);
+  return {
+    company,
+    debt,
+    debtToEquity: (periodKey: string) => {
+      const total = debt(periodKey);
+      return total ? equityRatio(total, val('equity', periodKey)) : { value: null };
+    },
+    roe: (periodKey: string) => equityRatio(val('netIncome', periodKey), val('equity', periodKey)),
+    shares: (periodKey: string) => counts.get(periodKey),
+    revenuePerShare: (periodKey: string) => {
+      const count = counts.get(periodKey)?.count;
+      const revenue = val('revenue', periodKey);
+      return count && revenue != null ? revenue / count : null;
+    },
+  };
+}
+
+/** The total debt rule before F5, to show that companies without the two tagging problems keep their values. */
+function previousTotalDebt(parts: Record<string, any[]>, periodKey: string, currency: string | null): number | null {
+  const part = (concept: string) => {
+    const row = parts[concept]?.find((item) => item._periodKey === periodKey);
+    return typeof row?.val === 'number' && row._currency === currency ? (row.val as number) : undefined;
+  };
+  const borrowings = part('ShortTermBorrowings') ?? part('CommercialPaper') ?? part('ShorttermBorrowings') ?? 0;
+  const noncurrent = part('LongTermDebtNoncurrent');
+  const current = part('DebtCurrent');
+  const currentMaturities = part('LongTermDebtCurrent');
+  const total = part('LongTermDebt');
+  let debt: number;
+  if (noncurrent !== undefined && current !== undefined) debt = noncurrent + current;
+  else if (noncurrent !== undefined && currentMaturities !== undefined) debt = noncurrent + currentMaturities + borrowings;
+  else if (total !== undefined) debt = total + borrowings;
+  else if (noncurrent !== undefined) debt = noncurrent + borrowings;
+  else if (part('LongtermBorrowings') !== undefined) debt = part('LongtermBorrowings')! + borrowings;
+  else debt = current ?? (currentMaturities ?? 0) + borrowings;
+  return debt || null;
+}
+
+describe('total debt: no double count, no current part alone (F5)', () => {
+  test('AMD FY2025 and ICE FY2025: ShortTermBorrowings repeats LongTermDebtCurrent', () => {
+    const amd = balance('AMD');
+    const ice = balance('ICE');
+    if (!amd || !ice) return;
+    expect(amd.debt('2025-12-27')).toBe(3222000000); // was 2,348 + 874 + 874 = 4,096
+    expect(ice.debt('2025-12-31')).toBe(19644000000); // was 20,679
+    expect(ice.debt('2020-12-31')).toBe(16537000000); // equals ICE's own LongTermDebt tag of that year
+  });
+
+  test('CVX FY2024 and JPM FY2025: only a current part is tagged, so there is no total and no Debt/Equity', () => {
+    const cvx = balance('CVX');
+    const jpm = balance('JPM');
+    if (!cvx || !jpm) return;
+    expect(cvx.debt('2024-12-31')).toBeNull(); // was DebtCurrent 12,656 alone, Debt/Equity 0.08x
+    expect(jpm.debt('2025-12-31')).toBeNull(); // was ShortTermBorrowings 64,776 alone, Debt/Equity 0.18x
+    expect(cvx.debtToEquity('2024-12-31')).toEqual({ value: null });
+  });
+
+  test('AAPL 2021 Q3: commercial paper 8,000 next to 8,039 current term debt is real debt, both count', () => {
+    const aapl = balance('AAPL', 'Q');
+    if (!aapl) return;
+    expect(aapl.debt('2021-06-26')).toBe(121791000000);
+  });
+
+  for (const ticker of ['AAPL', 'MSFT', 'BAC', 'CAT']) {
+    test(`${ticker}: every total debt equals the previous rule`, () => {
+      const facts = load(ticker);
+      if (!facts) return;
+      for (const mode of ['Y', 'Q'] as DataMode[]) {
+        const preference = { preferUsd: false, preferredCurrency: detectPrimaryCurrency(facts, mode) };
+        const company = extractRows(facts, mode, preference, ticker);
+        const parts = extractParts(facts, DEBT_PARTS, mode, preference);
+        const currency = company.equity[0]?._currency ?? null;
+        const keys = company.equity.map((row) => row._periodKey);
+        expect(keys.filter((key) => debtAt(parts, key, currency) !== null).length).toBeGreaterThan(10);
+        expect(keys.map((key) => debtAt(parts, key, currency))).toEqual(keys.map((key) => previousTotalDebt(parts, key, currency)));
+      }
+    });
+  }
+});
+
+describe('negative equity makes ROE and Debt/Equity not meaningful (F11)', () => {
+  test('MCD FY2025 ROE and LOW FY2025 Debt/Equity show n/m instead of -478% and -4.02x', () => {
+    const mcd = balance('MCD');
+    const low = balance('LOW');
+    if (!mcd || !low) return;
+    expect(mcd.roe('2025-12-31')).toEqual({ value: null, nm: 'negativeEquity' });
+    expect(mcd.debtToEquity('2025-12-31')).toEqual({ value: null, nm: 'negativeEquity' });
+    expect(low.debtToEquity('2026-01-30')).toEqual({ value: null, nm: 'negativeEquity' });
+  });
+
+  test('MSFT and CAT keep their ratios', () => {
+    const msft = balance('MSFT');
+    const cat = balance('CAT');
+    if (!msft || !cat) return;
+    expect(msft.roe('2026-06-30').value).toBeCloseTo(0.3023, 4);
+    expect(cat.debtToEquity('2025-12-31').value).toBeCloseTo(1.6986, 4);
+  });
+});
+
+describe('share counts that do not match net income / EPS are not used for per-share values (F4)', () => {
+  test('MCD FY2021-FY2025: 716.4 shares typed for millions, Revenue/Share was 37.5 million', () => {
+    const mcd = balance('MCD');
+    if (!mcd) return;
+    for (const year of [2021, 2022, 2023, 2024, 2025]) {
+      expect(mcd.shares(`${year}-12-31`)).toEqual({ count: null, issue: 'scale' });
+    }
+    expect(mcd.revenuePerShare('2025-12-31')).toBeNull();
+  });
+
+  test('HEI FY2020: one class of two is replaced by the diluted weighted count, 32.97 -> 13.02', () => {
+    const hei = balance('HEI');
+    if (!hei) return;
+    expect(hei.shares('2020-10-31')).toEqual({ count: 137302000, concept: 'WeightedAverageNumberOfDilutedSharesOutstanding' });
+    expect(hei.revenuePerShare('2020-10-31')).toBeCloseTo(13.02, 2);
+  });
+
+  test('EVER, COP and PAGS: counts in thousands or 1000 times too large are not used', () => {
+    const ever = balance('EVER');
+    const cop = balance('COP');
+    const pags = balance('PAGS');
+    if (!ever || !cop || !pags) return;
+    expect(ever.shares('2022-12-31')).toEqual({ count: null, issue: 'scale' });
+    expect(cop.shares('2019-12-31')).toEqual({ count: null, issue: 'scale' });
+    expect(pags.shares('2021-12-31')).toEqual({ count: null, issue: 'scale' });
+  });
+
+  test('SIRI: FY2022 count on the old basis is not used, FY2023 tags 0, FY2024 is fine', () => {
+    const siri = balance('SIRI');
+    if (!siri) return;
+    expect(siri.shares('2022-12-31')).toEqual({ count: null, issue: 'basis' });
+    expect(siri.shares('2023-12-31')?.count).toBeNull();
+    expect(siri.shares('2024-12-31')?.count).toBe(339000000);
+  });
+
+  test('WIX FY2020: EPS -3,070 is the error, the count matches its neighbours and stays', () => {
+    const wix = balance('WIX');
+    if (!wix) return;
+    expect(wix.shares('2020-12-31')?.count).toBe(56027758);
+  });
+
+  for (const ticker of ['MSFT', 'BAC', 'CAT', 'JPM']) {
+    test(`${ticker}: every per-share count is the shown Shares Outstanding`, () => {
+      const company = balance(ticker);
+      const quarters = balance(ticker, 'Q');
+      if (!company || !quarters) return;
+      for (const { company: rows, shares } of [company, quarters]) {
+        expect(rows.sharesOut.length).toBeGreaterThan(10);
+        for (const row of rows.sharesOut) expect(shares(row._periodKey)).toEqual({ count: row.val, concept: row._concept });
+      }
+    });
+  }
+
+  test('AAPL 2014 Q2: a period-end count in thousands is replaced by the diluted weighted count', () => {
+    const aapl = balance('AAPL', 'Q');
+    if (!aapl) return;
+    expect(aapl.shares('2014-03-29')).toEqual({ count: 24626796000, concept: 'WeightedAverageNumberOfDilutedSharesOutstanding' });
+    const annual = balance('AAPL');
+    if (!annual) return;
+    for (const row of annual.company.sharesOut) expect(annual.shares(row._periodKey)?.count).toBe(row.val);
   });
 });
