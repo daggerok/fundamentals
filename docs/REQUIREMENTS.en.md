@@ -1,200 +1,103 @@
 # REQUIREMENTS: SEC EDGAR Financial Fundamentals Dashboard
 
 **Project:** fundamentals  
-**Version:** 0.1 (Prototype)  
-**Date:** 2026-07-13  
-**Purpose:** This document captures the functional and non-functional requirements for the app. It is intended to be used when discussing the project with AI agents, for agentic development, forking, or building a production showcase version.
+**Version:** 0.2 (the current app)  
+**Date:** 2026-12-03  
+**Purpose:** what the app does today and the rules it keeps, for people and AI agents working on it. The prototype requirements of 2026-07-13 (one HTML file, React 18 UMD, Babel in the browser) describe [fundamentals-runtime](https://github.com/daggerok/fundamentals-runtime); they stay in the git history of this file. Russian: [REQUIREMENTS.ru.md](REQUIREMENTS.ru.md)
 
 ---
 
-## 1. Overview / Vision
+## 1. Overview
 
-A lightweight, self-contained web application that allows users to:
-- Search for US public companies by ticker or name
-- Fetch and display key financial fundamentals using free SEC EDGAR XBRL data
-- Explore Income Statement, Cash Flow, Balance Sheet, and Per-Share metrics
-- View both tabular data and simple charts
-- Switch between Annual (Y) and Quarterly (Q) views
-- Customize display (dark mode, zoom/scale)
+A static web app for the fundamentals of companies that file with the SEC (US filers and foreign 20-F, 40-F and 6-K filers):
+- search a ticker or a company name, load its SEC companyfacts
+- four sections: Income Statement, Cash Flow, Balance Sheet, Per Share & Other, each as charts or as a table
+- annual (Y), quarterly (Q) and foreign interim 6-K (I) periods
+- English and Russian, light and dark
 
-**Core Goal (Prototype):** Deliver a working single-file HTML experience that demonstrates SEC data usage with **zero build step** for the end user.
-
-**Future Goal (Showcase):** A polished, maintainable demo that can be used as a reference for financial data exploration tools.
+Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); on localhost it can read SEC live through the local proxies
 
 ---
 
-## 2. Functional Requirements
+## 2. Functional requirements
 
-### 2.1 Core Features (MVP)
+### 2.1 Data
 
-| ID  | Requirement | Priority | Notes |
-|-----|-------------|----------|-------|
-| F-01 | Search / autocomplete for tickers and company names | High | Uses `company_tickers.json` from www.sec.gov |
-| F-02 | Load CompanyFacts via `data.sec.gov/api/xbrl/companyfacts/CIK{10-digit}.json` | High | Primary data source |
-| F-03 | Display Income Statement section (Revenue, Gross Profit, Net Income, EPS, R&D, SG&A, margins) | High | |
-| F-04 | Display Cash Flow section (OCF, CapEx, FCF, Dividends, Buybacks, D&A) | High | |
-| F-05 | Display Balance Sheet section (Assets, Liabilities, Equity, Cash, Debt, ratios) | High | |
-| F-06 | Display Per Share & Other section (Shares, Revenue/Share, FCF/Share) | Medium | |
-| F-07 | Toggle between Annual (Y) and Quarterly (Q) modes | High | |
-| F-08 | Toggle between Table view and Chart view (per section or global) | High | Charts are mini SVG line + area |
-| F-09 | Persistent user preferences (ticker, mode, view, dark, scale) | Medium | localStorage |
-| F-10 | Local caching of last loaded company data | Medium | localStorage (facts + company) |
-| F-11 | Debug / logs console (toggleable) | Low | |
-| F-12 | Proxy health indicators (www + data dots) | Medium | |
+| ID | Requirement | Where |
+|----|-------------|-------|
+| D-01 | CACHE mode (default on GitHub Pages): `./data/fundamentals/{TICKER}.json` and `company_tickers.json`, pre-fetched by `scripts/fundamentals-data.py` (uv) and copied to `dist/data` by `postbuild` | `src/main.tsx`, `src/data-utils.ts` |
+| D-02 | LIVE mode (default on localhost): ticker to CIK through `company_tickers.json`, then `data.sec.gov` companyfacts through the www proxy (port 8011) and the data proxy (port 8012), or a Cloudflare Worker URL set in Settings | `scripts/fundamentals-local-proxy.ts`, `scripts/fundamentals-cloudflare-proxy.js`, `src/app/sec-client.ts` |
+| D-03 | Every SEC request carries a descriptive User-Agent (proxies and fetcher); the fetcher stops at the first 403 and commits nothing | scripts |
+| D-04 | A hosted page in CACHE mode never probes localhost; a failed load says why (unknown ticker, not in the published cache, proxy not running, SEC refused) and Retry repeats the failed search while the loaded company stays dimmed | `src/app/load-error.ts` |
+| D-05 | Periods are keyed by the fact's own dates and duration, never by the filing's `fy` and `fp`; Y: 10-K, 20-F, 40-F; Q: 10-Q plus FY columns; I: 6-K durations labelled by their real period | `src/data-utils.ts` |
+| D-06 | Income statement concepts are chosen by meaning, not by size; total debt without double counting, `n/m` for ratios on negative equity, share counts checked against net income and EPS | `src/concepts.ts`, `src/data-utils.ts` |
+| D-07 | Issuer currency by default; Prefer USD (Settings) takes SEC-provided USD units per metric where they exist; no FX conversion | `src/main.tsx` `proc` |
+| D-08 | Predecessor CIKs merged in the cache file (XOM and CIK 34088); LIVE reads only the current CIK | `scripts/fundamentals-data.py` |
 
-### 2.2 Data Mapping & Computations
+### 2.2 Screen
 
-- Support multiple US-GAAP concept names per metric (e.g. several possible keys for "Revenue")
-- Compute derived metrics:
-  - Gross Margin, Operating Margin, Net Margin
-  - Free Cash Flow (OCF - CapEx)
-  - ROE, ROA, Debt/Equity, Current Ratio
-  - Revenue per Share, FCF per Share
-- Filter and deduplicate facts by form (10-K / 10-Q) and period (FY / Qx)
-- Graceful handling of missing values (`—`)
+| ID | Requirement |
+|----|-------------|
+| S-01 | Toolbar: search with suggestions (arrows, Enter, Escape), load button, Y Q I, charts or table, CACHE or LIVE, proxy dots, theme, language, Settings; on a phone the buttons fold under a menu button and the search takes its own row |
+| S-02 | Settings and Debug are slide panels, one open at a time, closed by Escape, their button or the close button, never by a click on the page; both start closed |
+| S-03 | Tables open at their right end, newest periods in view; the columns stay oldest first |
+| S-04 | A section without data keeps its head and says why in one line; the I pill is off with a tip for a company without 6-K reports; each section names the metrics the company does not report |
+| S-05 | Numbers (`src/ui/format.ts`): money in millions, no decimals from 1,000 M up and one fixed decimal below; per share two decimals; percents one; ratios two with `x`; share counts in millions with one; ASCII minus; `--` for unknown; tabular figures; the money unit once in the table's section head (`USD, millions`) |
+| S-06 | Charts (`src/app/chart-scale.ts`): ticks on 1, 2, 5 steps with zero on the axis (no negative tick under positive values), a zero line and fill toward zero when values change sign, labels with their unit (`$400B`, `12.5%`, `1.8x`), 11 px text, horizontal period labels ending at the newest |
+| S-07 | `<html lang>` follows the language switch |
 
-### 2.3 User Interface
+### 2.3 Not in scope today
 
-- Responsive (desktop-first, mobile usable)
-- Dark / Light mode (persistent)
-- Font scale slider (per section header)
-- Real-time suggestions dropdown with keyboard navigation (↑↓, Enter, Esc)
-- Loading states and error messages
-- Sticky top bar with search + controls
-
-### 2.4 Data Sources & Proxies (Current)
-
-- `https://www.sec.gov/files/company_tickers.json` (via local proxy)
-- `https://data.sec.gov/api/xbrl/companyfacts/CIK{...}.json` (via local proxy)
-- Recommended local proxies:
-  - `bunx local-cors-proxy --proxyUrl https://www.sec.gov --port 8011`
-  - `bunx local-cors-proxy --proxyUrl https://data.sec.gov --port 8012`
-
-### 2.5 Out of Scope (Current Prototype)
-
-- User accounts / authentication
-- Historical filings beyond CompanyFacts
-- Multi-company comparison
-- Export (CSV, PDF, Excel)
-- Charts beyond simple inline SVG
-- Filtering / search within results
-- Mobile-optimized charts
-- Offline mode beyond basic cache
-- Real-time data updates
-- Investment advice or disclaimers (currently minimal)
+- accounts and logins, server state
+- compare several companies, export, shareable links (planned in P4: ticker, period and view in the URL)
+- investment advice
 
 ---
 
-## 3. Non-Functional Requirements
+## 3. Non-functional requirements
 
-### 3.1 Performance
-
-- Initial page load < 5s on good connection (current heavy due to Babel)
-- Search + load time for a company < 3s (excluding proxy)
-- Smooth interactions (no jank on scale change or view toggle)
-- localStorage usage < 4MB per entry
-
-### 3.2 Reliability & Compliance
-
-- Must respect SEC rate limits: **max 10 requests/second per IP** (target ≤ 8)
-- **MUST** send valid `User-Agent` header on all SEC requests:
-  - Format: `ApplicationName contact@email.com`
-- Must handle 403, 429, network errors gracefully
-- Must not exceed reasonable request volume in demos
-
-### 3.3 Security
-
-- No credentials stored in code
-- No direct browser calls to SEC without proper headers (current violation)
-- CORS handled via local proxy (or future server proxy)
-- No execution of untrusted content beyond controlled Babel (acknowledged risk)
-
-### 3.4 Maintainability
-
-- Currently: Single self-contained `index.html` (intentional for prototype)
-- Code must remain readable in one file for now
-- All configuration (metric mappings, colors, proxy ports) should be easy to locate and modify
-
-### 3.5 Accessibility & Usability
-
-- Basic keyboard support (already present)
-- Semantic structure where possible
-- Clear labels and units
-- Error states that guide the user (proxy instructions, retry)
-
-### 3.6 Portability & Deployment
-
-- Works when opened directly (`file://`) with proxies (limited)
-- Works via `bunx serve` / any static server
-- Deployable to GitHub Pages (requires working proxy solution for live demo)
-- No Node.js / build tools required for end users
+- **Stack:** Bun, Parcel 2, React 19, TypeScript, Tailwind CSS 4; plain SVG charts, no chart library
+- **Quality gates** (CI order, every PR): `bun test`; `bunx -p typescript@5.9.3 tsc -p tsconfig.json --noEmit --jsx react`; `bun run build`; `bun run build-github-pages`
+- **Tests:** unit tests of every pure rule (`src/app/*.test.ts`, `src/ui/format.test.ts`, data and concept tests on real cached companies) and render tests of the App on happy-dom (`src/*.test.tsx` with the kit `src/render-app.tsx`); no test pins markup by source text
+- **Reusable components:** a control or rule used twice gets its own file (`src/ui/`, `src/app/`), its rules a tested pure function
+- **Storage:** the page shares its origin with the owner's other apps on daggerok.github.io, so it never calls `localStorage.clear()` and removes only its own keys; today the keys are `sec-dash-prefs`, `sec-dash-cache`, `sec-lang`, `sec-proxy-www`, `sec-proxy-data` (moving to `fundamentals`-prefixed keys and IndexedDB is planned, P4-2)
+- **Proxies:** the local proxy binds 127.0.0.1 only; the Cloudflare Worker answers only https://daggerok.github.io and only the tickers and companyfacts paths
+- **Dependencies:** only what `src` imports; `bun install -E`
 
 ---
 
-## 4. Technical Constraints (Current)
+## 4. Layout
 
-- **Single HTML file** with everything inline (React, Tailwind via CDN, Babel standalone)
-- React 18 via UMD CDN
-- `@babel/standalone` for JSX transpilation at runtime
-- Tailwind via `https://cdn.tailwindcss.com`
-- No external build step / bundler for the current version
-- Data fetched client-side only
-- English primary language (metrics and UI)
-
-**Known intentional trade-offs:**
-- Runtime Babel (slow load, large bundle)
-- No TypeScript
-- No tests
-- Monolithic code
+```
+src/
+  main.tsx          the App (still large; split into app/ and ui/ in P4)
+  app/              pure rules with tests: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel
+  ui/               components: Banner, Pill, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
+  build/            source scans (imports.test.ts)
+  data-utils.ts, concepts.ts, request-guard.ts and their tests
+scripts/            local proxy, Cloudflare Worker, Python fetcher
+data/fundamentals/  company_tickers.json, index.json, {TICKER}.json
+```
 
 ---
 
-## 5. Future / Showcase Requirements (When Forking)
+## 5. Plan
 
-When creating a renamed showcase version, consider the following:
-
-| Category | Requirement |
-|----------|-------------|
-| Build | Use Vite / Parcel / esbuild. Output can still be a single HTML via plugins if desired |
-| Backend/Proxy | Replace local-cors-proxy with serverless function or Cloudflare Worker |
-| Data | Add proper User-Agent + rate limiter. Consider bulk data downloads |
-| Tech | Add TypeScript, component extraction, proper state management (Zustand / Jotai) |
-| Features | Multi-ticker comparison, export, better charts (Recharts / Chart.js), historical filings |
-| UX | Full accessibility audit, better mobile experience, onboarding |
-| Quality | Unit + E2E tests, CI/CD, linting, automated security checks |
-| Legal | Add prominent SEC data attribution + "Not financial advice" disclaimer |
-| Performance | Preload popular tickers or use server-side caching |
-| Deployment | GitHub Pages + live demo with working proxy, or Vercel/Netlify |
+The UI review of 2026-12-03 (findings U1 to U35) and the financial review (F1 to F19) drive the work in five phases: P1 data correctness, P2 quick UI wins, P3 data, P4 structure and the standards of the sibling app accounts (theme with system mode, palettes, i18n with English keys, navbar, cards, hover values, URL state), P5 later features
 
 ---
 
-## 6. Success Metrics (for future versions)
+## 6. Glossary
 
-- Users can load any major ticker without errors
-- All core metrics render for at least top 50 S&P companies
-- Page loads in < 2s after removing Babel
-- Zero 403s from SEC when properly configured
-- Easy for other developers to understand and extend
-
----
-
-## 7. Glossary
-
-- **CIK**: Central Index Key (10-digit identifier for SEC filers)
+- **CIK**: Central Index Key, the 10-digit id of an SEC filer
 - **XBRL**: eXtensible Business Reporting Language
-- **CompanyFacts**: SEC endpoint returning all tagged financial facts for a company
-- **10-K / 10-Q**: Annual / Quarterly reports
-- **us-gaap**: Primary taxonomy namespace in SEC filings
+- **companyfacts**: the SEC endpoint with every tagged fact of a company
+- **10-K, 10-Q**: US annual and quarterly reports; **20-F, 40-F**: foreign annual reports; **6-K**: foreign interim reports
+- **us-gaap, ifrs-full**: the main taxonomies of the facts
 
 ---
 
-## 8. References
+## 7. References
 
 - [SEC EDGAR API documentation](https://www.sec.gov/edgar/sec-api-documentation)
-- [data.sec.gov CompanyFacts](https://data.sec.gov/api/xbrl/companyfacts/)
-- Original inspiration article (see README)
-- SEC rate limits and User-Agent requirements (see findings documents)
-
----
-
-*This document is living. Update it as requirements evolve.*
+- [README](../README.md), [docs index](README.md)
