@@ -3,7 +3,7 @@
 // them. Glossary, the same words everywhere: Settings = Настройки, Debug = Отладка, Data = Данные, Period = Период,
 // Cache = Кэш, Revenue = Выручка, Net Income = Чистая прибыль, Equity = Капитал, filings = отчёты, n/m = н/з,
 // avg = сред. Kept as is: CACHE, LIVE, TTM, EPS, CF, FCF, EBITDA, CAGR, ROE, ROA, DSO, DIO, DPO, SBC, CapEx, SEC,
-// EDGAR, IFRS, US-GAAP, 10-K, 20-F, 6-K, tickers. Address: «вы» (Введите, Подождите), one form in the whole app
+// EDGAR, IFRS, US-GAAP, 10-K, 20-F, 6-K, tickers. Address: informal «ты» (Введи, Подожди, Запусти), one form in the whole app (pattern i18n-en-ru; i18n.test.ts rejects «вы» forms)
 export const RU: Record<string, string> = {
   // main.tsx
   TTM: 'TTM',
@@ -39,7 +39,7 @@ export const RU: Record<string, string> = {
   'Text scale': 'Масштаб текста',
   'No data': 'Нет данных',
   Metric: 'Метрика',
-  'Enter a ticker (AAPL, MSFT, NVDA…)': 'Введите тикер (AAPL, MSFT, NVDA…)',
+  'Enter a ticker (AAPL, MSFT, NVDA…)': 'Введи тикер (AAPL, MSFT, NVDA…)',
   // ui/CompanyHeader.tsx
   filings: 'отчёты',
   'The company filings on SEC EDGAR': 'Отчёты компании в SEC EDGAR',
@@ -77,7 +77,7 @@ export const RU: Record<string, string> = {
   'Recent activity': 'Последние события',
   'No activity yet': 'Событий пока нет',
   // ui/IconButtons.tsx
-  'Language: English (click for Russian)': 'Язык: русский (нажмите для английского)',
+  'Language: English (click for Russian)': 'Язык: русский (нажми для английского)',
   // ui/MobileMenu.tsx
   'Hide the buttons': 'Скрыть кнопки',
   'Show the buttons': 'Показать кнопки',
@@ -100,7 +100,7 @@ export const RU: Record<string, string> = {
   Filings: 'Отчёты',
   Accession: 'Номер',
   // ui/ProxyHelp.tsx
-  'Start both SEC proxies with one command:': 'Запустите оба SEC-прокси одной командой:',
+  'Start both SEC proxies with one command:': 'Запусти оба SEC-прокси одной командой:',
   // ui/SettingsPanel.tsx
   Display: 'Отображение',
   Theme: 'Тема',
@@ -234,15 +234,15 @@ export const RU: Record<string, string> = {
   'The SEC proxy is not reachable.': 'SEC-прокси недоступен.',
   '{sym} is not in the SEC list of companies.': '{sym} нет в списке компаний SEC.',
   '{sym} is not in the published cache of this site.': '{sym} нет в опубликованном кэше этого сайта.',
-  'SEC refused the request (403 or 429). Wait a minute and retry.': 'SEC отклонил запрос (403 или 429). Подождите минуту и повторите.',
+  'SEC refused the request (403 or 429). Wait a minute and retry.': 'SEC отклонил запрос (403 или 429). Подожди минуту и повтори.',
   'SEC has no usable financial data for {sym}.': 'У SEC нет пригодных финансовых данных для {sym}.',
   'The list of tickers could not be loaded.': 'Не удалось загрузить список тикеров.',
   'Loading failed: {detail}': 'Ошибка загрузки: {detail}',
   'Same-origin ./data/fundamentals/{TICKER}.json (pre-fetched for GitHub Pages)': 'Same-origin ./data/fundamentals/{TICKER}.json (префетч для GitHub Pages)',
   'Live SEC EDGAR via local proxy': 'Live SEC EDGAR через локальный прокси',
   // shared/theme (ui/IconButtons.tsx ThemeButton)
-  'Light theme. Click: dark theme': 'Светлая тема. Нажмите: тёмная тема',
-  'Dark theme. Click: system theme': 'Тёмная тема. Нажмите: системная тема',
-  'System theme, now dark. Click: light theme': 'Системная тема, сейчас тёмная. Нажмите: светлая тема',
-  'System theme, now light. Click: light theme': 'Системная тема, сейчас светлая. Нажмите: светлая тема',
+  'Light theme. Click: dark theme': 'Светлая тема. Нажми: тёмная тема',
+  'Dark theme. Click: system theme': 'Тёмная тема. Нажми: системная тема',
+  'System theme, now dark. Click: light theme': 'Системная тема, сейчас тёмная. Нажми: светлая тема',
+  'System theme, now light. Click: light theme': 'Системная тема, сейчас светлая. Нажми: светлая тема',
 };
