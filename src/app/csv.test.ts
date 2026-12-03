@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { csvCell, csvFileName, csvValue, sectionCsv, type CsvRow, type CsvWords } from './csv';
+import { csvCell, csvFileName, csvValue, sectionCsv, sectionTsv, tsvCell, type CsvRow, type CsvWords } from './csv';
 
 const words: CsvWords = {
   period: 'Period',
@@ -65,6 +65,17 @@ test('a row of another currency says it; a row with no unit word keeps its bare 
     { label: 'Debt/Equity', unit: 'x', currency: null, series: [{ label: '2025', periodKey: '2025-12-31|FY', value: 0.2 }] },
   ];
   expect(sectionCsv(rows, [{ key: '2025-12-31|FY', label: '2025' }], words)).toBe('Period,Period end,"Revenue (TWD, millions)",Debt/Equity,Notes\n2025,2025-12-31,3809054,0.2,\n');
+});
+
+test('the clipboard text is the same table tab-separated: no quotes, a tab or line break in a cell becomes a space', () => {
+  const rows: CsvRow[] = [
+    { label: 'Revenue', unit: '$M', currency: 'USD', series: [{ label: '2025', periodKey: '2025-12-31|FY', value: 1_500_000_000 }] },
+    { label: 'Debt/Equity', unit: 'x', currency: null, series: [{ label: '2025', periodKey: '2025-12-31|FY', value: 0.2 }] },
+  ];
+  const periods = [{ key: '2025-12-31|FY', label: '2025' }];
+  expect(sectionTsv(rows, periods, words)).toBe('Period\tPeriod end\tRevenue (USD, millions)\tDebt/Equity\tNotes\n2025\t2025-12-31\t1500\t0.2\t\n');
+  expect(tsvCell('a\tb\r\nc')).toBe('a b c');
+  expect(tsvCell('say "hi", ok')).toBe('say "hi", ok');
 });
 
 test('the file name: ticker, section, period kind', () => {
