@@ -24,9 +24,9 @@ let draws = 0;
 /** how many times a section card was drawn: the render test proves a keystroke in the search draws none (U35) */
 export const sectionCardDraws = (): number => draws;
 
-type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; dark: boolean; ticker: string; lang: Lang };
+type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; ticker: string; lang: Lang };
 
-export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, dark, ticker }: Props) {
+export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, ticker }: Props) {
   draws += 1;
   const { metricSeries, computedSeries, metricSource, computedSource } = pd;
   const { shown, missing } = splitByData<ShownMetric>(
@@ -62,7 +62,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   const body = (
     <>
       {view === 'C' ? (
-        <ChartGrid metrics={shown} mode={mode} color={section.color} dark={dark} />
+        <ChartGrid metrics={shown} mode={mode} color={section.color} />
       ) : (
         <MetricTable
           metrics={shown}

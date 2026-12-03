@@ -13,14 +13,13 @@ import type { CellTipApi } from './CellTipHost';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, dark, lang, dim, busy, tipApi }: {
+export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lang, dim, busy, tipApi }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
   mode: Mode;
   view: View;
   interim: boolean;
-  dark: boolean;
   lang: Lang;
   /** another company loads or the last search failed */
   dim: boolean;
@@ -36,9 +35,9 @@ export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, dar
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} dark={dark} />
+      <CompanyHeader company={company} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} />
       {SEC.map((section) => (
-        <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} dark={dark} ticker={ticker} lang={lang} />
+        <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} ticker={ticker} lang={lang} />
       ))}
     </div>
   );

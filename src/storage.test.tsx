@@ -6,7 +6,6 @@
 // localStorage, nothing but the choices is written on start, and Reset sits in the head of Settings
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const log = console.log;
@@ -30,10 +29,22 @@ afterEach(async () => {
 });
 const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
 
-test('main.tsx moves the earlier keys before any other module reads its settings: app/migrate-boot is its first import', () => {
-  const main = readFileSync(join(__dirname, 'main.tsx'), 'utf8');
-  expect(main.match(/^import .*$/m)?.[0]).toBe("import './app/migrate-boot';");
-});
+test('main.tsx moves the earlier keys before any other module reads its settings: a page that kept sec-lang=ru starts in Russian', () => {
+  // a fresh Bun with its own module registry and window loads main.tsx the way the page does (no #root: nothing drawn);
+  // the language store reads its key when its module loads, so it is Russian only if the move ran before that
+  const script = `
+    import { GlobalRegistrator } from '@happy-dom/global-registrator';
+    GlobalRegistrator.register({ url: 'http://127.0.0.1:1234/' });
+    localStorage.setItem('sec-lang', 'ru');
+    await import(${JSON.stringify(join(__dirname, 'main.tsx'))});
+    const { lang } = await import(${JSON.stringify(join(__dirname, 'app', 'i18n'))});
+    console.log(JSON.stringify({ lang: lang.get(), moved: localStorage.getItem('fundamentals.lang'), old: localStorage.getItem('sec-lang') }));
+  `;
+  const run = Bun.spawnSync([process.execPath, '-e', script], { cwd: join(__dirname, '..'), stdout: 'pipe', stderr: 'pipe' });
+  const out = run.stdout.toString().trim().split('\n').pop() ?? '';
+  expect(run.exitCode).toBe(0);
+  expect(JSON.parse(out)).toEqual({ lang: 'ru', moved: 'ru', old: null });
+}, 20000);
 
 // bun test keeps one module registry for all files, so main.tsx (and its migrate-boot) may be loaded already: the move
 // runs here as migrate-boot runs it, then the App is drawn on the moved keys

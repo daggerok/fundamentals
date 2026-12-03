@@ -23,6 +23,10 @@ html.dark[data-palette='indigo'] { --brand: #818cf8; --brand-soft: #1e1b4b; --br
 html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn: #2563eb; --brand-btn-hover: #1d4ed8; --brand-soft: #eff6ff; --brand-ink: #1e3a8a; --brand-line: #bfdbfe; --brand-strong: #1d4ed8; }
 html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --brand-ink: #dbeafe; --brand-line: #1e40af; --brand-strong: #93c5fd; }
 
+/* the section colours of the charts (ui/MetricChart.tsx chartColor): a line and its fill per theme; no palette changes them */
+:root { --chart-emerald: #059669; --chart-emerald-fill: rgba(5,150,105,.12); --chart-blue: #2563eb; --chart-blue-fill: rgba(37,99,235,.12); --chart-purple: #7c3aed; --chart-purple-fill: rgba(124,58,237,.12); --chart-amber: #d97706; --chart-amber-fill: rgba(217,119,6,.12); }
+:root.dark { --chart-emerald: #34d399; --chart-emerald-fill: rgba(52,211,153,.15); --chart-blue: #60a5fa; --chart-blue-fill: rgba(96,165,250,.15); --chart-purple: #c084fc; --chart-purple-fill: rgba(192,132,252,.15); --chart-amber: #fbbf24; --chart-amber-fill: rgba(251,191,36,.15); }
+
 /* toolbar icon buttons and slide-down panels, copied from accounts src/viewer/index.css (pattern slide-down-panels): the
    same look as daggerok/accounts, twitter and youtube */
 .tb{width:2.25rem;height:2.25rem;border-radius:.5rem;border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:1.125rem;color:#64748b;transition:background-color .15s,color .15s,transform .1s;flex:none;cursor:pointer}

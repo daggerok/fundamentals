@@ -16,7 +16,7 @@ const CHART_INSET = 26;
 /** the drawing width before the grid was measured */
 const UNMEASURED = 400;
 
-export function ChartGrid({ metrics, mode, color, dark }: { metrics: ShownMetric[]; mode: Mode; color: string; dark: boolean }) {
+export function ChartGrid({ metrics, mode, color }: { metrics: ShownMetric[]; mode: Mode; color: string }) {
   const grid = useRef<HTMLDivElement | null>(null);
   const [setBox, width] = useWidth<HTMLDivElement>();
   const ref = useCallback((el: HTMLDivElement | null) => {
@@ -31,7 +31,7 @@ export function ChartGrid({ metrics, mode, color, dark }: { metrics: ShownMetric
     const first = parseFloat(getComputedStyle(el).gridTemplateColumns);
     setColumn(Number.isFinite(first) && first > 0 ? first : width);
   }, [width]);
-  const clr = chartColor(color, dark);
+  const clr = chartColor(color);
   return (
     <div ref={ref} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {metrics.map((m) => (

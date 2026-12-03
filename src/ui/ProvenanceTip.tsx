@@ -37,7 +37,6 @@ export const ProvenanceTip = ({
   info,
   cik,
   pinned,
-  dark,
   onEnter,
   onLeave,
   onClose,
@@ -46,7 +45,6 @@ export const ProvenanceTip = ({
   info: CellInfo;
   cik: string;
   pinned: boolean;
-  dark: boolean;
   onEnter: () => void;
   onLeave: () => void;
   onClose: () => void;
@@ -70,8 +68,8 @@ export const ProvenanceTip = ({
     };
   });
   const p = info.prov;
-  const muted = dark ? 'text-slate-400' : 'text-slate-500';
-  const link = dark ? 'text-sky-300 hover:underline' : 'text-sky-700 hover:underline';
+  const muted = 'text-slate-500 dark:text-slate-400';
+  const link = 'text-sky-700 hover:underline dark:text-sky-300';
   const row = (name: string, value: React.ReactNode, data?: string) => (
     <div className="flex gap-2" data-tip-row={data}>
       <span className={`shrink-0 ${muted}`}>{name}</span>
@@ -87,9 +85,7 @@ export const ProvenanceTip = ({
       data-provenance-tip={pinned ? 'pinned' : ''}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      className={`fixed z-50 w-max max-w-[min(24rem,calc(100vw-16px))] rounded-lg border px-3 py-2 text-xs leading-5 shadow-xl ${
-        dark ? 'bg-slate-900 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-800'
-      }`}
+      className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-16px))] rounded-lg border px-3 py-2 text-xs leading-5 shadow-xl bg-white border-slate-300 text-slate-800 dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100"
       style={{ left: -9999, top: -9999 }}
     >
       <div className="flex items-start gap-2">

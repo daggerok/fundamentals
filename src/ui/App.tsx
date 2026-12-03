@@ -147,7 +147,6 @@ export function App() {
   // light, dark or system (ui/useTheme.ts): the class on <html> is set by the boot script before the first paint and
   // kept in step by the hook; the page colours are the classes of <body> (index.html)
   const theme = useTheme();
-  const dark = theme.dark;
   const [factsCache, setFactsCache] = useState<any>(null);
   // the text size has its own store (app/prefs.ts textScale) and lives in CSS as --scale: a step in Settings draws no
   // card again (UI review U27, U35); seeded from the saved prefs before the first paint
@@ -498,17 +497,17 @@ export function App() {
     return null;
   };
 
-  const bg = dark ? 'bg-slate-950/95 text-slate-100' : 'bg-white/95 text-slate-900';
-  const bdr = dark ? 'border-slate-800' : 'border-slate-200';
-  const inp = `${dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-300'} ${BRAND.text}`;
-  const mt = dark ? 'text-slate-400' : 'text-slate-500';
-  const t1 = dark ? 'text-slate-100' : 'text-slate-800';
-  const t2 = dark ? 'text-slate-300' : 'text-slate-600';
-  const hR = dark ? 'hover:bg-slate-700/20' : 'hover:bg-slate-50';
+  // the panels' tones: both themes in one class list (Tailwind dark: variants, U29), so no component takes the theme
+  const bdr = 'border-slate-200 dark:border-slate-800';
+  const inp = `bg-slate-50 border-slate-300 dark:bg-slate-800 dark:border-slate-700 ${BRAND.text}`;
+  const mt = 'text-slate-500 dark:text-slate-400';
+  const t1 = 'text-slate-800 dark:text-slate-100';
+  const t2 = 'text-slate-600 dark:text-slate-300';
+  const hR = 'hover:bg-slate-50 dark:hover:bg-slate-700/20';
   /** Proxy health is only meaningful in LIVE mode; CACHE mutes the indicators. */
   const proxyLive = dataSource === 'live';
   const proxyStatusCls = (ok: boolean) =>
-    !proxyLive ? (dark ? 'text-slate-500' : 'text-slate-400') : ok ? BRAND.ok : 'text-red-500';
+    !proxyLive ? 'text-slate-400 dark:text-slate-500' : ok ? BRAND.ok : 'text-red-500';
   const proxyStatusLabel = (ok: boolean) =>
     !proxyLive ? t('● n/a') : ok ? t('● online') : t('● offline');
 
@@ -631,7 +630,6 @@ export function App() {
           t1={t1}
           t2={t2}
           bdr={bdr}
-          dark={dark}
           error={error}
           loading={loading}
           tkL={tkL}
@@ -682,7 +680,7 @@ export function App() {
               </div>
               {error.kind === 'proxy-down' && local && (
                 <div className="pl-5">
-                  <ProxyHelp codeClass={dark ? BRAND.mono : 'bg-rose-100 text-rose-800'} />
+                  <ProxyHelp codeClass="bg-rose-100 text-rose-800 dark:bg-slate-900 dark:text-[var(--brand-strong)]" />
                 </div>
               )}
               <div className="pl-5">
@@ -700,12 +698,12 @@ export function App() {
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} dark={dark} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
           </ErrorBoundary>
         )}
 
         {company && pd && (
-          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
+          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
         )}
 
         {!company && !loading && !restoring && tickers && (
