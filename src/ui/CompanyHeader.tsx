@@ -1,13 +1,14 @@
 /// <reference lib="esnext" />
 // The company header above the sections (UI review U4, financial review F16 and F18): which company, ticker, CIK, fiscal
 // year end, currency, where the numbers come from (CACHE or LIVE) and when they were fetched, and a link to the
-// company's filings on EDGAR. A card like the section cards (.card, the accounts card look); the h2 is
+// company's filings on EDGAR, and its scores and valuation in the Stocks app (ui/StocksLink.tsx). A card like the section cards (.card, the accounts card look); the h2 is
 // the page's company title
 import * as React from 'react';
 import { t } from '../app/i18n';
 import type { Company } from '../app/sec-client';
 import { Chip } from './Chip';
 import { monthDay, stamp } from './format';
+import { StocksLink } from './StocksLink';
 
 export const CompanyHeader = ({
   company,
@@ -46,6 +47,8 @@ export const CompanyHeader = ({
           <Chip name={t('Data')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')} data="source" />
         )}
         {when && <Chip name={source === 'live' ? t('Fetched') : t('Cache')} value={when} data="updated" />}
+        {/* scores and valuation live in Stocks (owner 2026-12-03): its ticker page in a new tab or in a window */}
+        <StocksLink ticker={company.ticker} />
       </div>
     </section>
   );

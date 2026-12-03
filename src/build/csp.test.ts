@@ -42,3 +42,7 @@ test('Inter comes from Google Fonts like accounts: its stylesheet and font hosts
   expect(part(cspFor(html), 'font-src')).toBe("font-src 'self' data: https://fonts.gstatic.com");
   expect(html).toContain('https://fonts.googleapis.com/css2?family=Inter');
 });
+
+test('the Stocks window of the company header may load the Stocks app in its frame, nothing else', () => {
+  expect(part(cspFor(html), 'frame-src')).toBe("frame-src 'self' https://daggerok.github.io/Stocks/");
+});

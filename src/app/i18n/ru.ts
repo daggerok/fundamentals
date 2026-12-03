@@ -114,6 +114,12 @@ export const RU: Record<string, string> = {
   // ui/ProvenanceTip.tsx
   Close: 'Закрыть',
   'Open big': 'Открыть крупно',
+  // ui/StocksLink.tsx (Stocks is the name of the sibling app, kept as is)
+  'scores, valuation': 'рейтинги, оценка',
+  '{ticker} in Stocks': '{ticker} в Stocks',
+  'Piotroski, Altman, ROIC, DCF and multiples of {ticker} in the Stocks app': 'Piotroski, Altman, ROIC, DCF и мультипликаторы {ticker} в приложении Stocks',
+  'Open in a new tab': 'Открыть в новой вкладке',
+  'Open Stocks in a window': 'Открыть Stocks в окне',
   '{name}, {from} to {to}, latest {value}': '{name}, с {from} по {to}, последнее значение {value}',
   'Latest: {period}': 'Последнее: {period}',
   'Against {period}': 'По сравнению с {period}',
