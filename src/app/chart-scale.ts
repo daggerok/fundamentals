@@ -2,8 +2,9 @@
 // The value axis and the period labels of a metric chart (UI review U21, U23): ticks on 1, 2, 5 steps, a floor at zero
 // for values that are all positive (no made-up negative tick under them), a ceiling at zero for values that are all
 // negative, and zero itself always on the axis, so a series that changes sign gets a zero line and an area filled
-// toward it. fundamentals' own: accounts LineChart labels the lowest, middle and highest values instead
-// (accounts playbook, section 2, line chart)
+// toward it. The points sit by their period on a time axis and get labels counted back from the newest.
+// fundamentals' own: accounts LineChart labels the lowest, middle and highest values and evenly spaced points instead
+// (accounts playbook, section 2, line chart); a money axis from zero on round steps reads better for statements
 
 /** the nice step (1, 2 or 5 times a power of ten) at or above `rough` */
 export function niceStep(rough: number): number {
@@ -38,15 +39,39 @@ export function chartScale(values: readonly number[], target = 5): Scale {
 }
 
 /**
- * the points that get a period label under a chart: counted back from the newest, so the latest period always has its
- * label, every `step` points so two labels never touch (`labelWidth` is the widest label in px)
+ * where each period sits on a chart's time axis, 0 for the oldest and 1 for the newest, by the end date its key starts
+ * with (`2026-06-27`, `2026-06-27|FY`, `2026-06-27|2026-01-01`): a run of years a company did not report stays a gap
+ * instead of being squeezed out (JPM share buybacks). By the index when a key has no date or all share one
  */
-export function xLabelIndexes(count: number, plotWidth: number, labelWidth: number, gap = 8): number[] {
-  if (count <= 0) return [];
-  if (count === 1) return [0];
-  const spacing = plotWidth / (count - 1);
-  const step = Math.max(1, Math.ceil((labelWidth + gap) / Math.max(spacing, 1e-9)));
-  const out: number[] = [];
-  for (let i = count - 1; i >= 0; i -= step) out.unshift(i);
+export function periodPositions(keys: readonly string[]): number[] {
+  if (keys.length <= 1) return keys.map(() => 0);
+  const times = keys.map((k) => Date.parse(String(k).split('|')[0]!));
+  const lo = Math.min(...times);
+  const hi = Math.max(...times);
+  if (times.some((t) => !Number.isFinite(t)) || !(hi > lo)) return keys.map((_, i) => i / (keys.length - 1));
+  return times.map((t) => (t - lo) / (hi - lo));
+}
+
+/**
+ * the points that get a period label under a chart, `xs` their x in px, oldest first: counted back from the newest, so
+ * the latest period always has its label, and a point gets one only when it is at least a label and a gap left of the
+ * last labelled one, so two labels never touch (`labelWidth` is the widest label in px)
+ */
+export function xLabelIndexes(xs: readonly number[], labelWidth: number, gap = 8): number[] {
+  if (!xs.length) return [];
+  const out = [xs.length - 1];
+  let at = xs[xs.length - 1]!;
+  for (let i = xs.length - 2; i >= 0; i--) {
+    if (at - xs[i]! + 1e-6 < labelWidth + gap) continue;
+    out.unshift(i);
+    at = xs[i]!;
+  }
   return out;
+}
+
+/** the point nearest to `x` (a pointer over the chart), by the points' own x, oldest first */
+export function nearestIndex(xs: readonly number[], x: number): number {
+  let best = 0;
+  for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i]! - x) < Math.abs(xs[best]! - x)) best = i;
+  return best;
 }

@@ -43,7 +43,6 @@ export function ChartGrid({ metrics, mode, color, dark }: { metrics: ShownMetric
           label={metricTitle(m.label, m.unit, m.source)}
           tip={m.tip}
           source={m.source}
-          dark={dark}
           width={column ? column - CHART_INSET : UNMEASURED}
         />
       ))}

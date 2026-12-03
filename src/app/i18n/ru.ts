@@ -109,6 +109,10 @@ export const RU: Record<string, string> = {
   // ui/ProvenanceTip.tsx
   Close: 'Закрыть',
   'Open big': 'Открыть крупно',
+  '{name}, {from} to {to}, latest {value}': '{name}, с {from} по {to}, последнее значение {value}',
+  'Latest: {period}': 'Последнее: {period}',
+  'Against {period}': 'По сравнению с {period}',
+  '{n} pp': '{n} п.п.',
   Derived: 'Расчёт',
   Value: 'Значение',
   reported: 'из отчёта',
