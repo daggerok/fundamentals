@@ -25,12 +25,13 @@ export const chartColor = (color: string): { line: string; fill: string } => {
   return { line: `var(--chart-${c})`, fill: `var(--chart-${c}-fill)` };
 };
 
-const BOX = 'bg-white/60 border-slate-200 dark:bg-slate-900/50 dark:border-slate-700/30';
-const NAME = 'text-slate-600 dark:text-slate-400';
+/** the box, the name colour and the axis text of a chart, shared with the Compare charts (ui/CompareChart.tsx) */
+export const BOX = 'bg-white/60 border-slate-200 dark:bg-slate-900/50 dark:border-slate-700/30';
+export const NAME = 'text-slate-600 dark:text-slate-400';
 const MUTED = 'text-slate-500 dark:text-slate-400';
 /** axis text: 11 px in the card's own colour at 0.6 opacity, like accounts (U23) */
-const FS = 11;
-const CHAR_W = FS * 0.62;
+export const FS = 11;
+export const CHAR_W = FS * 0.62;
 const signed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 type Valid = Point & { value: number };

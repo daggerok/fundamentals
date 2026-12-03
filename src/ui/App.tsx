@@ -40,12 +40,15 @@ import { hasInterimReports } from '../app/section-data';
 import { SEC } from '../app/statements';
 import { findTicker } from '../app/suggest';
 import { loadStatus } from '../app/status';
+import { addCompany, removeCompany } from '../app/compare';
+import { loadCompareCompany } from '../app/compare-load';
 import { readUrlState, writeUrlState } from '../app/url-state';
 import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from '../data-utils';
 import { latestOnly } from '../request-guard';
 import { Banner } from './Banner';
 import { BRAND } from './brand';
 import { CellTipHost, type CellTipApi } from './CellTipHost';
+import { CompareView } from './CompareView';
 import { Dashboard } from './Dashboard';
 import { DebugBody } from './DebugPanel';
 import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
@@ -62,6 +65,7 @@ import { SettingsResets } from './SettingsResets';
 import { SlidePanel } from './SlidePanel';
 import { StatusLine } from './StatusLine';
 import { TickerSearch } from './TickerSearch';
+import { useCompareData } from './useCompareData';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useBoxHeight } from './useBoxHeight';
 import { useScrollbarRoom } from './useScrollbarRoom';
@@ -82,6 +86,8 @@ const storage = (): Storage | undefined => {
 const REPO_URL = 'https://github.com/daggerok/fundamentals';
 /** the page title without a company (index.html) */
 const TITLE = 'SEC EDGAR Financial Dashboard';
+/** no companies compared: one array, so the compare hook sees the same list every render */
+const NO_COMPARE: string[] = [];
 
 export function App() {
   // the saved choices (app/prefs.ts), read once per mount; the theme, palette, language and proxy URLs have their own keys
@@ -144,6 +150,8 @@ export function App() {
   const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
   const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
   const [view, setView] = useState<View>(fromUrl.view ?? prefs.view);
+  /** Compare mode (U24): the companies side by side in place of the dashboard, null when off; the address keeps them */
+  const [compare, setCompare] = useState<string[] | null>(fromUrl.compare?.length ? fromUrl.compare : null);
   // light, dark or system (ui/useTheme.ts): the class on <html> is set by the boot script before the first paint and
   // kept in step by the hook; the page colours are the classes of <body> (index.html)
   const theme = useTheme();
@@ -174,8 +182,10 @@ export function App() {
   // the newest fiscal year end of the company header (U4)
   const fye = useMemo(() => (factsCache ? attempt(() => fiscalYearEnd(normalizeFacts(factsCache))).value : null), [factsCache]);
   useEffect(() => {
-    document.title = company?.ticker ? `${company.ticker} - ${company.title || company.ticker} - fundamentals` : TITLE;
-  }, [company?.ticker, company?.title]);
+    document.title = compare
+      ? `${t('Compare')} ${compare.join(', ')} - fundamentals`
+      : company?.ticker ? `${company.ticker} - ${company.title || company.ticker} - fundamentals` : TITLE;
+  }, [company?.ticker, company?.title, compare, lang]);
 
   // The provenance tooltip of a table cell (F16): one element for the page (ui/CellTipHost.tsx), the sections hand it
   // their mouse events, so a hover never re-renders the tables
@@ -419,14 +429,34 @@ export function App() {
     }
   };
 
+  // the companies of Compare mode: the one on screen as it is, the others the way the navbar search loads them
+  const loadCompare = (sym: string) =>
+    loadCompareCompany(sym, {
+      dataSource,
+      probeLocal: shouldProbeLocal(window.location.hostname, dataSource, proxyUrlSet),
+      shown: company && factsCache ? { facts: factsCache, company } : null,
+      tickers,
+      loadStatic: (s) => loadStaticFacts(s),
+      loadLive: async (cik) => {
+        const cands = [...new Set([dataProxyUrl, dataBase || '', ...DATA_CANDIDATES, ...UNIFIED].filter(Boolean) as string[])];
+        const { res } = await probe(cands, `/api/xbrl/companyfacts/CIK${cik}.json`);
+        return res.json();
+      },
+    });
+  const compareEntries = useCompareData(compare ?? NO_COMPARE, mode, preferUsd, dataSource, loadCompare);
+
   // Retry repeats what failed (U9): the last failed search, or the ticker list when that is what failed
   // the address follows the company on screen, the period and the view: a new company is a new history entry, a switch
   // replaces the entry (U6); a failed search leaves the address of the company still on screen. While Back or Forward
   // brings another company (`navTo`), the address already names it and is left alone until it is on screen
   const navTo = useRef<string | null>(null);
   const lastShown = useRef<string | undefined>(undefined);
+  const wasComparing = useRef(!!compare);
   useEffect(() => {
     const shown = company?.ticker;
+    // entering or leaving Compare is a new history entry, a company added or taken out replaces it
+    const toggled = !!compare !== wasComparing.current;
+    wasComparing.current = !!compare;
     if (navTo.current) {
       if (shown !== navTo.current) return;
       navTo.current = null;
@@ -434,8 +464,8 @@ export function App() {
     const now = readUrlState(window.location.search);
     const changed = !!shown && !!lastShown.current && shown !== lastShown.current;
     if (shown) lastShown.current = shown;
-    writeUrlState({ ticker: shown ?? now.ticker, mode, view }, changed && now.ticker !== shown ? 'push' : 'replace');
-  }, [company?.ticker, mode, view]);
+    writeUrlState({ ticker: shown ?? now.ticker, mode, view, compare: compare ?? undefined }, toggled || (changed && now.ticker !== shown) ? 'push' : 'replace');
+  }, [company?.ticker, mode, view, compare]);
 
   // the company of a link, once the cache and the ticker list had their turn
   useEffect(() => {
@@ -456,6 +486,7 @@ export function App() {
       const s = readUrlState(window.location.search);
       if (s.mode) setMode(s.mode);
       if (s.view) setView(s.view);
+      setCompare(s.compare?.length ? s.compare : null);
       if (s.ticker && s.ticker !== shownTicker.current) {
         navTo.current = s.ticker;
         void searchRef.current(s.ticker);
@@ -548,7 +579,7 @@ export function App() {
               Russian words left the search field 26 px wide), their own row below xl, the search field at least 14 rem
               wide (the switches wrap under it first) and on a row of its own on a phone */}
           <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-2 max-sm:mt-2 max-sm:pb-1 xl:order-none xl:w-auto xl:min-w-0 xl:flex-1 xl:flex-nowrap xl:gap-x-5">
-            <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={(sym) => { navTo.current = null; void search(sym); }} />
+            <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={(sym) => { navTo.current = null; setCompare(null); void search(sym); }} />
 
             {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
                 the title and the accessible name */}
@@ -663,7 +694,7 @@ export function App() {
         <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
         {/* what loads and what came on screen, for a screen reader (U13); a failure is the Banner's alert */}
         {/* a notice in place of the dashboard (facts that could not be processed or drawn) is no company on screen */}
-        <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error || !!processed?.error || drawFailed, company })} />
+        <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error || !!processed?.error || drawFailed, company, compare })} />
         {error && (
           <Banner>
             <div className="flex flex-col gap-2" data-load-error={error.kind}>
@@ -695,21 +726,31 @@ export function App() {
           </Banner>
         )}
 
-        {company && processed?.error && <DrawFailed error={processed.error} />}
-
-        {company && pd && (
-          // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
-          // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
-          <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
+        {compare && (
+          <ErrorBoundary resetKey={`${compare.join(',')}|${mode}|${view}|${preferUsd}`}>
+            <CompareView list={compare} entries={compareEntries} mode={mode} view={view} dataSource={dataSource} tickers={tickers}
+              onAdd={(sym) => setCompare((l) => addCompany(l ?? [], sym))}
+              onRemove={(sym) => setCompare((l) => { const next = removeCompany(l ?? [], sym); return next.length ? next : null; })}
+              onClose={() => setCompare(null)} />
           </ErrorBoundary>
         )}
 
-        {company && pd && (
+        {!compare && company && processed?.error && <DrawFailed error={processed.error} />}
+
+        {!compare && company && pd && (
+          // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
+          // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
+          <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
+              onCompare={() => setCompare([company.ticker ?? ticker])} />
+          </ErrorBoundary>
+        )}
+
+        {!compare && company && pd && (
           <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
         )}
 
-        {!company && !loading && !restoring && tickers && (
+        {!compare && !company && !loading && !restoring && tickers && (
           <div className={`text-center py-20 ${mt}`}>{t('Enter a ticker (AAPL, MSFT, NVDA…)')}</div>
         )}
         </div>

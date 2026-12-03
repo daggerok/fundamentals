@@ -40,3 +40,12 @@ test('a new company pushes, a switch replaces, the same address writes nothing; 
   clearUrlState(hist, loc);
   expect(calls).toEqual(['replace /?t=AAPL&p=Y&v=C', 'push /?t=JPM&p=Y&v=C', 'replace /?t=JPM&p=Q&v=C', 'replace /']);
 });
+
+test('compare mode: the companies after t, p and v, commas kept, junk left out (U24)', () => {
+  expect(readUrlState('?t=AAPL&p=Y&v=C&c=aapl,MSFT,%3Cx%3E')).toEqual({ ticker: 'AAPL', mode: 'Y', view: 'C', compare: ['AAPL', 'MSFT'] });
+  expect(readUrlState('?c=')).toEqual({});
+  const loc = { pathname: '/', search: '?x=1&c=JPM', hash: '' };
+  expect(urlFor({ ticker: 'AAPL', mode: 'Y', view: 'C', compare: ['AAPL', 'MSFT', 'NVDA'] }, loc)).toBe('/?x=1&t=AAPL&p=Y&v=C&c=AAPL,MSFT,NVDA');
+  expect(urlFor({ ticker: 'AAPL', compare: [] }, loc)).toBe('/?x=1&t=AAPL');
+  expect(urlFor({ compare: ['GS'] }, { pathname: '/', search: '', hash: '' })).toBe('/?c=GS');
+});

@@ -3,7 +3,8 @@
 // button. What is typed is this component's own state, so a keystroke draws neither the App nor the dashboard; the App
 // hears only `onSearch`. The field shows the App's ticker again whenever that changes (a search, the restored company).
 // The field and its list are the ARIA combobox pattern (UI review U25): role combobox with aria-expanded, aria-controls
-// and aria-activedescendant, the list a listbox of options
+// and aria-activedescendant, the list a listbox of options. The same field adds a company in Compare mode
+// (ui/CompareView.tsx): its own ids, no focus on mount, an Add button, empty again after a pick
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
@@ -12,18 +13,28 @@ import { BRAND } from './brand';
 
 type Suggestion = { ticker: string; title: string };
 
-/** the id of the suggestion list and of its options (one search field on the page) */
-const LIST_ID = 'ticker-suggestions';
-const optionId = (i: number): string => `ticker-option-${i}`;
-
-export function TickerSearch({ ticker, tickers, loading, onSearch }: {
+export function TickerSearch({ ticker, tickers, loading, onSearch, idPrefix = 'ticker', focusOnMount = true, action, fieldLabel, clearAfter = false, className = 'sm:basis-56' }: {
   /** the symbol of the App: the last search or the restored company */
   ticker: string;
   /** the SEC ticker list, null until it arrived (the field waits for it) */
   tickers: unknown;
   loading: boolean;
   onSearch: (sym: string) => void;
+  /** the ids of the field, its list and options (`ticker-search`, `ticker-suggestions`): one prefix per field on the page */
+  idPrefix?: string;
+  /** the navbar field takes the focus when the page opens; a second field does not */
+  focusOnMount?: boolean;
+  /** a word on the button instead of the magnifier, and its name (Add) */
+  action?: string;
+  /** the name of the field when it is not the navbar search (Company to add) */
+  fieldLabel?: string;
+  /** the field is empty again after a search (Compare mode adds one company after another) */
+  clearAfter?: boolean;
+  /** the width of the field and its button in their row */
+  className?: string;
 }) {
+  const LIST_ID = `${idPrefix}-suggestions`;
+  const optionId = (i: number): string => `${idPrefix}-option-${i}`;
   const [draft, setDraft] = useState(ticker);
   useEffect(() => setDraft(ticker), [ticker]);
   const [sug, setSug] = useState<Suggestion[]>([]);
@@ -34,13 +45,14 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
 
   // after the ticker list arrived: a field that holds a symbol gives the focus to the load button, so Enter loads it
   useEffect(() => {
-    if (!tickers) return;
+    if (!tickers || !focusOnMount) return;
     if (draft.trim() && document.activeElement === document.body) loadBtnRef.current?.focus();
-  }, [tickers, draft]);
+  }, [tickers, draft, focusOnMount]);
 
   // on open: the load button when the field holds a symbol, else the field for typing
   useEffect(() => {
     // wait until proxies/tickers init settles a tick
+    if (!focusOnMount) return undefined;
     const id = window.setTimeout(() => {
       if (draft.trim()) loadBtnRef.current?.focus();
       else iRef.current?.focus();
@@ -54,6 +66,7 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
   const search = (sym: string) => {
     setShowSug(false);
     onSearch(sym);
+    if (clearAfter) setDraft('');
   };
   const hIC = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
@@ -112,11 +125,11 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
   };
 
   return (
-    <div className="flex min-w-0 flex-1 basis-full items-center gap-1.5 sm:basis-56">
+    <div className={`flex min-w-0 flex-1 basis-full items-center gap-1.5 ${className}`}>
       <div className="flex-1 min-w-0 relative" title={t('Search ticker')}>
         <input
           ref={iRef}
-          id="ticker-search"
+          id={`${idPrefix}-search`}
           type="text"
           role="combobox"
           aria-autocomplete="list"
@@ -134,8 +147,8 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
           }}
           onKeyDown={hKD}
           placeholder={t('Ticker or company name…')}
-          title={t('Search ticker')}
-          aria-label={t('Search ticker')}
+          title={fieldLabel ?? t('Search ticker')}
+          aria-label={fieldLabel ?? t('Search ticker')}
           autoComplete="off"
           spellCheck={false}
           className={`w-full bg-slate-50 border-slate-300 dark:bg-slate-800 dark:border-slate-700 ${BRAND.text} border rounded-lg px-3 py-2 font-mono font-bold text-sm ${BRAND.focusBorder} transition-colors uppercase`}
@@ -179,11 +192,13 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
           search(draft);
         }}
         disabled={loading || !tickers}
-        title={t('Load company data')}
-        aria-label={t('Load company data')}
+        title={action ?? t('Load company data')}
+        aria-label={action ?? t('Load company data')}
         className={`flex-shrink-0 flex items-center ${BRAND.btn} font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
       >
-        {loading ? (
+        {action && !loading ? (
+          <span className="whitespace-nowrap">{action}</span>
+        ) : loading ? (
           <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
         ) : (
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4" aria-hidden>

@@ -7,7 +7,7 @@
 import type { MetricSource } from '../app/process';
 
 /** the unit kinds of the metric definitions (SEC in app/statements.ts) */
-export type Unit = '$M' | '$' | '%' | 'x' | '#M' | 'd';
+export type Unit = '$M' | '$' | '%' | 'x' | '#M' | 'd' | 'idx';
 
 export const DASH = '--';
 const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -35,6 +35,9 @@ export const shares = (n: number | null | undefined): string => (isNum(n) ? fixe
 /** days (DSO, DIO, DPO): 36.4; the row name says "days" */
 export const days = (n: number | null | undefined): string => (isNum(n) ? fixed1.format(n) : DASH);
 
+/** indexed growth of Compare mode (app/compare.ts): the first shared period is 100 */
+export const indexed = (n: number | null | undefined): string => (isNum(n) ? fixed1.format(n) : DASH);
+
 /** a value of a metric by its unit kind */
 export const formatValue = (n: number | null | undefined, unit: string): string => {
   switch (unit) {
@@ -50,6 +53,8 @@ export const formatValue = (n: number | null | undefined, unit: string): string 
       return shares(n);
     case 'd':
       return days(n);
+    case 'idx':
+      return indexed(n);
     default:
       return isNum(n) ? String(n) : DASH;
   }

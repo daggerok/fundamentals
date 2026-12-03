@@ -13,7 +13,7 @@ import type { CellTipApi } from './CellTipHost';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lang, dim, busy, tipApi }: {
+export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lang, dim, busy, tipApi, onCompare }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
@@ -25,6 +25,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lan
   dim: boolean;
   busy: boolean;
   tipApi: React.RefObject<CellTipApi | null>;
+  /** opens Compare mode with this company (U24) */
+  onCompare?: () => void;
 }) {
   const ticker = company.ticker ?? '';
   return (
@@ -35,7 +37,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lan
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} />
+      <CompanyHeader company={company} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
       {SEC.map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} ticker={ticker} lang={lang} />
       ))}
