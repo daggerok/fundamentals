@@ -5,6 +5,20 @@
 **Repo:** https://github.com/daggerok/fundamentals  
 **Scope:** Quick architectural review of the single-file HTML + React + Babel standalone app. Focus on technology, libraries, tools, architecture, security, and maintainability. Acknowledging the intentional prototype nature (single self-contained file).
 
+> **History.** This review of 2026-07-13 describes the prototype, now [fundamentals-runtime](https://github.com/daggerok/fundamentals-runtime): one HTML file with React 18 UMD and Babel in the browser. This repo was rebuilt since; the current app is described in [REQUIREMENTS.en.md](REQUIREMENTS.en.md). Status of its main findings on 2026-12-03:
+>
+> | Finding of 2026-07-13 | Now |
+> |---|---|
+> | Missing User-Agent, 403 from SEC | fixed: the local proxy, the Cloudflare Worker and the fetcher send a descriptive User-Agent; the fetcher stops at the first 403 |
+> | Runtime Babel, React UMD, Tailwind CDN | gone: Parcel 2 build, React 19, TypeScript, Tailwind CSS 4 |
+> | No hosted data path | GitHub Pages reads pre-fetched companyfacts from `data/fundamentals/` (CACHE mode); LIVE mode through the local proxies or the Worker |
+> | Fragile XBRL concept mapping | reworked: concepts by meaning, periods by fact dates, IFRS and custom taxonomies, foreign 20-F, 40-F and 6-K filers (`src/concepts.ts`, `src/data-utils.ts`, with tests on cached companies) |
+> | No tests, no CI | `bun test` (unit and happy-dom render tests), tsc gate, GitHub Actions CI |
+> | Monolithic code | in progress: rules and components move from `src/main.tsx` into `src/app/` and `src/ui/` (P2 done in part, P4 planned) |
+> | No rate limiting in the browser | still open for LIVE mode; CACHE mode makes no SEC requests |
+> | localStorage cache up to 4 MB | still open: IndexedDB planned (P4-2) |
+> | "Consider Recharts if built" | not taken: plain SVG charts stay (no chart library) |
+
 ---
 
 ## Executive Summary

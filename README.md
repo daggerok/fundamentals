@@ -8,10 +8,10 @@ SEC EDGAR Financial Fundamentals Dashboard — React + TypeScript + Tailwind CSS
 
 | Документ | Описание |
 |----------|----------|
-| [findings.en.md](docs/findings.en.md) | Архитектурный обзор (EN) |
-| [findings.ru.md](docs/findings.ru.md) | Архитектурный обзор (RU) |
-| [REQUIREMENTS.en.md](docs/REQUIREMENTS.en.md) | Требования для AI-агентов (EN) |
-| [REQUIREMENTS.ru.md](docs/REQUIREMENTS.ru.md) | Требования для AI-агентов (RU) |
+| [REQUIREMENTS.en.md](docs/REQUIREMENTS.en.md) | Требования к текущему приложению (EN) |
+| [REQUIREMENTS.ru.md](docs/REQUIREMENTS.ru.md) | Требования к текущему приложению (RU) |
+| [findings.en.md](docs/findings.en.md) | История: обзор прототипа 2026-07-13 и состояние его находок (EN) |
+| [findings.ru.md](docs/findings.ru.md) | История: обзор прототипа 2026-07-13 и состояние его находок (RU) |
 | [docs/README.md](docs/README.md) | Навигация по документации |
 
 ---
@@ -106,26 +106,35 @@ bun run build-github-pages
 
 ---
 
-## Структура (options-desk baseline)
+## Структура / Layout
 
 ```
 fundamentals/
 ├── src/
-│   ├── index.html
-│   ├── index.css
-│   └── main.tsx              # SPA (proxy probe + UI)
+│   ├── index.html, index.css
+│   ├── main.tsx                 # App: toolbar, sections, data loading (split further in P4)
+│   ├── app/                     # pure rules + tests: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel
+│   ├── ui/                      # components: Banner, Pill, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
+│   ├── build/imports.test.ts    # source scan: no name imported twice
+│   ├── data-utils.ts            # periods, currencies, metric extraction
+│   ├── concepts.ts              # XBRL concepts per metric
+│   ├── request-guard.ts         # latest search wins
+│   ├── render-app.tsx           # test kit of the happy-dom render tests (*.test.tsx)
+│   └── *.test.ts(x)
 ├── scripts/
-│   ├── fundamentals-local-proxy.ts          # Bun SEC proxy (runtime-compatible)
-│   ├── fundamentals-cloudflare-proxy.js  # hosted SEC proxy
-│   └── fundamentals-data.py         # pre-fetch company_tickers
-├── data/
-│   ├── company_tickers.json  # static cache for GitHub Pages
-│   └── index.json
-├── docs/
+│   ├── fundamentals-local-proxy.ts       # Bun SEC proxy, 127.0.0.1:8011 (www) and :8012 (data)
+│   ├── fundamentals-cloudflare-proxy.js  # hosted SEC proxy (deployed by hand)
+│   └── fundamentals-data.py              # pre-fetch of tickers and companyfacts (uv)
+├── data/fundamentals/
+│   ├── company_tickers.json     # static ticker list for GitHub Pages
+│   ├── index.json               # list of cached companies
+│   └── {TICKER}.json            # cached companyfacts (CACHE mode)
+├── docs/                        # REQUIREMENTS (current), findings (history)
 ├── .github/workflows/
-│   ├── ci.yaml
+│   ├── ci.yaml                  # bun test, tsc, build, build-github-pages, npm-check-updates
+│   ├── dependency-updates.yml   # manual dependency upgrade
 │   ├── github-pages.yml
-│   └── update-data.yml
+│   └── update-data.yml          # manual SEC data refresh
 └── package.json
 ```
 
