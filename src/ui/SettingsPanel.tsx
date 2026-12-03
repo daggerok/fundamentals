@@ -22,7 +22,8 @@ export type SettingsBodyProps = {
   hR: string;
   a: AccentPalette;
   dark: boolean;
-  setDark: (dark: boolean) => void;
+  /** the theme button of the toolbar (ui/IconButtons.tsx), the same component here */
+  themeButton: React.ReactNode;
   colorTheme: string;
   setColorTheme: (id: string) => void;
   view: View;
@@ -57,7 +58,7 @@ export type SettingsBodyProps = {
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, a, dark, setDark, colorTheme, setColorTheme, view, setView, mode, setMode, modeOptions,
+  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, a, dark, themeButton, colorTheme, setColorTheme, view, setView, mode, setMode, modeOptions,
     dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
     proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
     onProxyRetry, onClearCache } = p;
@@ -70,17 +71,7 @@ export function SettingsBody(p: SettingsBodyProps) {
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`}>{t('settings.theme', lang)}</span>
-          <Pill
-            value={dark ? 'dark' : 'light'}
-            options={[
-              { k: 'light', l: '☀️' },
-              { k: 'dark', l: '🌙' },
-            ]}
-            onChange={(k) => setDark(k === 'dark')}
-            dark={dark}
-            accent={a}
-            title={t('tip.theme', lang)}
-          />
+          {themeButton}
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`} title={t('settings.colorTheme.hint', lang)}>

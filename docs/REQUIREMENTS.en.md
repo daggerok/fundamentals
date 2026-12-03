@@ -13,7 +13,7 @@ A static web app for the fundamentals of companies that file with the SEC (US fi
 - search a ticker or a company name, load its SEC companyfacts
 - four sections: Income Statement, Cash Flow, Balance Sheet, Per Share & Other, each as charts or as a table
 - annual (Y), quarterly (Q) and foreign interim 6-K (I) periods
-- English and Russian, light and dark
+- English and Russian; theme light, dark or system (follows the device, the default), the right colors from the first paint
 
 Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); on localhost it can read SEC live through the local proxies
 
@@ -64,6 +64,7 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 - **Tests:** unit tests of every pure rule (`src/app/*.test.ts`, `src/ui/format.test.ts`, data and concept tests on real cached companies) and render tests of the App on happy-dom (`src/*.test.tsx` with the kit `src/render-app.tsx`); no test pins markup by source text
 - **Reusable components:** a control or rule used twice gets its own file (`src/ui/`, `src/app/`), its rules a tested pure function
 - **Storage:** the page shares its origin with the owner's other apps on daggerok.github.io, so it never calls `localStorage.clear()` and removes only its own keys; every key starts with `fundamentals` (`fundamentals.prefs`, `fundamentals-theme`, `fundamentals-palette`, `fundamentals.lang`, `fundamentals.proxy-www`, `fundamentals.proxy-data`), the last company lives in the IndexedDB database `fundamentals`; the earlier `sec-*` keys are moved once on start (`src/app/migrate.ts`); Full reset in Settings removes only these keys and that database
+- **Theme and CSP:** the inline `#theme-boot` script in `src/index.html` sets `.dark` before the bundle loads, so there is no white flash (its copy of the rules is pinned to `src/shared/theme` by `src/theme-inline.test.ts`); `src/build/postbuild.ts` writes a Content-Security-Policy meta into every built page with the hash of that script, `connect-src` stays open for https and the localhost proxy ports
 - **Proxies:** the local proxy binds 127.0.0.1 only; the Cloudflare Worker answers only https://daggerok.github.io and only the tickers and companyfacts paths
 - **Dependencies:** only what `src` imports; `bun install -E`
 

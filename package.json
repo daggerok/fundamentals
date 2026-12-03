@@ -15,7 +15,7 @@
     "serve:proxy:data": "MODE=data PORT=8012 bun ./scripts/fundamentals-local-proxy.ts",
     "test": "bun test",
     "build": "parcel build --no-cache --no-source-maps",
-    "postbuild": "npm run ncp",
+    "postbuild": "npm run ncp && bun src/build/postbuild.ts",
     "all:proxy": "bun ./scripts/fundamentals-local-proxy.ts",
     "all:serve": "npm run serve:app",
     "all": "npm-run-all --parallel all:*",

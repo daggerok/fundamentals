@@ -74,7 +74,7 @@ test('a press on the page does not close a panel; its own button and ✕ do (own
   });
   expect(isOpen('settings-wrap')).toBe(true);
   // a toolbar control under an open panel works and keeps it open
-  await press(labelled('Theme: light / dark'));
+  await press(document.querySelector('[data-theme-button]'));
   expect(isOpen('settings-wrap')).toBe(true);
   await press(gear());
   expect(isOpen('settings-wrap')).toBe(false);

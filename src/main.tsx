@@ -39,7 +39,6 @@ import {
   PALETTE_KEY,
   PROXY_DATA_KEY,
   PROXY_WWW_KEY,
-  THEME_KEY,
   loadPrefs,
   readKey,
   saveKey,
@@ -52,6 +51,9 @@ import {
 } from './app/prefs';
 import { LAST, cacheGet, cacheSet } from './app/cache';
 import { SettingsResets } from './ui/SettingsResets';
+import { useTheme } from './ui/useTheme';
+import { ThemeButton } from './ui/IconButtons';
+import { revealScrollbars } from './ui/scrollbars';
 import { SEC, TTM_RATIOS } from './app/statements';
 import { findTicker, stepIndex, suggestions } from './app/suggest';
 import { SettingsBody } from './ui/SettingsPanel';
@@ -135,16 +137,9 @@ const ACCENT: Record<ColorThemeId, AccentPalette> = {
   },
 };
 
-/** Dark surface differs slightly between product palettes (merge-ready). */
-const SURFACE = {
-  fundamentals: { darkBg: '#020617', lightBg: '#f8fafc', darkFg: '#f1f5f9', lightFg: '#0f172a' },
-  'options-desk': { darkBg: '#0f172a', lightBg: '#f8fafc', darkFg: '#e2e8f0', lightFg: '#0f172a' },
-} as const;
-
 function normalizeColorTheme(v: unknown): ColorThemeId {
   return v === 'options-desk' ? 'options-desk' : DEFAULT_COLOR_THEME;
 }
-
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
@@ -174,7 +169,6 @@ const translations: Record<Language, Record<string, string>> = {
     'section.cash': '💰 Cash Flow',
     'section.balance': '🏦 Balance Sheet',
     'section.pershare': '📈 Per Share & Other',
-    'tip.theme': 'Theme: light / dark',
     'tip.lang': 'Language',
     'tip.settings': 'Settings',
     'tip.view': 'Charts / table',
@@ -248,8 +242,6 @@ const translations: Record<Language, Record<string, string>> = {
     'mode.annual': 'Annual',
     'mode.quarterly': 'Quarterly',
     'mode.interim': 'Interim (6-K)',
-    'theme.dark': 'Dark',
-    'theme.light': 'Light',
     'on': 'On',
     'off': 'Off',
     'm.revenue': 'Revenue',
@@ -406,7 +398,10 @@ const translations: Record<Language, Record<string, string>> = {
     'section.cash': '💰 Денежный поток',
     'section.balance': '🏦 Баланс',
     'section.pershare': '📈 На акцию и прочее',
-    'tip.theme': 'Тема: светлая / тёмная',
+    'Light theme. Click: dark theme': 'Светлая тема. Нажмите: тёмная тема',
+    'Dark theme. Click: system theme': 'Тёмная тема. Нажмите: системная тема',
+    'System theme, now dark. Click: light theme': 'Системная тема, сейчас тёмная. Нажмите: светлая тема',
+    'System theme, now light. Click: light theme': 'Системная тема, сейчас светлая. Нажмите: светлая тема',
     'tip.lang': 'Язык',
     'tip.settings': 'Настройки',
     'tip.view': 'Графики / таблица',
@@ -480,8 +475,6 @@ const translations: Record<Language, Record<string, string>> = {
     'mode.annual': 'Годовой',
     'mode.quarterly': 'Квартальный',
     'mode.interim': 'Промежуточный (6-K)',
-    'theme.dark': 'Тёмная',
-    'theme.light': 'Светлая',
     'on': 'Вкл',
     'off': 'Выкл',
     'm.revenue': 'Выручка',
@@ -912,12 +905,10 @@ export function App() {
   const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
   const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
   const [view, setView] = useState<View>(prefs.view);
-  // dark unless light was picked (the light, dark and system modes come with the theme PR)
-  const [dark, setDarkState] = useState(() => readKey(storage(), THEME_KEY) !== 'light');
-  const setDark = (next: boolean) => {
-    saveKey(storage(), THEME_KEY, next ? 'dark' : 'light');
-    setDarkState(next);
-  };
+  // light, dark or system (ui/useTheme.ts): the class on <html> is set by the boot script before the first paint and
+  // kept in step by the hook; the page colours are the classes of <body> (index.html)
+  const theme = useTheme();
+  const dark = theme.dark;
   // fundamentals-palette holds green or indigo, the names of the palette PR; until then they draw Emerald Ledger or Indigo Desk
   const [colorTheme, setColorThemeState] = useState<ColorThemeId>(() => (readKey(storage(), PALETTE_KEY) === 'indigo' ? 'options-desk' : 'fundamentals'));
   const setColorTheme = (id: ColorThemeId) => {
@@ -1005,14 +996,8 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    const surface = SURFACE[colorTheme];
-    document.documentElement.classList.toggle('dark', dark);
     document.documentElement.dataset.palette = colorTheme;
-    document.documentElement.style.backgroundColor = dark ? surface.darkBg : surface.lightBg;
-    document.documentElement.style.color = dark ? surface.darkFg : surface.lightFg;
-    document.body.style.backgroundColor = dark ? surface.darkBg : surface.lightBg;
-    document.body.style.color = dark ? surface.darkFg : surface.lightFg;
-  }, [dark, colorTheme]);
+  }, [colorTheme]);
 
   // After tickers load, enable load button focus if input already has a symbol
   useEffect(() => {
@@ -1345,7 +1330,6 @@ export function App() {
   const nc = dark ? 'text-red-400' : 'text-red-600';
   const sB = dark ? 'bg-slate-800' : 'bg-white';
   const hR = dark ? 'hover:bg-slate-700/20' : 'hover:bg-slate-50';
-  const scCls = dark ? 'dark-scroll' : 'light-scroll';
   const sugBg = dark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-lg';
   const sugH = dark ? 'bg-slate-700' : 'bg-slate-100';
   const sugH2 = dark ? 'hover:bg-slate-700/50' : 'hover:bg-slate-50';
@@ -1378,17 +1362,8 @@ export function App() {
         ? t('debug.ready', lang)
         : t('debug.idle', lang);
 
-  const themeButton = (
-    <button
-      type="button"
-      onClick={() => setDark(!dark)}
-      title={t('tip.theme', lang)}
-      aria-label={t('tip.theme', lang)}
-      className="tb"
-    >
-      {dark ? '☀️' : '🌙'}
-    </button>
-  );
+  // one component in the toolbar and in Settings: the icon is the theme in use, the title says what a click does
+  const themeButton = <ThemeButton theme={theme} translate={(text) => t(text, lang)} />;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -1655,7 +1630,7 @@ export function App() {
             hR={hR}
             a={a}
             dark={dark}
-            setDark={setDark}
+            themeButton={themeButton}
             colorTheme={colorTheme}
             setColorTheme={(id) => setColorTheme(normalizeColorTheme(id))}
             view={view}
@@ -1708,7 +1683,6 @@ export function App() {
             t1={t1}
             t2={t2}
             bdr={bdr}
-            scCls={scCls}
             a={a}
             dark={dark}
             error={error}
@@ -1894,7 +1868,7 @@ export function App() {
               return (
                 <div key={section.title} className={`${card} border rounded-xl overflow-hidden shadow-lg`}>
                   {header}
-                  <TableBox columns={`${company.ticker}|${pks.join(',')}`} className={scCls}>
+                  <TableBox columns={`${company.ticker}|${pks.join(',')}`}>
                     <table className="w-full text-sm" style={{ fontSize: tblFs }}>
                       <thead>
                         <tr className={dark ? 'bg-slate-900/40' : 'bg-slate-50'}>
@@ -1977,8 +1951,12 @@ export function App() {
 }
 
 const root = document.getElementById('root');
-// the focus ring only while the keys walk the page (app/focus.ts); started here, never at import, so tests stay clean
-if (root) trackKeys(document);
+// the focus ring only while the keys walk the page (app/focus.ts) and the scrollbars only while a box scrolls
+// (ui/scrollbars.ts); started here, never at import, so tests stay clean
+if (root) {
+  trackKeys(document);
+  revealScrollbars(document);
+}
 if (root) createRoot(root).render(
   <React.StrictMode>
     <App />
