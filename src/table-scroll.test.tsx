@@ -36,7 +36,7 @@ afterEach(async () => {
 
 const boxes = () => Array.from(document.querySelectorAll<HTMLElement>('[data-table-box]'));
 const columns = (box: HTMLElement) => box.querySelectorAll('thead th').length;
-const pill = (text: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === text) ?? null;
+const pill = (mode: string) => document.querySelector<HTMLButtonElement>(`[role="radio"][data-pill="${mode}"]`);
 
 test('every table opens at its right end, with the newest period in view, and the order stays oldest first', async () => {
   const { loadSaved, renderApp, savePrefs } = await kit();

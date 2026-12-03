@@ -78,6 +78,16 @@ export const RU: Record<string, string> = {
   'No activity yet': 'Событий пока нет',
   // ui/IconButtons.tsx
   'Language: English (click for Russian)': 'Язык: русский (нажми для английского)',
+  // ui/PeriodPills.tsx, ui/ViewToggle.tsx, ui/SettingsPanel.tsx (the navbar switches)
+  Annual: 'Годовые',
+  Quarterly: 'Квартальные',
+  'Interim (6-K)': 'Промежуточные (6-K)',
+  Charts: 'Графики',
+  Table: 'Таблица',
+  'Show charts': 'Показать графики',
+  'Show the table': 'Показать таблицу',
+  'Use the published cache': 'Брать опубликованный кэш',
+  'Ask SEC live through the proxy': 'Спрашивать SEC напрямую через прокси',
   // ui/MobileMenu.tsx
   'Hide the buttons': 'Скрыть кнопки',
   'Show the buttons': 'Показать кнопки',

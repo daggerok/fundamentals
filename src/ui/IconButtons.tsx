@@ -7,6 +7,7 @@ import * as React from 'react';
 import { LANG_FLAGS, lang, setLang, t } from '../app/i18n';
 import { themeIcon, themeTitle } from '../shared/theme';
 import type { Theme } from './useTheme';
+import { ProxyDots, type ProxyState } from './ProxyDots';
 import { useStore } from './useStore';
 
 /** the theme: light -> dark -> system, the icon of shared/theme themeIcon (system carries an "A") */
@@ -20,6 +21,21 @@ export function ThemeButton({ theme }: { theme: Pick<Theme, 'mode' | 'systemDark
         {icon.icon}
         {icon.auto && <span className="absolute -right-2 -top-1.5 text-[8px] font-bold leading-none">A</span>}
       </span>
+    </button>
+  );
+}
+
+/**
+ * The debug log: the proxy dots are its icon (ui/ProxyDots.tsx), so the navbar shows the proxies' state without words of
+ * its own (UI review U31); the title says the state in words. fundamentals' own button of this file
+ */
+export function LogButton({ open, state, onToggle }: { open: boolean; state: ProxyState; onToggle: () => void }) {
+  const status = state.live ? t('Proxy status (www / data)') : t('Proxy status (www / data): disabled in CACHE mode');
+  const words = state.live ? `${status}: ${state.wwwOk ? t('● online') : t('● offline')} / ${state.dataOk ? t('● online') : t('● offline')}` : status;
+  return (
+    <button type="button" onClick={onToggle} title={`${t('Open debug panel')}. ${words}`} aria-label={t('Open debug panel')} aria-expanded={open}
+      aria-controls="debug-wrap" className={`tb ${open ? 'on' : ''}`} data-log-button>
+      <ProxyDots {...state} />
     </button>
   );
 }

@@ -36,3 +36,9 @@ test('a page without the charset meta fails the build instead of shipping withou
   expect(() => withCsp('<html><head><title>x</title></head></html>')).toThrow('CSP');
   expect(withCsp("<meta charset='UTF-8'><title>x</title>")).toContain('Content-Security-Policy');
 });
+
+test('Inter comes from Google Fonts like accounts: its stylesheet and font hosts are allowed, nothing else', () => {
+  expect(part(cspFor(html), 'style-src')).toBe("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
+  expect(part(cspFor(html), 'font-src')).toBe("font-src 'self' data: https://fonts.gstatic.com");
+  expect(html).toContain('https://fonts.googleapis.com/css2?family=Inter');
+});

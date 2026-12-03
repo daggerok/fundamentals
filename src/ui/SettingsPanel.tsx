@@ -6,7 +6,9 @@ import * as React from 'react';
 import { t } from '../app/i18n';
 import type { DataSource, Mode, View } from '../app/prefs';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
-import { Pill, type PillOption } from './Pill';
+import { PeriodPills } from './PeriodPills';
+import { Toggle } from './Toggle';
+import { ViewToggle } from './ViewToggle';
 import { BRAND } from './brand';
 import { LangButton } from './IconButtons';
 import { PalettePicker } from './PalettePicker';
@@ -21,15 +23,14 @@ export type SettingsBodyProps = {
   inp: string;
   bdr: string;
   hR: string;
-  dark: boolean;
   /** the theme button of the toolbar (ui/IconButtons.tsx), the same component here */
   themeButton: React.ReactNode;
   view: View;
   setView: (view: View) => void;
   mode: Mode;
   setMode: (mode: Mode) => void;
-  /** Y, Q and I, the same options as the toolbar (I switched off without 6-K reports) */
-  modeOptions: PillOption[];
+  /** the company has 6-K reports: Interim can be chosen */
+  interim: boolean;
   dataSource: DataSource;
   setDataSource: (source: DataSource) => void;
   showCurrencyPreference: boolean;
@@ -56,7 +57,7 @@ export type SettingsBodyProps = {
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { mt, t1, t2, inp, bdr, hR, dark, themeButton, view, setView, mode, setMode, modeOptions,
+  const { mt, t1, t2, inp, bdr, hR, themeButton, view, setView, mode, setMode, interim,
     dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
     proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
     onProxyRetry, onClearCache } = p;
@@ -81,40 +82,22 @@ export function SettingsBody(p: SettingsBodyProps) {
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`}>{t('View')}</span>
-          <Pill
-            value={view}
-            options={[
-              { k: 'C', l: '◔' },
-              { k: 'T', l: '⊞' },
-            ]}
-            onChange={(k) => setView(k as View)}
-            dark={dark}
-            title={t('Charts / table')}
-          />
+          <ViewToggle view={view} setView={setView} />
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`}>{t('Period')}</span>
-          <Pill
-            value={mode}
-            options={modeOptions}
-            onChange={(k) => setMode(k as Mode)}
-            dark={dark}
-            title={t('Annual / quarterly / interim reports')}
-          />
+          <PeriodPills mode={mode} setMode={setMode} interim={interim} short={false} />
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-xs ${t2}`} title={sourceHint(dataSource)}>
             {t('Data source')}
           </span>
-          <Pill
+          <Toggle
             value={dataSource}
-            options={[
-              { k: 'cache', l: 'CACHE' },
-              { k: 'live', l: 'LIVE' },
-            ]}
-            onChange={(k) => setDataSource(k as DataSource)}
-            dark={dark}
-            title={t('CACHE (static) / LIVE (proxy)')}
+            a={{ value: 'cache', text: 'CACHE', title: t('Use the published cache') }}
+            b={{ value: 'live', text: 'LIVE', title: t('Ask SEC live through the proxy') }}
+            label={t('CACHE (static) / LIVE (proxy)')}
+            onChange={setDataSource}
           />
         </div>
         <div className={`text-[10px] ${mt}`}>{sourceHint(dataSource)}</div>

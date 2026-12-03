@@ -28,7 +28,10 @@ import {
 } from './app/sec-client';
 import { trackKeys } from './app/focus';
 import { DebugBody } from './ui/DebugPanel';
-import { Pill, type PillOption } from './ui/Pill';
+import { Logo } from './ui/Logo';
+import { PeriodPills } from './ui/PeriodPills';
+import { ViewToggle } from './ui/ViewToggle';
+import { useScrollbarRoom } from './ui/useScrollbarRoom';
 import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
 import { compact, formatValue, metricTitle, rowUnit, sectionCurrency } from './ui/format';
 import { chartScale, xLabelIndexes } from './app/chart-scale';
@@ -50,10 +53,10 @@ import {
 import { LAST, cacheGet, cacheSet } from './app/cache';
 import { SettingsResets } from './ui/SettingsResets';
 import { useTheme } from './ui/useTheme';
-import { LangButton, ThemeButton } from './ui/IconButtons';
+import { LangButton, LogButton, ThemeButton } from './ui/IconButtons';
 import { lang as langStore, t } from './app/i18n';
 import { useStore } from './ui/useStore';
-import { derivedText, emptyText, loadErrorText, metricName, metricTip, notMeaningfulText, revenueWarnText, sectionTitle, sourceHint } from './ui/words';
+import { derivedText, emptyText, loadErrorText, metricName, metricTip, notMeaningfulText, revenueWarnText, sectionTitle } from './ui/words';
 import { revealScrollbars } from './ui/scrollbars';
 import { SEC, TTM_RATIOS } from './app/statements';
 import { findTicker, stepIndex, suggestions } from './app/suggest';
@@ -357,6 +360,9 @@ export function App() {
   const iRef = useRef<HTMLInputElement>(null);
   const loadBtnRef = useRef<HTMLButtonElement>(null);
   const sRef = useRef<HTMLDivElement>(null);
+  // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useScrollbarRoom(scrollBox, true);
 
   // Processed dashboard data is derived, computed once per facts, mode and currency preference.
   const pd = useMemo(
@@ -751,8 +757,6 @@ export function App() {
   const sugBg = dark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-lg';
   const sugH = dark ? 'bg-slate-700' : 'bg-slate-100';
   const sugH2 = dark ? 'hover:bg-slate-700/50' : 'hover:bg-slate-50';
-  const dotOn = BRAND.dot;
-  const dotOff = dark ? 'bg-slate-600' : 'bg-slate-300';
   /** Proxy health is only meaningful in LIVE mode; CACHE mutes the indicators. */
   const proxyLive = dataSource === 'live';
   const proxyStatusCls = (ok: boolean) =>
@@ -766,11 +770,6 @@ export function App() {
 
   /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
   const interim = hasInterimReports(reporting?.availableForms);
-  const modeOptions: PillOption[] = [
-    { k: 'Y', l: 'Y' },
-    { k: 'Q', l: 'Q' },
-    { k: 'I', l: 'I', disabled: !interim, tip: interim ? undefined : t('No interim (6-K) reports for this company') },
-  ];
   const showCurrencyPreference = Boolean(pd?.primaryCurrency && pd.primaryCurrency !== 'USD');
   const debugStatus = loading || tkL
     ? t('Loading')
@@ -784,315 +783,237 @@ export function App() {
   const themeButton = <ThemeButton theme={theme} />;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      {/* the sticky box holds the toolbar and, under it, the panels; the blur stays on the toolbar alone, so the panels'
-          halo blurs the page and not only the toolbar */}
-      <div className="sticky top-0 z-50">
-        <div className={`${bg} backdrop-blur-md border-b ${bdr}`}>
-        <div className="px-4 xl:px-8">
-          {/* a phone (U1): ☰, the search field with the load button and the theme button in one row, period and view right-
-              aligned on the next, the other buttons folded under ☰ (accounts ui/MobileMenu.tsx); from sm up the buttons are in
-              the first row, from lg up period and view too */}
-          <div className="relative">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 py-3 sm:gap-3 lg:flex-nowrap">
-            <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
+    // the page is exactly one screen tall, like accounts (owner 2026-11-23 there: the footer must always be visible): the
+    // navbar on top, the footer in the bottom gutter, and only the part between them scrolls
+    <div className="flex h-dvh flex-col font-sans">
+      <div className="relative z-40 shrink-0 px-4 pt-4 lg:px-6 lg:pt-6" data-navbar>
+        {/* the navbar of the sibling apps (UI review U31, accounts ui/App.tsx): the logo left, the icon buttons right
+            (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
+            search and the period and view switches, fundamentals' own content. A phone (U1): ☰, the logo and the theme
+            button in one row, the icon buttons folded under ☰ (ui/MobileMenu.tsx), the search field on its own row and the
+            period and view on the next, right-aligned; from sm up the buttons share the logo's row, from xl up everything
+            is one row */}
+        <div className="relative">
+        <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2 sm:px-6">
+          <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
+          <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none"><Logo /></h1>
+          {phone && <Slot slot={themeHome} />}
 
-            {/* 3. Search input */}
-            <div className="flex-1 min-w-0 relative" title={t('Search ticker')}>
-              <input
-                ref={iRef}
-                type="text"
-                value={ticker}
-                onChange={hIC}
-                onFocus={hIF}
-                onClick={(e) => {
-                  // Select all on click so a new symbol can be typed immediately
-                  (e.target as HTMLInputElement).select();
-                }}
-                onKeyDown={hKD}
-                placeholder={t('Ticker or company name…')}
-                title={t('Search ticker')}
-                aria-label={t('Search ticker')}
-                className={`w-full ${inp} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${BRAND.focusBorder} transition-colors uppercase`}
-                disabled={!tickers}
-              />
-              {showSug && sug.length > 0 && (
-                <div
-                  ref={sRef}
-                  className={`absolute top-full left-0 right-0 mt-1 ${sugBg} border rounded-lg overflow-hidden z-50 max-w-xl`}
-                >
-                  {sug.map((s, i) => (
-                    <button
-                      key={s.ticker}
-                      type="button"
-                      onClick={() => selS(s.ticker)}
-                      onMouseEnter={() => setSelIdx(i)}
-                      className={`w-full text-left px-3 py-2 flex items-center gap-3 transition-colors ${
-                        i === selIdx ? sugH : sugH2
-                      }`}
-                    >
-                      <span
-                        className={`font-mono font-bold text-sm w-14 flex-shrink-0 ${BRAND.text}`}
+          {/* the search and the period and view switches: one row from xl up between the logo and the buttons (at lg the
+              Russian words left the search field 26 px wide), their own row below xl, the search field at least 14 rem
+              wide (the switches wrap under it first) and on a row of its own on a phone */}
+          <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-2 max-sm:mt-2 max-sm:pb-1 xl:order-none xl:w-auto xl:min-w-0 xl:flex-1 xl:flex-nowrap xl:gap-x-5">
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-1.5 sm:basis-56">
+              <div className="flex-1 min-w-0 relative" title={t('Search ticker')}>
+                <input
+                  ref={iRef}
+                  type="text"
+                  value={ticker}
+                  onChange={hIC}
+                  onFocus={hIF}
+                  onClick={(e) => {
+                    // Select all on click so a new symbol can be typed immediately
+                    (e.target as HTMLInputElement).select();
+                  }}
+                  onKeyDown={hKD}
+                  placeholder={t('Ticker or company name…')}
+                  title={t('Search ticker')}
+                  aria-label={t('Search ticker')}
+                  className={`w-full ${inp} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${BRAND.focusBorder} transition-colors uppercase`}
+                  disabled={!tickers}
+                />
+                {showSug && sug.length > 0 && (
+                  <div
+                    ref={sRef}
+                    className={`absolute top-full left-0 right-0 mt-1 ${sugBg} border rounded-lg overflow-hidden z-50 max-w-xl`}
+                  >
+                    {sug.map((s, i) => (
+                      <button
+                        key={s.ticker}
+                        type="button"
+                        onClick={() => selS(s.ticker)}
+                        onMouseEnter={() => setSelIdx(i)}
+                        className={`w-full text-left px-3 py-2 flex items-center gap-3 transition-colors ${
+                          i === selIdx ? sugH : sugH2
+                        }`}
                       >
-                        {s.ticker}
-                      </span>
-                      <span className={`text-xs truncate ${t2}`}>{s.title}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+                        <span
+                          className={`font-mono font-bold text-sm w-14 flex-shrink-0 ${BRAND.text}`}
+                        >
+                          {s.ticker}
+                        </span>
+                        <span className={`text-xs truncate ${t2}`}>{s.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                ref={loadBtnRef}
+                type="button"
+                onClick={() => {
+                  setShowSug(false);
+                  iRef.current?.blur();
+                  search(ticker);
+                }}
+                disabled={loading || !tickers}
+                title={t('Load company data')}
+                aria-label={t('Load company data')}
+                className={`flex-shrink-0 flex items-center ${BRAND.btn} font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
+              >
+                {loading ? (
+                  <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2.5}
+                    stroke="currentColor"
+                    className="w-4 h-4"
+                    aria-hidden
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+                    />
+                  </svg>
+                )}
+              </button>
             </div>
 
-            {/* 4. Search / load */}
+            {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
+                the title and the accessible name */}
+            <div className="ml-auto flex flex-none items-center gap-3 max-sm:w-full max-sm:justify-end">
+              <PeriodPills mode={mode} setMode={setMode} interim={interim} />
+              <ViewToggle view={view} setView={setView} />
+            </div>
+          </div>
+
+          <div className="hidden flex-1 sm:block xl:hidden" />
+          {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
+          <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
+          <div className="flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end sm:-ml-[9px]">
+            {/* order (accounts): the log, settings, language, then the theme last on the right */}
+            <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
             <button
-              ref={loadBtnRef}
               type="button"
-              onClick={() => {
-                setShowSug(false);
-                iRef.current?.blur();
-                search(ticker);
-              }}
-              disabled={loading || !tickers}
-              title={t('Load company data')}
-              aria-label={t('Load company data')}
-              className={`flex-shrink-0 flex items-center ${BRAND.btn} font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
+              onClick={() => togglePanel('settings')}
+              title={t('Settings')}
+              aria-label={t('Settings')}
+              aria-expanded={panel === 'settings'}
+              aria-controls="settings-wrap"
+              className={`tb ${panel === 'settings' ? 'on' : ''}`}
             >
-              {loading ? (
-                <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-              ) : (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={2.5}
-                  stroke="currentColor"
-                  className="w-4 h-4"
-                  aria-hidden
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-                  />
-                </svg>
-              )}
+              ⚙️
             </button>
-
-            {phone && <Slot slot={themeHome} />}
-
-            {/* 5, 6. period and view: their own line below lg, at its right end (one row of everything left the search
-                field 26 px wide at 640 px) */}
-            <div className="flex items-center gap-2 sm:gap-3 max-lg:order-last max-lg:w-full max-lg:justify-end">
-              {/* 5. Y / Q / I (annual / quarterly / foreign interim 6-K) */}
-              <div title={t('Annual / quarterly / interim reports')} className="flex-shrink-0">
-                <Pill
-                  value={mode}
-                  options={modeOptions}
-                  onChange={(k) => setMode(k as Mode)}
-                  dark={dark}
-                  title={t('Annual / quarterly / interim reports')}
-                />
-              </div>
-
-              {/* 6. Tables / charts */}
-              <div title={t('Charts / table')} className="flex-shrink-0">
-                <Pill
-                  value={view}
-                  options={[
-                    { k: 'C', l: '◔' },
-                    { k: 'T', l: '⊞' },
-                  ]}
-                  onChange={(k) => setView(k as View)}
-                  dark={dark}
-                  title={t('Charts / table')}
-                />
-              </div>
-
-            </div>
-
-            {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
-            <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
-            <div className="flex w-full items-center justify-evenly gap-1 sm:contents">
-              {/* 1. Debug: the panel slides down over the page (SlidePanel below the toolbar) */}
-              <button
-                type="button"
-                onClick={() => togglePanel('debug')}
-                title={t('Open debug panel')}
-                aria-label={t('Open debug panel')}
-                aria-expanded={panel === 'debug'}
-                aria-controls="debug-wrap"
-                className={`tb text-sm sm:-order-1 ${panel === 'debug' ? 'on' : ''}`}
-              >
-                ⌘
-              </button>
-
-              {/* 2. Proxy online indicators — LIVE: green/red health; CACHE: muted/disabled */}
-              <div
-                className="flex gap-1.5 flex-shrink-0 sm:-order-1"
-                title={
-                  dataSource === 'cache'
-                    ? t('Proxy status (www / data): disabled in CACHE mode')
-                    : t('Proxy status (www / data)')
-                }
-                aria-label={t('Proxy status (www / data)')}
-                data-proxy-indicators={dataSource === 'cache' ? 'disabled' : 'live'}
-              >
-                <div
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    dataSource === 'cache'
-                      ? 'bg-slate-400/50 dark:bg-slate-600/50'
-                      : wwwOk
-                        ? dotOn
-                        : 'bg-red-500'
-                  }`}
-                />
-                <div
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    dataSource === 'cache'
-                      ? 'bg-slate-400/50 dark:bg-slate-600/50'
-                      : dataOk
-                        ? dotOn
-                        : tkL || loading
-                          ? 'bg-yellow-400 animate-pulse'
-                          : 'bg-red-500'
-                  }`}
-                />
-              </div>
-
-              {/* 6b. Data source CACHE/LIVE emoji log — sitting between tables/charts and themes */}
-              <div title={t('CACHE (static) / LIVE (proxy)')} className="flex-shrink-0">
-                <Pill
-                  value={dataSource}
-                  options={[
-                    { k: 'cache', l: '💾' },
-                    { k: 'live', l: '🌐' },
-                  ]}
-                  onChange={(k) => setDataSource(k as DataSource)}
-                  dark={dark}
-                  title={`${t('CACHE (static) / LIVE (proxy)')}: ${sourceHint(dataSource)}`}
-                />
-              </div>
-
-              {/* 7. Theme: beside the search field on a phone, travels into this row with ☰ */}
-              {phone ? <Slot slot={themeAway} /> : themeButton}
-
-              {/* 8. i18n */}
-              <LangButton />
-
-              {/* 9. Settings: the panel slides down over the page (SlidePanel below the toolbar) */}
-              <button
-                type="button"
-                onClick={() => togglePanel('settings')}
-                title={t('Settings')}
-                aria-label={t('Settings')}
-                aria-expanded={panel === 'settings'}
-                aria-controls="settings-wrap"
-                className={`tb ${panel === 'settings' ? 'on' : ''}`}
-              >
-                ⚙️
-              </button>
-            </div>
-            </div></div>
+            <LangButton />
+            {phone ? <Slot slot={themeAway} /> : themeButton}
           </div>
-          {phone && <Traveler away={menuOpen} home={themeHome} target={themeAway}>{themeButton}</Traveler>}
-          </div>
-
+          </div></div>
+        </header>
+        {phone && <Traveler away={menuOpen} home={themeHome} target={themeAway}>{themeButton}</Traveler>}
         </div>
-        </div>
-        {/* the panels lie over the page under the toolbar, one open at a time; the toolbar's button, ✕ and Escape close
-            them, a press on the page does not (owner 2026-12-03) */}
-        <SlidePanel
-          id="settings-wrap"
-          open={panel === 'settings'}
-          title={t('Settings')}
-          onClose={() => setPanel(null)}
-          tools={
-            <SettingsResets />
-          }
-        >
-          <SettingsBody
-            mt={mt}
-            t1={t1}
-            t2={t2}
-            inp={inp}
-            bdr={bdr}
-            hR={hR}
-            dark={dark}
-            themeButton={themeButton}
-            view={view}
-            setView={setView}
-            mode={mode}
-            setMode={setMode}
-            modeOptions={modeOptions}
-            dataSource={dataSource}
-            setDataSource={setDataSource}
-            showCurrencyPreference={showCurrencyPreference}
-            preferUsd={preferUsd}
-            setPreferUsd={setPreferUsd}
-            scale={scale}
-            scaleSlider={scaleSlider}
-            setScaleSlider={setScaleSlider}
-            proxyStatusCls={proxyStatusCls}
-            proxyStatusLabel={proxyStatusLabel}
-            wwwOk={wwwOk}
-            dataOk={dataOk}
-            wwwProxyUrl={wwwProxyUrl}
-            setWwwProxyUrl={setWwwProxyUrl}
-            dataProxyUrl={dataProxyUrl}
-            setDataProxyUrl={setDataProxyUrl}
-            wwwBase={wwwBase}
-            dataBase={dataBase}
-            company={company}
-            local={local}
-            onProxyRetry={() => {
-              setWwwOk(false);
-              setDataOk(false);
-              init();
-            }}
-            onClearCache={() => {
-              searchGuard.cancel();
-              setLoading(false);
-              restored.current = null;
-              void cacheSet(LAST, null);
-              setCompany(null);
-              setFactsCache(null);
-              setDataOk(false);
-              log('cache cleared');
-            }}
-          />
-        </SlidePanel>
-        <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
-          <DebugBody
-            mt={mt}
-            t1={t1}
-            t2={t2}
-            bdr={bdr}
-            dark={dark}
-            error={error}
-            loading={loading}
-            tkL={tkL}
-            debugStatus={debugStatus}
-            company={company}
-            ticker={ticker}
-            dataSource={dataSource}
-            mode={mode}
-            pd={pd}
-            preferUsd={preferUsd}
-            reporting={reporting}
-            proxyStatusCls={proxyStatusCls}
-            proxyStatusLabel={proxyStatusLabel}
-            wwwOk={wwwOk}
-            dataOk={dataOk}
-            wwwBase={wwwBase}
-            dataBase={dataBase}
-            wwwProxyUrl={wwwProxyUrl}
-            dataProxyUrl={dataProxyUrl}
-            logs={logs}
-          />
-        </SlidePanel>
       </div>
+      {/* the panels slide down OVER the page under the navbar, one open at a time; the navbar's button, ✕ and Escape close
+          them, a press on the page does not (owner 2026-12-03) */}
+      <SlidePanel
+        id="settings-wrap"
+        open={panel === 'settings'}
+        title={t('Settings')}
+        onClose={() => setPanel(null)}
+        tools={
+          <SettingsResets />
+        }
+      >
+        <SettingsBody
+          mt={mt}
+          t1={t1}
+          t2={t2}
+          inp={inp}
+          bdr={bdr}
+          hR={hR}
+          themeButton={themeButton}
+          view={view}
+          setView={setView}
+          mode={mode}
+          setMode={setMode}
+          interim={interim}
+          dataSource={dataSource}
+          setDataSource={setDataSource}
+          showCurrencyPreference={showCurrencyPreference}
+          preferUsd={preferUsd}
+          setPreferUsd={setPreferUsd}
+          scale={scale}
+          scaleSlider={scaleSlider}
+          setScaleSlider={setScaleSlider}
+          proxyStatusCls={proxyStatusCls}
+          proxyStatusLabel={proxyStatusLabel}
+          wwwOk={wwwOk}
+          dataOk={dataOk}
+          wwwProxyUrl={wwwProxyUrl}
+          setWwwProxyUrl={setWwwProxyUrl}
+          dataProxyUrl={dataProxyUrl}
+          setDataProxyUrl={setDataProxyUrl}
+          wwwBase={wwwBase}
+          dataBase={dataBase}
+          company={company}
+          local={local}
+          onProxyRetry={() => {
+            setWwwOk(false);
+            setDataOk(false);
+            init();
+          }}
+          onClearCache={() => {
+            searchGuard.cancel();
+            setLoading(false);
+            restored.current = null;
+            void cacheSet(LAST, null);
+            setCompany(null);
+            setFactsCache(null);
+            setDataOk(false);
+            log('cache cleared');
+          }}
+        />
+      </SlidePanel>
+      <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
+        <DebugBody
+          mt={mt}
+          t1={t1}
+          t2={t2}
+          bdr={bdr}
+          dark={dark}
+          error={error}
+          loading={loading}
+          tkL={tkL}
+          debugStatus={debugStatus}
+          company={company}
+          ticker={ticker}
+          dataSource={dataSource}
+          mode={mode}
+          pd={pd}
+          preferUsd={preferUsd}
+          reporting={reporting}
+          proxyStatusCls={proxyStatusCls}
+          proxyStatusLabel={proxyStatusLabel}
+          wwwOk={wwwOk}
+          dataOk={dataOk}
+          wwwBase={wwwBase}
+          dataBase={dataBase}
+          wwwProxyUrl={wwwProxyUrl}
+          dataProxyUrl={dataProxyUrl}
+          logs={logs}
+        />
+      </SlidePanel>
 
-      <div className="flex-1 px-4 xl:px-8 pt-6">
+      {/* the scrolling part: the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable),
+          so the cards end on the navbar's line with or without a scrollbar, the bar in the middle of the gutter (accounts
+          app/scrollbar-room.ts); the cards start one gutter below the navbar and end one gutter above the bottom, where the
+          footer sits */}
+      <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
+        <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
         {error && (
           <Banner>
             <div className="flex flex-col gap-2" data-load-error={error.kind}>
@@ -1127,7 +1048,7 @@ export function App() {
         {company && pd && (
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13)
           <div
-            className={`space-y-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`}
+            className={`flex flex-col gap-4 lg:gap-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`}
             aria-busy={loading}
             onMouseOver={(e) => tipApi.current?.over(e)}
             onMouseOut={(e) => tipApi.current?.out(e)}
@@ -1321,9 +1242,11 @@ export function App() {
         {!company && !loading && !restoring && tickers && (
           <div className={`text-center py-20 ${mt}`}>{t('Enter a ticker (AAPL, MSFT, NVDA…)')}</div>
         )}
+        </div>
       </div>
-      <footer className={`flex h-4 xl:h-8 items-center justify-center px-4 xl:px-8 text-[10px] leading-none ${mt}`}>
-        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={`transition-colors ${dark ? 'hover:text-slate-200' : 'hover:text-slate-600'}`}>
+      {/* always in sight, centred in the bottom gutter (16 px, 24 px from lg), the accounts footer */}
+      <footer className="flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">
           daggerok &copy; {new Date().getFullYear()}
         </a>
       </footer>
