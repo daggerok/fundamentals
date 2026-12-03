@@ -23,6 +23,7 @@ import {
   type ReportingInfo,
 } from './data-utils';
 import { latestOnly } from './request-guard';
+import { Banner } from './ui/Banner';
 
 type Language = 'en' | 'ru';
 type Mode = 'Y' | 'Q' | 'I';
@@ -1099,6 +1100,8 @@ export function App() {
   const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** the symbol of the search that failed last: Retry asks for it again (U9) */
+  const [failed, setFailed] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   // Menus are session UI only: both start closed after a hard refresh.
   const [showDebug, setShowDebug] = useState(false);
@@ -1298,15 +1301,13 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const search = async (sym: string, opts?: { keepPrevious?: boolean }) => {
+  const search = async (sym: string) => {
     // Every await below is followed by `if (!current()) return`: a newer search owns the state.
     const current = searchGuard.begin();
     sym = (sym || '').trim().toUpperCase();
+    // The loaded company stays on screen (dimmed) until the new one arrives, and stays after a failure (U8)
     setError(null);
-    if (!opts?.keepPrevious) {
-      setCompany(null);
-      setFactsCache(null);
-    }
+    setFailed(null);
     if (!sym) return;
     // Allow refresh even while tickers still loading if we already know CIK from company/cache
     setLoading(true);
@@ -1396,10 +1397,17 @@ export function App() {
       if (!current()) return;
       log(`❌ ${e.message}`);
       setError(e.message);
-      cc();
+      // the saved company is the one still on screen: a typo must not wipe it
+      setFailed(sym);
     } finally {
       if (current()) setLoading(false);
     }
+  };
+
+  // Retry repeats what failed (U9): the last failed search, or the ticker list when that is what failed
+  const retry = () => {
+    if (tickers && failed) search(failed);
+    else init();
   };
 
   const hd = (s: any) => s && s.some((d: any) => d.value != null || d.nm);
@@ -2174,26 +2182,29 @@ export function App() {
         )}
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-xl mb-6 last:mb-0 text-sm flex flex-col gap-2 animate-fade-in max-w-3xl mx-auto">
-            <div className="flex items-start gap-2 whitespace-pre-wrap">
-              <span className="flex-shrink-0 mt-0.5">✕</span>
-              <span className="flex-1 font-mono text-xs">{error}</span>
+          <Banner>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start gap-2 whitespace-pre-wrap">
+                <span className="flex-shrink-0 mt-0.5">✕</span>
+                <span className="flex-1 min-w-0 break-words font-mono text-xs">{error}</span>
+              </div>
+              {error.includes('Proxy not reachable') && (
+                <pre
+                  className={`${dark ? a.monoBlockDark : 'bg-red-50 text-red-700'} ml-5 p-2 rounded text-[11px] font-mono overflow-x-auto`}
+                >{PROXY_COMMAND}</pre>
+              )}
+              <div className="pl-5">
+                <button type="button" onClick={retry} className="text-xs hover:underline font-semibold">
+                  {t('error.retry', lang)}
+                </button>
+              </div>
             </div>
-            {error.includes('Proxy not reachable') && (
-              <pre
-                className={`${dark ? a.monoBlockDark : 'bg-red-50 text-red-700'} ml-5 p-2 rounded text-[11px] font-mono overflow-x-auto`}
-              >{PROXY_COMMAND}</pre>
-            )}
-            <div className="pl-5">
-              <button onClick={init} className="text-xs hover:underline font-semibold">
-                {t('error.retry', lang)}
-              </button>
-            </div>
-          </div>
+          </Banner>
         )}
 
-        {company && !loading && pd && (
-          <div className="space-y-6 animate-fade-in">
+        {company && pd && (
+          // the company on screen stays while another loads or after it failed, dimmed (U8, U13)
+          <div className={`space-y-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`} aria-busy={loading}>
             {SEC.map((section) => {
               const { metricSeries, computedSeries, metricSource, computedSource } = pd;
               const allM = [
