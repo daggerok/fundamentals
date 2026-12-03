@@ -128,8 +128,9 @@ PREDECESSOR_CIKS: dict[str, list[str]] = {
 }
 
 
-def _period_key(row: dict) -> tuple[str, str, str]:
-    return (str(row.get("start") or ""), str(row.get("end") or ""), str(row.get("form") or ""))
+def _row_key(row: dict) -> tuple[str, str, str, str]:
+    """One fact of one filing: SEC lists a co-registrant filing under both CIKs with the same rows."""
+    return (str(row.get("accn") or ""), str(row.get("start") or ""), str(row.get("end") or ""), repr(row.get("val")))
 
 
 def _rows(units: dict, unit: str) -> list[dict]:
@@ -137,16 +138,14 @@ def _rows(units: dict, unit: str) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
-def _newest_filed(rows: list) -> tuple[str, str]:
-    return max((str(r.get("filed") or ""), str(r.get("accn") or "")) for r in rows)
-
-
 def merge_facts(current: dict, predecessors: list[dict]) -> dict:
     """Merge predecessor companyfacts `facts` into the current record's `facts` (same shape, nothing trimmed).
 
-    Rows are grouped by taxonomy, concept, unit, period (start, end) and form. A group reported by only one
-    record keeps that record's rows; a group reported by several keeps the rows of the record with the newest
-    filing for it (ties go to the current record), so restatements resolve like the dashboard does: newest wins.
+    Every row of every record is kept; a predecessor row that a more current record also lists (same filing,
+    start, end and value) is dropped. Several filings for one period stay side by side, as they do within one
+    record: the dashboard keys periods by each filing's own dates and resolves restatements (newest filing wins).
+    Keeping a whole record per period instead lost the old filings' own-period rows when the new CIK repeats
+    them as comparatives (XOM 2025 Q2 and Q3 had no balance sheet).
     """
     sources = [current] + list(predecessors)
     out: dict = {}
@@ -162,22 +161,17 @@ def merge_facts(current: dict, predecessors: list[dict]) -> dict:
             units_per_record = [f.get("units") if isinstance(f, dict) and isinstance(f.get("units"), dict) else {} for f in facts]
             units_out: dict = {}
             for unit in dict.fromkeys(u for units in units_per_record for u in units):
-                # period key -> per record rows (index 0 = current record)
-                groups: dict[tuple[str, str, str], list[list]] = {}
+                # A row belongs to the most current record that lists it (index 0 = current record).
+                owner: dict[tuple[str, str, str, str], int] = {}
                 for idx, units in enumerate(units_per_record):
                     for row in _rows(units, unit):
-                        groups.setdefault(_period_key(row), [[] for _ in sources])[idx].append(row)
-                winner: dict[tuple[str, str, str], int] = {}
-                for key, per_record in groups.items():
-                    present = [i for i, rows in enumerate(per_record) if rows]
-                    # tie on the newest filing -> the lower index wins (the current record first)
-                    winner[key] = max(present, key=lambda i: (_newest_filed(per_record[i]), -i))
+                        owner.setdefault(_row_key(row), idx)
                 # Oldest history first: predecessor rows (last predecessor first), then the current record's rows.
                 kept = [
                     row
                     for idx in reversed(range(len(sources)))
                     for row in _rows(units_per_record[idx], unit)
-                    if winner[_period_key(row)] == idx
+                    if owner[_row_key(row)] == idx
                 ]
                 if kept:
                     units_out[unit] = kept

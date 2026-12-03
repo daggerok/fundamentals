@@ -103,8 +103,12 @@ const DAY_MS = 86_400_000;
 const QUARTER_DAYS = { min: 70, max: 120 }; // 12 to 17 weeks: KR's first quarter has 16
 const ANNUAL_DAYS = { min: 340, max: 380 };
 
+/**
+ * The form alone decides: some 10-Ks tag their facts fp Q4 (CDE FY2016, MA FY2017), and the
+ * 52/53-week duration test and `annualEnds` already tell annual facts from the rest.
+ */
 function isAnnualFiling(row: any): boolean {
-  return ANNUAL_FORMS.has(baseForm(row?.form)) && row?.fp === 'FY';
+  return ANNUAL_FORMS.has(baseForm(row?.form));
 }
 
 function isQuarterlyFiling(row: any): boolean {
@@ -633,23 +637,49 @@ export function extractMetric(
   return Array.from(byPeriod.values());
 }
 
-/** Ends within this many days of the same day of year are the same fiscal period. */
+/** A 52/53-week year end drifts a few days around the same date: within this many days it is the same year end. */
 const SLOT_DAYS = 20;
-const YEAR_DAYS = 365;
 
-function dayOfYear(end: string): number {
-  return Math.floor((Date.parse(end) - Date.UTC(Number(end.slice(0, 4)), 0, 1)) / DAY_MS);
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+
+function addYears(date: string, years: number): string {
+  const moved = new Date(Date.parse(date));
+  moved.setUTCFullYear(moved.getUTCFullYear() + years);
+  return moved.toISOString().slice(0, 10);
 }
 
-/** Days from `day` forward to `end`'s day of year, 0..364. */
-function daysAfter(day: number, end: string): number {
-  return (((dayOfYear(end) - day) % YEAR_DAYS) + YEAR_DAYS) % YEAR_DAYS;
+/**
+ * Annual period ends that are fiscal year ends: one with another annual end 52/53 weeks away, or
+ * with no other annual end within a year. A 10-K duration of 52/53 weeks that is not a fiscal
+ * year (RF: a buyback program from 2013-03-18 to 2014-03-31) has neither and is left out.
+ */
+function fiscalYearEnds(annualEnds: string[]): string[] {
+  return annualEnds.filter((end) => {
+    const near = annualEnds.filter((other) => other !== end && Math.abs(daysBetween(end, other)) <= ANNUAL_DAYS.max);
+    return !near.length || near.some((other) => Math.abs(daysBetween(end, other)) >= ANNUAL_DAYS.min);
+  });
 }
 
-const sameSlot = (day: number, end: string) => {
-  const delta = daysAfter(day, end);
-  return Math.min(delta, YEAR_DAYS - delta) <= SLOT_DAYS;
-};
+/**
+ * The fiscal year end a period belongs to, resolved per period so a change of the year end
+ * (RGLD: June until 2021, December since) labels each year by its own end:
+ * - the first year end on or after the period end within one fiscal year (380 days)
+ * - else the first later year end minus whole years (a transition period, NOW July to December 2011)
+ * - else the latest year end plus whole years (the year is not filed yet)
+ * `yearEnds` is sorted oldest first and not empty.
+ */
+function fiscalYearEnd(end: string, yearEnds: string[]): string {
+  const later = yearEnds.find((yearEnd) => yearEnd >= end);
+  if (later) {
+    let years = 0;
+    while (daysBetween(end, addYears(later, -(years + 1))) >= -SLOT_DAYS) years++;
+    return addYears(later, -years);
+  }
+  const last = yearEnds[yearEnds.length - 1];
+  let years = 1;
+  while (daysBetween(end, addYears(last, years)) < -SLOT_DAYS) years++;
+  return addYears(last, years);
+}
 
 /** Most frequent value; on a tie the earlier one in `values` wins. */
 function majority<T>(values: T[]): T | undefined {
@@ -667,11 +697,11 @@ type LabelKey = { key: string; end: string; annual: boolean; fallback: string; f
  * - I: the dates of the 6-K period
  * - Y and Q: the company's fiscal year. Filings tag fy/fp inconsistently (CRWD tagged its
  *   fiscal 2026 Q1 as fy 2025, KR tagged first quarters as Q2 for years), so labels are not
- *   copied from fy/fp. The fiscal year end is the day of year most annual periods end on
- *   (±20 days for 52/53-week years); a period belongs to the fiscal year that ends on or after
- *   it; its quarter is the number of quarters (91 days) from the previous year end. The fiscal
- *   year number is the calendar year of that year end plus the offset most filings use between
- *   their own fy and that calendar year (HD calls the year that ends in February 2026 fiscal 2025)
+ *   copied from fy/fp. Each period belongs to the fiscal year that ends on or after it
+ *   (fiscalYearEnd: per period, so a change of the year end keeps both calendars right); its
+ *   quarter counts the quarters (91 days) left to that year end. The fiscal year number is the
+ *   calendar year of that year end plus the offset most filings use between their own fy and
+ *   that calendar year (HD calls the year that ends in February 2026 fiscal 2025)
  * A label that would still repeat falls back to the period end date.
  */
 export function periodLabels(rows: ExtractedFact[], mode: DataMode): Map<string, string> {
@@ -693,30 +723,26 @@ export function periodLabels(rows: ExtractedFact[], mode: DataMode): Map<string,
   for (const item of items) item.fy = majority(item.votes);
 
   const labels = new Map(items.map((item) => [item.key, item.fallback]));
-  const annual = items.filter((item) => item.annual).sort((a, b) => b.end.localeCompare(a.end));
-  if (mode !== 'I' && annual.length) {
-    const yearEndDay = majority(
-      annual.map((item) => dayOfYear(annual.find((other) => sameSlot(dayOfYear(other.end), item.end))!.end)),
-    )!;
+  const fiscalEnds = fiscalYearEnds([...new Set(items.filter((item) => item.annual).map((item) => item.end))].sort());
+  if (mode !== 'I' && fiscalEnds.length) {
+    // An annual column that is not a fiscal year keeps its dates.
+    const labelled = items.filter((item) => !item.annual || fiscalEnds.includes(item.end));
+    const yearEnds = new Map(labelled.map((item) => [item.key, fiscalYearEnd(item.end, fiscalEnds)]));
     // The fiscal year end on or after a period end, as a calendar year (JNJ 2023-01-01 -> 2022).
-    const yearEndOf = (end: string) => {
-      if (sameSlot(yearEndDay, end)) return Number(endYear(end));
-      const year = Number(end.slice(0, 4)) + (dayOfYear(end) > yearEndDay ? 1 : 0);
-      return Number(endYear(new Date(Date.UTC(year, 0, 1) + yearEndDay * DAY_MS).toISOString().slice(0, 10)));
-    };
+    const yearEndOf = (item: LabelKey) => Number(endYear(yearEnds.get(item.key)!));
     const offset =
       majority(
-        items
+        labelled
           .filter((item) => item.fy !== undefined)
           .sort((a, b) => b.end.localeCompare(a.end))
-          .map((item) => item.fy! - yearEndOf(item.end)),
+          .map((item) => item.fy! - yearEndOf(item)),
       ) ?? 0;
-    for (const item of items) {
-      const year = yearEndOf(item.end) + offset;
+    for (const item of labelled) {
+      const year = yearEndOf(item) + offset;
       if (mode === 'Y') labels.set(item.key, String(year));
       else if (item.annual) labels.set(item.key, `${year} FY`);
       else {
-        const quarter = sameSlot(yearEndDay, item.end) ? 4 : Math.round(daysAfter(yearEndDay, item.end) / 91.3);
+        const quarter = 4 - Math.round(daysBetween(item.end, yearEnds.get(item.key)!) / 91.3);
         labels.set(item.key, `${year} Q${Math.min(Math.max(quarter, 1), 4)}`);
       }
     }
