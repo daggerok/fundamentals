@@ -5,6 +5,7 @@
 // Esc closes it. The App finds the cell by event delegation (td[data-cell][data-col])
 import * as React from 'react';
 import { useLayoutEffect, useRef } from 'react';
+import { t } from '../app/i18n';
 import { filingUrl, filingsOf, type Provenance } from '../app/provenance';
 
 /** what the tooltip of one cell says */
@@ -36,7 +37,6 @@ export const ProvenanceTip = ({
   info,
   cik,
   pinned,
-  tr,
   dark,
   onEnter,
   onLeave,
@@ -46,7 +46,6 @@ export const ProvenanceTip = ({
   info: CellInfo;
   cik: string;
   pinned: boolean;
-  tr: (key: string) => string;
   dark: boolean;
   onEnter: () => void;
   onLeave: () => void;
@@ -96,21 +95,21 @@ export const ProvenanceTip = ({
       <div className="flex items-start gap-2">
         <div className="min-w-0 font-semibold">{info.title}</div>
         {pinned && (
-          <button type="button" onClick={onClose} aria-label={tr('settings.close')} className={`ml-auto -mr-1 px-1 leading-5 ${muted} hover:opacity-80`}>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className={`ml-auto -mr-1 px-1 leading-5 ${muted} hover:opacity-80`}>
             ✕
           </button>
         )}
       </div>
       <div className="num font-semibold">{info.value}</div>
       {info.note && <div className={`max-w-full [overflow-wrap:anywhere] ${muted}`} data-tip-row="note">{info.note}</div>}
-      {info.how && row(tr('prov.derived'), info.how, 'how')}
-      {p && !info.how && row(tr('prov.kind'), tr(p.derived ? 'prov.derived' : 'prov.reported'), 'kind')}
-      {p && row(tr('prov.concept'), <span className="font-mono">{p.concept}</span>, 'concept')}
-      {p?.end && row(tr('prov.period'), p.start ? `${p.start} - ${p.end}` : p.end, 'period')}
-      {p?.form && row(tr('prov.form'), p.filed ? `${p.form}, ${tr('prov.filed')} ${p.filed}` : p.form, 'form')}
+      {info.how && row(t('Derived'), info.how, 'how')}
+      {p && !info.how && row(t('Value'), p.derived ? t('Derived') : t('reported'), 'kind')}
+      {p && row(t('Concept'), <span className="font-mono">{p.concept}</span>, 'concept')}
+      {p?.end && row(t('Period'), p.start ? `${p.start} - ${p.end}` : p.end, 'period')}
+      {p?.form && row(t('Form'), p.filed ? t('{form}, filed {date}', { form: p.form, date: p.filed }) : p.form, 'form')}
       {filings.length > 0 &&
         row(
-          tr(filings.length > 1 ? 'prov.filings' : 'prov.accn'),
+          filings.length > 1 ? t('Filings') : t('Accession'),
           <span className="flex flex-col">
             {filings.map((accn) => (
               <a key={accn} href={filingUrl(cik, accn)} target="_blank" rel="noopener noreferrer" className={`font-mono ${link}`}>

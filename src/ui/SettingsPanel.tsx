@@ -1,20 +1,19 @@
 /// <reference lib="esnext" />
 // The body of the Settings panel: display, data source and the proxies (UI review U2, U3: moved unchanged out of the
-// toolbar popover into a SlidePanel). Its words and theme classes come as props until the i18n PR of P4 (accounts
-// playbook, section 4), the folding sections come with P4-7
+// toolbar popover into a SlidePanel). Its theme classes come as props (accounts playbook, section 4), the folding
+// sections come with P4-7
 import * as React from 'react';
-import type { Language } from '../main';
+import { t } from '../app/i18n';
 import type { DataSource, Mode, View } from '../app/prefs';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
 import { Pill, type PillOption } from './Pill';
 import { BRAND } from './brand';
+import { LangButton } from './IconButtons';
 import { PalettePicker } from './PalettePicker';
 import { ProxyHelp } from './ProxyHelp';
+import { sourceHint } from './words';
 
 export type SettingsBodyProps = {
-  t: (key: string, lang: Language) => string;
-  lang: Language;
-  setLang: (lang: Language) => void;
   /** class strings of the theme in use */
   mt: string;
   t1: string;
@@ -57,7 +56,7 @@ export type SettingsBodyProps = {
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, dark, themeButton, view, setView, mode, setMode, modeOptions,
+  const { mt, t1, t2, inp, bdr, hR, dark, themeButton, view, setView, mode, setMode, modeOptions,
     dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
     proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
     onProxyRetry, onClearCache } = p;
@@ -66,31 +65,22 @@ export function SettingsBody(p: SettingsBodyProps) {
     <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2">
       <div className="min-w-0 space-y-3">
         <div className={`text-[10px] font-bold uppercase tracking-wide ${mt}`}>
-          {t('settings.display', lang)}
+          {t('Display')}
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('settings.theme', lang)}</span>
+          <span className={`text-xs ${t2}`}>{t('Theme')}</span>
           {themeButton}
         </div>
         <div className="space-y-1.5">
-          <span className={`text-xs ${t2}`}>{t('Color palette', lang)}</span>
-          <PalettePicker translate={(text) => t(text, lang)} />
+          <span className={`text-xs ${t2}`}>{t('Color palette')}</span>
+          <PalettePicker />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('settings.lang', lang)}</span>
-          <Pill
-            value={lang}
-            options={[
-              { k: 'en', l: '🇺🇸' },
-              { k: 'ru', l: '🇷🇺' },
-            ]}
-            onChange={(k) => setLang(k as Language)}
-            dark={dark}
-            title={t('tip.lang', lang)}
-          />
+          <span className={`text-xs ${t2}`}>{t('Language')}</span>
+          <LangButton />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('settings.view', lang)}</span>
+          <span className={`text-xs ${t2}`}>{t('View')}</span>
           <Pill
             value={view}
             options={[
@@ -99,22 +89,22 @@ export function SettingsBody(p: SettingsBodyProps) {
             ]}
             onChange={(k) => setView(k as View)}
             dark={dark}
-            title={t('tip.view', lang)}
+            title={t('Charts / table')}
           />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('settings.mode', lang)}</span>
+          <span className={`text-xs ${t2}`}>{t('Period')}</span>
           <Pill
             value={mode}
             options={modeOptions}
             onChange={(k) => setMode(k as Mode)}
             dark={dark}
-            title={t('tip.mode', lang)}
+            title={t('Annual / quarterly / interim reports')}
           />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`} title={t(`source.${dataSource}.hint`, lang)}>
-            {t('settings.source', lang)}
+          <span className={`text-xs ${t2}`} title={sourceHint(dataSource)}>
+            {t('Data source')}
           </span>
           <Pill
             value={dataSource}
@@ -124,17 +114,17 @@ export function SettingsBody(p: SettingsBodyProps) {
             ]}
             onChange={(k) => setDataSource(k as DataSource)}
             dark={dark}
-            title={t('tip.source', lang)}
+            title={t('CACHE (static) / LIVE (proxy)')}
           />
         </div>
-        <div className={`text-[10px] ${mt}`}>{t(`source.${dataSource}.hint`, lang)}</div>
+        <div className={`text-[10px] ${mt}`}>{sourceHint(dataSource)}</div>
         {showCurrencyPreference && (
           <>
             <label
               className="flex items-center justify-between gap-3 cursor-pointer"
-              title={t('settings.preferUsd.hint', lang)}
+              title={t('Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.')}
             >
-              <span className={`text-xs ${t2}`}>{t('settings.preferUsd', lang)}</span>
+              <span className={`text-xs ${t2}`}>{t('Prefer USD currency')}</span>
               <input
                 type="checkbox"
                 checked={preferUsd}
@@ -143,13 +133,13 @@ export function SettingsBody(p: SettingsBodyProps) {
               />
             </label>
             <div className={`text-[10px] ${mt}`}>
-              {t('settings.preferUsd.hint', lang)}
+              {t('Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.')}
             </div>
           </>
         )}
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <span className={`text-xs ${t2}`}>{t('settings.scale', lang)}</span>
+            <span className={`text-xs ${t2}`}>{t('Text scale')}</span>
             <span className={`text-xs font-mono ${mt}`}>{Math.round(scale * 100)}%</span>
           </div>
           <div className="flex items-center gap-2">
@@ -161,7 +151,7 @@ export function SettingsBody(p: SettingsBodyProps) {
               value={scaleSlider}
               onChange={(e) => setScaleSlider(Number(e.target.value))}
               className="scale-slider w-full"
-              title={`${t('settings.scale', lang)}: ${Math.round(scale * 100)}%`}
+              title={`${t('Text scale')}: ${Math.round(scale * 100)}%`}
             />
             <span className={`text-xs font-bold ${mt}`}>A</span>
           </div>
@@ -169,7 +159,7 @@ export function SettingsBody(p: SettingsBodyProps) {
       </div>
       <div className="min-w-0 space-y-3">
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-          {t('settings.data', lang)}
+          {t('Data & proxy')}
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -186,7 +176,7 @@ export function SettingsBody(p: SettingsBodyProps) {
             value={wwwProxyUrl}
             onChange={(e) => setWwwProxyUrl(e.target.value.trim())}
             spellCheck={false}
-            title={t('settings.proxyWwwUrl', lang)}
+            title={t('www proxy base URL')}
             placeholder={DEFAULT_WWW_PROXY}
             className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
           />
@@ -204,16 +194,16 @@ export function SettingsBody(p: SettingsBodyProps) {
             value={dataProxyUrl}
             onChange={(e) => setDataProxyUrl(e.target.value.trim())}
             spellCheck={false}
-            title={t('settings.proxyDataUrl', lang)}
+            title={t('data proxy base URL')}
             placeholder={DEFAULT_DATA_PROXY}
             className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
           />
           <div className={`text-[10px] space-y-0.5 font-mono ${mt}`}>
             <div>
-              probed www: {wwwBase || '—'}
+              {t('probed www: {base}', { base: wwwBase || '-' })}
             </div>
             <div>
-              probed data: {dataBase || '—'}
+              {t('probed data: {base}', { base: dataBase || '-' })}
             </div>
             {company && (
               <div className="pt-1 break-all">
@@ -228,31 +218,31 @@ export function SettingsBody(p: SettingsBodyProps) {
               setDataProxyUrl(DEFAULT_DATA_PROXY);
             }}
             className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-            title={t('settings.proxyReset', lang)}
+            title={t('Reset proxy URLs to defaults')}
           >
-            ↺ {t('settings.proxyReset', lang)}
+            ↺ {t('Reset proxy URLs to defaults')}
           </button>
           <button
             type="button"
             onClick={onProxyRetry}
             className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-            title={t('proxy.retry', lang)}
+            title={t('↻ Retry')}
           >
-            {t('proxy.retry', lang)}
+            {t('↻ Retry')}
           </button>
         </div>
         {local && (
           <div className={mt}>
-            <ProxyHelp label={t('proxy.actual', lang)} codeClass={BRAND.mono} />
+            <ProxyHelp codeClass={BRAND.mono} />
           </div>
         )}
         <button
           type="button"
           onClick={onClearCache}
           className={`w-full text-xs font-semibold py-2 rounded-lg border ${bdr} ${hR} ${t1}`}
-          title={t('settings.clearCache', lang)}
+          title={t('Clear cached company')}
         >
-          🗑️ {t('settings.clearCache', lang)}
+          🗑️ {t('Clear cached company')}
         </button>
       </div>
     </div>

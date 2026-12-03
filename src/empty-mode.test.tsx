@@ -77,9 +77,15 @@ test('the page language follows the language switch', async () => {
   await open({ ticker: 'JPM', mode: 'Y' });
   const { press } = await kit();
   expect(document.documentElement.lang).toBe('en');
-  await press(pill('🇷🇺'));
+  const flag = () => document.querySelector<HTMLElement>('[data-lang-button]')!;
+  expect(flag().textContent).toBe('🇺🇸');
+  await press(flag());
   expect(document.documentElement.lang).toBe('ru');
+  // the button shows the language in use, its words and the rest of the page follow at once and the choice is kept
+  expect(flag().textContent).toBe('🇷🇺');
+  expect(flag().title).toBe('Язык: русский (нажмите для английского)');
+  expect(localStorage.getItem('fundamentals.lang')).toBe('ru');
   expect(document.querySelector('[data-missing-metrics]')!.textContent).toStartWith('Нет данных: ');
-  await press(pill('🇺🇸'));
+  await press(document.querySelector('[data-lang-button]'));
   expect(document.documentElement.lang).toBe('en');
 });

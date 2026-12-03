@@ -3,13 +3,15 @@
 // icon buttons folded away. ☰ slides that row down from under the search row and turns into ✕, and the theme button
 // travels from beside the search field to its place in the row; ✕ plays all of it backwards. From sm up nothing here is
 // drawn (index.css hides .burger) and the folded row lies in the toolbar's own row
-// copied from accounts src/viewer/ui/MobileMenu.tsx, pattern phone navbar; the words as props until the i18n move
+// copied from accounts src/viewer/ui/MobileMenu.tsx, pattern phone navbar
 import * as React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { t } from '../app/i18n';
 import { sameOffset, slotOffset, type Offset } from '../app/travel';
 
 /** ☰ that turns into ✕: three bars, the outer two cross and the middle one fades */
-export function MenuToggle({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
+export function MenuToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const label = open ? t('Hide the buttons') : t('Show the buttons');
   return (
     <button type="button" className={`tb burger ${open ? 'open' : ''}`} aria-expanded={open} aria-controls="nav-buttons" title={label} aria-label={label} onClick={onToggle} data-menu-toggle>
       <span className="burger-box" aria-hidden="true"><i /><i /><i /></span>

@@ -103,6 +103,9 @@ export async function renderApp(): Promise<{ unmount: () => Promise<void> }> {
   const { createRoot } = await import('react-dom/client');
   document.body.innerHTML = '';
   const { App } = await import('./main');
+  // bun test keeps one module registry for every file: the language store was read when the first test imported it, so
+  // a fresh start reads the stored language again, as a page load does
+  (await import('./app/i18n')).reloadLang();
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<App />));

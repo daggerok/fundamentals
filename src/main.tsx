@@ -35,7 +35,6 @@ import { chartScale, xLabelIndexes } from './app/chart-scale';
 import { TTM_KEY, chartPoints } from './app/quarters';
 import { hasValues, proc, type MetricSource } from './app/process';
 import {
-  LANG_KEY,
   PROXY_DATA_KEY,
   PROXY_WWW_KEY,
   loadPrefs,
@@ -51,7 +50,10 @@ import {
 import { LAST, cacheGet, cacheSet } from './app/cache';
 import { SettingsResets } from './ui/SettingsResets';
 import { useTheme } from './ui/useTheme';
-import { ThemeButton } from './ui/IconButtons';
+import { LangButton, ThemeButton } from './ui/IconButtons';
+import { lang as langStore, t } from './app/i18n';
+import { useStore } from './ui/useStore';
+import { derivedText, emptyText, loadErrorText, metricName, metricTip, notMeaningfulText, revenueWarnText, sectionTitle, sourceHint } from './ui/words';
 import { revealScrollbars } from './ui/scrollbars';
 import { SEC, TTM_RATIOS } from './app/statements';
 import { findTicker, stepIndex, suggestions } from './app/suggest';
@@ -67,494 +69,18 @@ import { CompanyHeader } from './ui/CompanyHeader';
 import type { CellInfo } from './ui/ProvenanceTip';
 import { CellTipHost, type CellTipApi } from './ui/CellTipHost';
 
-export type Language = 'en' | 'ru';
-
-const translations: Record<Language, Record<string, string>> = {
-  en: {
-    'search.placeholder': 'Ticker or company name…',
-    'search.load': 'Load data',
-    'proxy.retry': '↻ Retry',
-    'error.retry': 'Retry',
-    'load.unknown-ticker': '{sym} is not in the SEC list of companies.',
-    'load.not-cached': '{sym} is not in the published cache of this site.',
-    'load.edgar': 'Its filings on SEC EDGAR',
-    'load.cacheMiss': '{sym} is not in the static cache.',
-    'load.proxy-down': 'The SEC proxy is not reachable.',
-    'load.sec-refused': 'SEC refused the request (403 or 429). Wait a minute and retry.',
-    'load.no-facts': 'SEC has no usable financial data for {sym}.',
-    'load.no-list': 'The list of tickers could not be loaded.',
-    'load.other': 'Loading failed: {detail}',
-    'load.debug': 'The details are in Debug.',
-    'no.data': 'Enter a ticker (AAPL, MSFT, NVDA…)',
-    'empty.no-interim': 'No interim (6-K) reports for this company: its annual and quarterly reports are under Y and Q.',
-    'empty.no-data': 'The company reports none of these metrics in this mode.',
-    'missing': 'No data',
-    'tip.noInterim': 'No interim (6-K) reports for this company',
-    'console.toggle': 'Open debug panel',
-    'metric': 'Metric',
-    'unit.millions': '{cur}, millions',
-    'section.income': '📊 Income Statement',
-    'section.cash': '💰 Cash Flow',
-    'section.balance': '🏦 Balance Sheet',
-    'section.pershare': '📈 Per Share & Other',
-    'tip.lang': 'Language',
-    'tip.settings': 'Settings',
-    'tip.view': 'Charts / table',
-    'tip.mode': 'Annual / quarterly / interim reports',
-    'tip.search': 'Search ticker',
-    'tip.load': 'Load company data',
-    'tip.proxy': 'Proxy status (www / data)',
-    'proxy.indicatorsDisabled': 'disabled in CACHE mode',
-    'tip.proxyToggle': 'Open debug panel',
-    'settings.title': 'Settings',
-    'settings.display': 'Display',
-    'settings.data': 'Data & proxy',
-    'settings.debug': 'Debug',
-    'settings.theme': 'Theme',
-    'settings.lang': 'Language',
-    'settings.view': 'View',
-    'settings.mode': 'Period',
-    'settings.source': 'Data source',
-    'settings.preferUsd': 'Prefer USD currency',
-    'settings.preferUsd.hint': 'Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.',
-    'source.cache': 'CACHE',
-    'source.live': 'LIVE',
-    'source.cache.hint': 'Same-origin ./data/fundamentals/{TICKER}.json (pre-fetched for GitHub Pages)',
-    'source.live.hint': 'Live SEC EDGAR via local proxy',
-    'tip.source': 'CACHE (static) / LIVE (proxy)',
-    'settings.scale': 'Text scale',
-    'settings.console': 'Debug panel',
-    'settings.proxyWww': 'www.sec.gov proxy',
-    'settings.proxyWwwUrl': 'www proxy base URL',
-    'settings.proxyDataUrl': 'data proxy base URL',
-    'settings.proxyReset': 'Reset proxy URLs to defaults',
-    'settings.proxyData': 'data.sec.gov proxy',
-    'settings.clearCache': 'Clear cached company',
-    'reset.reset': 'Reset',
-    'reset.full': 'Full',
-    'reset.viewTip': 'Ticker, period, view, text size, data source, theme, palette and language back to their defaults; the proxy URLs and the cached company stay',
-    'reset.fullTip': 'Everything this app keeps in this browser: the choices, the proxy URLs and the cached company',
-    'reset.fullSwitchTip': 'Ticked: Reset also forgets the proxy URLs and the cached company',
-    'proxy.actual': 'Start both SEC proxies with one command:',
-    'debug.title': 'Debug',
-    'debug.overview': 'Overview',
-    'debug.reporting': 'Reporting',
-    'debug.connection': 'Data connection',
-    'debug.activity': 'Recent activity',
-    'debug.status': 'Status',
-    'debug.company': 'Company',
-    'debug.source': 'Source',
-    'debug.period': 'Period',
-    'debug.primaryCurrency': 'Primary currency',
-    'debug.preferUsd': 'Prefer USD',
-    'debug.currencyScope': 'Available currencies are response-wide; currency preference is applied separately to each recognized metric.',
-    'debug.taxonomies': 'Taxonomies',
-    'debug.reports': 'Reports',
-    'debug.currencies': 'Currencies',
-    'debug.used': 'Used',
-    'debug.available': 'Available',
-    'debug.ready': 'Ready',
-    'debug.loading': 'Loading',
-    'debug.idle': 'Idle',
-    'debug.none': 'No activity yet',
-    'cache.restored': 'Restored from cache',
-    'settings.close': 'Close',
-    'menu.show': 'Show the buttons',
-    'menu.hide': 'Hide the buttons',
-    'view.charts': 'Charts',
-    'view.table': 'Table',
-    'mode.annual': 'Annual',
-    'mode.quarterly': 'Quarterly',
-    'mode.interim': 'Interim (6-K)',
-    'on': 'On',
-    'off': 'Off',
-    'm.revenue': 'Revenue',
-    'm.costOfRevenue': 'Cost of Revenue',
-    'm.grossProfit': 'Gross Profit',
-    'm.rnd': 'R&D Expense',
-    'm.sga': 'SG&A Expense',
-    'm.operatingIncome': 'Operating Income',
-    'm.netIncome': 'Net Income',
-    'm.epsDiluted': 'EPS diluted',
-    'm.epsBasic': 'EPS basic',
-    'warn.otherTag': 'Another revenue tag of the same filing',
-    'warn.belowNetIncome': 'Revenue is below net income: it may be a part of the total (fee revenue of a bank) or net income holds a one-time gain. Margins and revenue per share are hidden',
-    'warn.belowGrossProfit': 'Revenue is below gross profit, so it is a part of the total. Margins and revenue per share are hidden',
-    'nm': 'n/m',
-    'nm.negativeEquity': 'Not meaningful: equity is zero or negative',
-    'nm.shareCount': 'Not meaningful: the tagged share count does not match net income / EPS (a scale error or another share basis)',
-    'nm.negativeBase': 'Not meaningful: the value a year earlier is zero or negative',
-    'nm.cagrSign': 'Not meaningful: the first or the last value is zero or negative',
-    'nm.negativeIncome': 'Not meaningful: net income is zero or negative',
-    'nm.negativeFcf': 'Not meaningful: free cash flow is zero or negative',
-    'nm.negativeEbitda': 'Not meaningful: EBITDA is zero or negative',
-    'nm.noInterest': 'Not meaningful: interest expense is zero or negative',
-    'nm.negativeRevenue': 'Not meaningful: revenue is zero or negative',
-    'nm.negativeCost': 'Not meaningful: cost of revenue is zero or negative',
-    'nm.shareScale': 'Not meaningful: one share count is more than 20 times the other, a scale error (one year tagged in thousands)',
-    'nm.bank': 'Not meaningful for a bank or a broker (the company reports noninterest income): interest is its business, deposits fund it, it has no inventory or trade receivables',
-    'nm.insurer': 'Not meaningful for an insurer (the company reports net premiums earned): premiums and the investments that back its reserves are its business, not trade working capital or a cost of debt',
-    'derived.fyMinus9m': 'derived: FY minus 9 months',
-    'derived.perShare': 'derived: Q4 net income / Q4 weighted shares',
-    'co.fye': 'FY end',
-    'co.fye.tip': 'Fiscal year end; the newest one in the data:',
-    'co.currency': 'Currency',
-    'co.source': 'Data',
-    'co.source.cache': 'The published cache of SEC companyfacts (data/fundamentals)',
-    'co.source.live': 'Live from SEC companyfacts through the proxy',
-    'co.updated': 'Cache',
-    'co.fetched': 'Fetched',
-    'co.filings': 'filings',
-    'co.filings.tip': 'The company filings on SEC EDGAR',
-    'prov.kind': 'Value',
-    'prov.reported': 'reported',
-    'prov.derived': 'Derived',
-    'prov.concept': 'Concept',
-    'prov.period': 'Period',
-    'prov.form': 'Form',
-    'prov.filed': 'filed',
-    'prov.accn': 'Accession',
-    'prov.filings': 'Filings',
-    'prov.formula': 'computed from the rows of this column',
-    'ttm': 'TTM',
-    'ttm.tip': 'Trailing twelve months: the sum of the last 4 quarters',
-    'ttm.ratio': 'Net income of the last 4 quarters over the average of the opening and closing balance',
-    'm.grossMargin': 'Gross Margin',
-    'm.netMargin': 'Net Margin',
-    'm.opMargin': 'Operating Margin',
-    'm.ocf': 'Operating CF',
-    'm.capex': 'CapEx',
-    'm.depreciation': 'D&A',
-    'm.dividendsPaid': 'Dividends Paid',
-    'm.shareRepurchase': 'Share Buybacks',
-    'm.fcf': 'Free Cash Flow',
-    'm.assets': 'Total Assets',
-    'm.currentAssets': 'Current Assets',
-    'm.cash': 'Cash & Equiv.',
-    'm.receivables': 'Receivables',
-    'm.inventory': 'Inventory',
-    'm.ppe': 'PP&E',
-    'm.goodwill': 'Goodwill',
-    'm.intangibles': 'Intangibles',
-    'm.liabilities': 'Total Liabilities',
-    'm.currentLiabilities': 'Current Liabilities',
-    'm.payables': 'Accounts Payable',
-    'm.shortTermDebt': 'Short-term Debt',
-    'm.longTermDebt': 'Long-term Debt',
-    'm.equity': 'Equity',
-    'm.roe': 'ROE',
-    'm.roa': 'ROA',
-    'm.debtToEquity': 'Debt/Equity',
-    'm.currentRatio': 'Current Ratio',
-    'm.sharesOut': 'Shares Outstanding',
-    'm.revenuePerShare': 'Revenue/Share',
-    'm.fcfPerShare': 'FCF/Share',
-    'm.interestExpense': 'Interest Expense',
-    'm.revenueGrowth': 'Revenue YoY',
-    'm.netIncomeGrowth': 'Net Income YoY',
-    'm.revenueCagr3': 'Revenue CAGR 3Y',
-    'm.revenueCagr5': 'Revenue CAGR 5Y',
-    'm.netIncomeCagr3': 'Net Income CAGR 3Y',
-    'm.netIncomeCagr5': 'Net Income CAGR 5Y',
-    'm.ebitda': 'EBITDA',
-    'm.interestCoverage': 'Interest Coverage',
-    'm.sbc': 'Stock-based Comp.',
-    'm.fcfMargin': 'FCF Margin',
-    'm.cashConversion': 'Cash Conversion',
-    'm.fcfAfterSbc': 'FCF minus SBC',
-    'm.payoutFcf': 'Payout / FCF',
-    'm.netDebt': 'Net Debt',
-    'm.netDebtToEbitda': 'Net Debt/EBITDA',
-    'm.dso': 'DSO, days',
-    'm.dio': 'DIO, days',
-    'm.dpo': 'DPO, days',
-    'm.dilutedShares': 'Diluted Shares (weighted)',
-    'm.dilution': 'Share Dilution YoY',
-    'avg': 'avg',
-    'tip.roe.Y': 'Net income / the average of the opening and closing equity (opening = the previous fiscal year end); empty for the first year',
-    'tip.roa.Y': 'Net income / the average of the opening and closing total assets (opening = the previous fiscal year end); empty for the first year',
-    'tip.interestExpense': 'Interest expense as the company tags it (InterestExpense; a year without it: InterestExpenseNonoperating, InterestAndDebtExpense or InterestExpenseDebt)',
-    'tip.revenueGrowth': 'Revenue / revenue of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
-    'tip.netIncomeGrowth': 'Net income / net income of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
-    'tip.revenueCagr3': 'Compound annual growth: (revenue / revenue 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)',
-    'tip.revenueCagr5': 'Compound annual growth: (revenue / revenue 5 years earlier)^(1/5) - 1; quarterly mode: on the 12 months to the column (TTM)',
-    'tip.netIncomeCagr3': 'Compound annual growth: (net income / net income 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)',
-    'tip.netIncomeCagr5': 'Compound annual growth: (net income / net income 5 years earlier)^(1/5) - 1; quarterly mode: on the 12 months to the column (TTM)',
-    'tip.ebitda': 'EBITDA = operating income + D&A',
-    'tip.interestCoverage': 'Operating income / interest expense',
-    'tip.sbc': 'Share-based compensation, added back in the cash flow statement (ShareBasedCompensation)',
-    'tip.fcfMargin': 'Free cash flow / revenue; FCF = operating CF - CapEx',
-    'tip.cashConversion': 'Operating CF / net income',
-    'tip.fcfAfterSbc': 'Operating CF - CapEx - share-based compensation',
-    'tip.payoutFcf': '(Dividends + buybacks) / free cash flow; a missing one counts as 0',
-    'tip.netDebt': 'Total debt - cash and equivalents - short-term investments (ShortTermInvestments, else MarketableSecuritiesCurrent, else AvailableForSaleSecuritiesDebtSecuritiesCurrent; already inside the cash line of a company that reports cash and short-term investments as one line)',
-    'tip.netDebtToEbitda': 'Net debt / EBITDA (operating income + D&A); quarterly mode: net debt at the column over EBITDA of the 12 months to it (TTM). Below zero: more cash than debt',
-    'tip.dso': 'Days sales outstanding = receivables / revenue x 365 (closing balance); quarterly mode: revenue of the 12 months to the column (TTM)',
-    'tip.dio': 'Days inventory outstanding = inventory / cost of revenue x 365 (closing balance); quarterly mode: cost of the 12 months to the column (TTM)',
-    'tip.dpo': 'Days payables outstanding = accounts payable / cost of revenue x 365 (closing balance); quarterly mode: cost of the 12 months to the column (TTM)',
-    'tip.dilutedShares': 'Weighted average diluted share count of the period',
-    'tip.dilution': 'Diluted weighted shares / the same a year earlier - 1 (a quarter against the same quarter); above zero: dilution, below: buybacks shrink the count',
-  },
-  ru: {
-    'search.placeholder': 'Тикер или название компании…',
-    'search.load': 'Загрузить',
-    'proxy.retry': '↻ Повтор',
-    'error.retry': 'Повтор',
-    'load.unknown-ticker': '{sym} нет в списке компаний SEC.',
-    'load.not-cached': '{sym} нет в опубликованном кэше этого сайта.',
-    'load.edgar': 'Отчёты компании на SEC EDGAR',
-    'load.cacheMiss': '{sym} нет в статическом кэше.',
-    'load.proxy-down': 'SEC-прокси недоступен.',
-    'load.sec-refused': 'SEC отклонил запрос (403 или 429). Подождите минуту и повторите.',
-    'load.no-facts': 'У SEC нет пригодных финансовых данных для {sym}.',
-    'load.no-list': 'Не удалось загрузить список тикеров.',
-    'load.other': 'Ошибка загрузки: {detail}',
-    'load.debug': 'Подробности в панели отладки.',
-    'no.data': 'Введите тикер (AAPL, MSFT, NVDA…)',
-    'empty.no-interim': 'У компании нет промежуточных отчётов (6-K): её годовые и квартальные отчёты в режимах Y и Q.',
-    'empty.no-data': 'Ни одной метрики этого раздела в этом режиме компания не отчитывает.',
-    'missing': 'Нет данных',
-    'tip.noInterim': 'У компании нет промежуточных отчётов (6-K)',
-    'console.toggle': 'Открыть панель отладки',
-    'metric': 'Метрика',
-    'unit.millions': '{cur}, млн',
-    'section.income': '📊 Отчёт о прибылях и убытках',
-    'section.cash': '💰 Денежный поток',
-    'section.balance': '🏦 Баланс',
-    'section.pershare': '📈 На акцию и прочее',
-    'Light theme. Click: dark theme': 'Светлая тема. Нажмите: тёмная тема',
-    'Dark theme. Click: system theme': 'Тёмная тема. Нажмите: системная тема',
-    'System theme, now dark. Click: light theme': 'Системная тема, сейчас тёмная. Нажмите: светлая тема',
-    'System theme, now light. Click: light theme': 'Системная тема, сейчас светлая. Нажмите: светлая тема',
-    'tip.lang': 'Язык',
-    'tip.settings': 'Настройки',
-    'tip.view': 'Графики / таблица',
-    'tip.mode': 'Годовой / квартальный / промежуточный отчёт',
-    'tip.search': 'Поиск тикера',
-    'tip.load': 'Загрузить данные компании',
-    'tip.proxy': 'Статус прокси (www / data)',
-    'proxy.indicatorsDisabled': 'отключены в режиме CACHE',
-    'tip.proxyToggle': 'Открыть панель отладки',
-    'settings.title': 'Настройки',
-    'settings.display': 'Отображение',
-    'settings.data': 'Данные и прокси',
-    'settings.debug': 'Отладка',
-    'settings.theme': 'Тема',
-    'Color palette': 'Цветовая палитра',
-    'Emerald Ledger': 'Изумрудный Ledger',
-    'Indigo Desk': 'Индиго Desk',
-    'Ocean blue': 'Синий океан',
-    'Green accents, the default': 'Зелёные акценты, по умолчанию',
-    'Deep indigo accents': 'Глубокие акценты индиго',
-    'Bright blue accents': 'Яркие синие акценты',
-    'settings.lang': 'Язык',
-    'settings.view': 'Вид',
-    'settings.mode': 'Период',
-    'settings.source': 'Источник данных',
-    'settings.preferUsd': 'Предпочитать валюту USD',
-    'settings.preferUsd.hint': 'Использовать предоставленные SEC значения в USD для каждой метрики, когда они доступны; иначе использовать валюту эмитента. Без FX-конвертации.',
-    'source.cache': 'CACHE',
-    'source.live': 'LIVE',
-    'source.cache.hint': 'Same-origin ./data/fundamentals/{TICKER}.json (префетч для GitHub Pages)',
-    'source.live.hint': 'Live SEC EDGAR через локальный прокси',
-    'tip.source': 'CACHE (статика) / LIVE (прокси)',
-    'settings.scale': 'Масштаб текста',
-    'settings.console': 'Панель отладки',
-    'settings.proxyWww': 'Прокси www.sec.gov',
-    'settings.proxyWwwUrl': 'URL прокси www',
-    'settings.proxyDataUrl': 'URL прокси data',
-    'settings.proxyReset': 'Сбросить URL прокси',
-    'settings.proxyData': 'Прокси data.sec.gov',
-    'settings.clearCache': 'Очистить кэш компании',
-    'reset.reset': 'Сброс',
-    'reset.full': 'Полный',
-    'reset.viewTip': 'Тикер, период, вид, размер текста, источник данных, тема, палитра и язык по умолчанию; URL прокси и сохранённая компания остаются',
-    'reset.fullTip': 'Всё, что приложение хранит в этом браузере: выбор, URL прокси и сохранённую компанию',
-    'reset.fullSwitchTip': 'С галочкой Сброс забывает и URL прокси, и сохранённую компанию',
-    'proxy.actual': 'Запустите оба SEC-прокси одной командой:',
-    'debug.title': 'Отладка',
-    'debug.overview': 'Обзор',
-    'debug.reporting': 'Отчётность',
-    'debug.connection': 'Подключение к данным',
-    'debug.activity': 'Последние события',
-    'debug.status': 'Статус',
-    'debug.company': 'Компания',
-    'debug.source': 'Источник',
-    'debug.period': 'Период',
-    'debug.primaryCurrency': 'Основная валюта',
-    'debug.preferUsd': 'Предпочитать USD',
-    'debug.currencyScope': 'Доступные валюты указаны для всего ответа; предпочтение валюты применяется отдельно к каждой распознанной метрике.',
-    'debug.taxonomies': 'Таксономии',
-    'debug.reports': 'Отчёты',
-    'debug.currencies': 'Валюты',
-    'debug.used': 'Использовано',
-    'debug.available': 'Доступно',
-    'debug.ready': 'Готово',
-    'debug.loading': 'Загрузка',
-    'debug.idle': 'Ожидание',
-    'debug.none': 'Событий пока нет',
-    'cache.restored': 'Восстановлено из кэша',
-    'settings.close': 'Закрыть',
-    'menu.show': 'Показать кнопки',
-    'menu.hide': 'Скрыть кнопки',
-    'view.charts': 'Графики',
-    'view.table': 'Таблица',
-    'mode.annual': 'Годовой',
-    'mode.quarterly': 'Квартальный',
-    'mode.interim': 'Промежуточный (6-K)',
-    'on': 'Вкл',
-    'off': 'Выкл',
-    'm.revenue': 'Выручка',
-    'm.costOfRevenue': 'Себестоимость',
-    'm.grossProfit': 'Валовая прибыль',
-    'm.rnd': 'R&D расходы',
-    'm.sga': 'SG&A расходы',
-    'm.operatingIncome': 'Операционная прибыль',
-    'm.netIncome': 'Чистая прибыль',
-    'm.epsDiluted': 'EPS разводнённая',
-    'm.epsBasic': 'EPS базовая',
-    'warn.otherTag': 'Другой тег выручки в том же отчёте',
-    'warn.belowNetIncome': 'Выручка меньше чистой прибыли: это может быть часть итога (комиссионная выручка банка) или в прибыли разовый доход. Маржи и выручка на акцию скрыты',
-    'warn.belowGrossProfit': 'Выручка меньше валовой прибыли, значит это часть итога. Маржи и выручка на акцию скрыты',
-    'nm': 'н/з',
-    'nm.negativeEquity': 'Не имеет смысла: капитал нулевой или отрицательный',
-    'nm.shareCount': 'Не имеет смысла: число акций в отчёте не сходится с чистой прибылью / EPS (ошибка масштаба или другая база акций)',
-    'nm.negativeBase': 'Не имеет смысла: значение год назад нулевое или отрицательное',
-    'nm.cagrSign': 'Не имеет смысла: первое или последнее значение нулевое или отрицательное',
-    'nm.negativeIncome': 'Не имеет смысла: чистая прибыль нулевая или отрицательная',
-    'nm.negativeFcf': 'Не имеет смысла: свободный денежный поток нулевой или отрицательный',
-    'nm.negativeEbitda': 'Не имеет смысла: EBITDA нулевая или отрицательная',
-    'nm.noInterest': 'Не имеет смысла: процентные расходы нулевые или отрицательные',
-    'nm.negativeRevenue': 'Не имеет смысла: выручка нулевая или отрицательная',
-    'nm.negativeCost': 'Не имеет смысла: себестоимость нулевая или отрицательная',
-    'nm.shareScale': 'Не имеет смысла: одно число акций больше другого в 20 с лишним раз, ошибка масштаба (один год в тысячах)',
-    'nm.bank': 'Не имеет смысла для банка или брокера (компания отчитывает непроцентный доход): проценты - его бизнес, его финансируют депозиты, у него нет запасов и торговой дебиторки',
-    'nm.insurer': 'Не имеет смысла для страховщика (компания отчитывает заработанные чистые премии): премии и инвестиции под резервы - его бизнес, а не торговый оборотный капитал или стоимость долга',
-    'derived.fyMinus9m': 'расчёт: год минус 9 месяцев',
-    'derived.perShare': 'расчёт: чистая прибыль Q4 / средневзвешенное число акций Q4',
-    'co.fye': 'Конец FY',
-    'co.fye.tip': 'Конец финансового года; последний в данных:',
-    'co.currency': 'Валюта',
-    'co.source': 'Данные',
-    'co.source.cache': 'Опубликованный кэш SEC companyfacts (data/fundamentals)',
-    'co.source.live': 'Напрямую из SEC companyfacts через прокси',
-    'co.updated': 'Кэш',
-    'co.fetched': 'Загружено',
-    'co.filings': 'отчёты',
-    'co.filings.tip': 'Отчёты компании в SEC EDGAR',
-    'prov.kind': 'Значение',
-    'prov.reported': 'из отчёта',
-    'prov.derived': 'Расчёт',
-    'prov.concept': 'Концепт',
-    'prov.period': 'Период',
-    'prov.form': 'Форма',
-    'prov.filed': 'подана',
-    'prov.accn': 'Номер',
-    'prov.filings': 'Отчёты',
-    'prov.formula': 'рассчитано из строк этого столбца',
-    'ttm': 'TTM',
-    'ttm.tip': 'Последние двенадцать месяцев: сумма 4 последних кварталов',
-    'ttm.ratio': 'Чистая прибыль 4 последних кварталов к среднему балансу на начало и конец периода',
-    'm.grossMargin': 'Валовая маржа',
-    'm.netMargin': 'Чистая маржа',
-    'm.opMargin': 'Операционная маржа',
-    'm.ocf': 'Операционный CF',
-    'm.capex': 'CapEx',
-    'm.depreciation': 'Амортизация',
-    'm.dividendsPaid': 'Дивиденды',
-    'm.shareRepurchase': 'Обратный выкуп',
-    'm.fcf': 'Свободный CF',
-    'm.assets': 'Активы',
-    'm.currentAssets': 'Оборотные активы',
-    'm.cash': 'Денежные средства',
-    'm.receivables': 'Дебиторка',
-    'm.inventory': 'Запасы',
-    'm.ppe': 'Основные средства',
-    'm.goodwill': 'Гудвилл',
-    'm.intangibles': 'НМА',
-    'm.liabilities': 'Обязательства',
-    'm.currentLiabilities': 'Краткосрочные об-ва',
-    'm.payables': 'Кредиторка',
-    'm.shortTermDebt': 'Краткосрочный долг',
-    'm.longTermDebt': 'Долгосрочный долг',
-    'm.equity': 'Капитал',
-    'm.roe': 'ROE',
-    'm.roa': 'ROA',
-    'm.debtToEquity': 'Долг/Капитал',
-    'm.currentRatio': 'Текущая ликвидность',
-    'm.sharesOut': 'Акции в обращении',
-    'm.revenuePerShare': 'Выручка/акция',
-    'm.fcfPerShare': 'FCF/акция',
-    'm.interestExpense': 'Процентные расходы',
-    'm.revenueGrowth': 'Выручка г/г',
-    'm.netIncomeGrowth': 'Чистая прибыль г/г',
-    'm.revenueCagr3': 'Выручка CAGR 3 г.',
-    'm.revenueCagr5': 'Выручка CAGR 5 л.',
-    'm.netIncomeCagr3': 'Чистая прибыль CAGR 3 г.',
-    'm.netIncomeCagr5': 'Чистая прибыль CAGR 5 л.',
-    'm.ebitda': 'EBITDA',
-    'm.interestCoverage': 'Покрытие процентов',
-    'm.sbc': 'Оплата акциями (SBC)',
-    'm.fcfMargin': 'Маржа FCF',
-    'm.cashConversion': 'Конверсия в кэш',
-    'm.fcfAfterSbc': 'FCF минус SBC',
-    'm.payoutFcf': 'Выплаты / FCF',
-    'm.netDebt': 'Чистый долг',
-    'm.netDebtToEbitda': 'Чистый долг/EBITDA',
-    'm.dso': 'DSO, дни',
-    'm.dio': 'DIO, дни',
-    'm.dpo': 'DPO, дни',
-    'm.dilutedShares': 'Акции разводн. (средневзв.)',
-    'm.dilution': 'Размытие акций г/г',
-    'avg': 'сред.',
-    'tip.roe.Y': 'Чистая прибыль / среднее капитала на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
-    'tip.roa.Y': 'Чистая прибыль / среднее активов на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
-    'tip.interestExpense': 'Процентные расходы, как их отмечает компания (InterestExpense; в году без него: InterestExpenseNonoperating, InterestAndDebtExpense или InterestExpenseDebt)',
-    'tip.revenueGrowth': 'Выручка / выручка того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
-    'tip.netIncomeGrowth': 'Чистая прибыль / чистая прибыль того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
-    'tip.revenueCagr3': 'Среднегодовой рост: (выручка / выручка 3 года назад)^(1/3) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
-    'tip.revenueCagr5': 'Среднегодовой рост: (выручка / выручка 5 лет назад)^(1/5) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
-    'tip.netIncomeCagr3': 'Среднегодовой рост: (чистая прибыль / чистая прибыль 3 года назад)^(1/3) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
-    'tip.netIncomeCagr5': 'Среднегодовой рост: (чистая прибыль / чистая прибыль 5 лет назад)^(1/5) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
-    'tip.ebitda': 'EBITDA = операционная прибыль + амортизация',
-    'tip.interestCoverage': 'Операционная прибыль / процентные расходы',
-    'tip.sbc': 'Оплата труда акциями, добавляется обратно в отчёте о движении денежных средств (ShareBasedCompensation)',
-    'tip.fcfMargin': 'Свободный денежный поток / выручка; FCF = операционный CF - CapEx',
-    'tip.cashConversion': 'Операционный CF / чистая прибыль',
-    'tip.fcfAfterSbc': 'Операционный CF - CapEx - оплата акциями',
-    'tip.payoutFcf': '(Дивиденды + обратный выкуп) / свободный денежный поток; отсутствующее считается 0',
-    'tip.netDebt': 'Весь долг - денежные средства и эквиваленты - краткосрочные инвестиции (ShortTermInvestments, иначе MarketableSecuritiesCurrent, иначе AvailableForSaleSecuritiesDebtSecuritiesCurrent; у компаний, которые отчитывают деньги и краткосрочные инвестиции одной строкой, они уже в строке денег)',
-    'tip.netDebtToEbitda': 'Чистый долг / EBITDA (операционная прибыль + амортизация); квартальный режим: чистый долг на дату столбца к EBITDA за 12 месяцев до неё (TTM). Ниже нуля: денег больше, чем долга',
-    'tip.dso': 'Срок оборота дебиторки = дебиторка / выручка x 365 (на конец периода); квартальный режим: выручка за 12 месяцев до столбца (TTM)',
-    'tip.dio': 'Срок оборота запасов = запасы / себестоимость x 365 (на конец периода); квартальный режим: себестоимость за 12 месяцев до столбца (TTM)',
-    'tip.dpo': 'Срок оборота кредиторки = кредиторка / себестоимость x 365 (на конец периода); квартальный режим: себестоимость за 12 месяцев до столбца (TTM)',
-    'tip.dilutedShares': 'Средневзвешенное число разводнённых акций за период',
-    'tip.dilution': 'Разводнённые средневзвешенные акции / то же год назад - 1 (квартал к тому же кварталу); выше нуля: размытие, ниже: выкуп сокращает число акций',
-  },
-};
-
-function t(key: string, lang: Language): string {
-  return translations[lang]?.[key] || translations.en[key] || key;
-}
-
-/** UI metric/chart names (not from SEC API). */
-function metricLabel(key: string, fallback: string, lang: Language): string {
-  return t(`m.${key}`, lang) || fallback || key;
-}
-
 /** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
-function rowLabel(key: string, fallback: string, mode: Mode, lang: Language): string {
-  const name = metricLabel(key, fallback, lang);
+function rowLabel(key: string, fallback: string, mode: Mode): string {
+  const name = metricName(key) ?? fallback;
   if (!TTM_RATIOS.has(key)) return name;
-  if (mode === 'Q') return `${name} (${t('ttm', lang)})`;
-  if (mode === 'Y') return `${name} (${t('avg', lang)})`;
+  if (mode === 'Q') return `${name} (${t('TTM')})`;
+  if (mode === 'Y') return `${name} (${t('avg')})`;
   return name;
 }
 /** The formula of a row, its tooltip: `tip.<key>.<mode>` first, then `tip.<key>`; Q mode return ratios say TTM. */
-function rowTip(key: string, mode: Mode, lang: Language): string | undefined {
-  if (mode === 'Q' && TTM_RATIOS.has(key)) return t('ttm.ratio', lang);
-  const own = [`tip.${key}.${mode}`, `tip.${key}`].find((tipKey) => translations.en[tipKey]);
-  return own ? t(own, lang) : undefined;
+function rowTip(key: string, mode: Mode): string | undefined {
+  if (mode === 'Q' && TTM_RATIOS.has(key)) return t('Net income of the last 4 quarters over the average of the opening and closing balance');
+  return metricTip(key, mode);
 }
 
 const TC: Record<
@@ -589,18 +115,18 @@ const storage = (): Storage | undefined => {
 };
 
 /** Text of a ratio cell that has no number because the ratio is not meaningful there; the tooltip says why. */
-function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language }) {
-  const why = t(`nm.${reason}`, lang);
+function NotMeaningfulMark({ reason }: { reason: string }) {
+  const why = notMeaningfulText(reason);
   return (
     <span className="cursor-help underline decoration-dotted" title={why} aria-label={why}>
-      {t('nm', lang)}
+      {t('n/m')}
     </span>
   );
 }
 
 /** Mark of a cell no filing reports for its own period (a Q4 as the year minus nine months, a Q4 EPS); the tooltip says how. */
-function DerivedMark({ kind, lang }: { kind: string; lang: Language }) {
-  const how = t(`derived.${kind}`, lang);
+function DerivedMark({ kind }: { kind: string }) {
+  const how = derivedText(kind);
   return (
     <span className="absolute left-0.5 top-0 cursor-help text-[10px] opacity-60" title={how} aria-label={how} data-derived={kind}>
       {kind === 'perShare' ? '÷' : 'Δ'}
@@ -609,10 +135,10 @@ function DerivedMark({ kind, lang }: { kind: string; lang: Language }) {
 }
 
 /** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
-function RevenueWarn({ warn, unit, source, lang }: { warn: any; unit: string; source?: MetricSource; lang: Language }) {
+function RevenueWarn({ warn, unit, source }: { warn: any; unit: string; source?: MetricSource }) {
   const lines = [
-    ...(warn.check ? [t(`warn.${warn.check}`, lang)] : []),
-    ...warn.otherTags.map((tag: any) => `${t('warn.otherTag', lang)}: ${tag.concept} = ${formatValue(tag.val, unit)} ${rowUnit(unit, source?.currency, null)}`),
+    ...(warn.check ? [revenueWarnText(warn.check)] : []),
+    ...warn.otherTags.map((tag: any) => `${t('Another revenue tag of the same filing')}: ${tag.concept} = ${formatValue(tag.val, unit)} ${rowUnit(unit, source?.currency, null)}`),
   ];
   return (
     <span
@@ -634,7 +160,6 @@ const MiniChart = ({
   source,
   dark,
   scale,
-  lang,
 }: {
   data: any[];
   color: { line: string; fill: string };
@@ -645,7 +170,6 @@ const MiniChart = ({
   source?: MetricSource;
   dark: boolean;
   scale: number;
-  lang: Language;
 }) => {
   const valid = data.filter((d) => d.value != null);
   const cRef = useRef<HTMLDivElement>(null);
@@ -744,7 +268,7 @@ const MiniChart = ({
         {valid.map((d, i) =>
           d.derived ? (
             <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill="none" pointerEvents="all" stroke={color.line} strokeWidth="1.5" data-derived={d.derived}>
-              <title>{`${d.label}: ${t(`derived.${d.derived}`, lang)}`}</title>
+              <title>{`${d.label}: ${derivedText(d.derived)}`}</title>
             </circle>
           ) : (
             <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill={color.line} />
@@ -764,27 +288,14 @@ const REPO_URL = 'https://github.com/daggerok/fundamentals';
 /** the page title without a company (index.html) */
 const TITLE = 'SEC EDGAR Financial Dashboard';
 
-/** the words of a failed load (app/load-error.ts kinds); the raw probe lines stay in Debug */
-function loadErrorText(f: LoadFailure, lang: Language): string {
-  const fill = (key: string) =>
-    t(key, lang)
-      .replace('{sym}', f.sym ?? '')
-      .replace('{detail}', f.detail.split('\n')[0] ?? '');
-  if (f.kind === 'proxy-down' && f.cacheMiss && f.sym) return `${fill('load.cacheMiss')} ${fill('load.proxy-down')}`;
-  return fill(`load.${f.kind}`);
-}
-
 export function App() {
   // the saved choices (app/prefs.ts), read once per mount; the theme, palette, language and proxy URLs have their own keys
   const prefs = useMemo(() => loadPrefs(storage(), window.location), []);
 
-  const [lang, setLangState] = useState<Language>(() => (readKey(storage(), LANG_KEY) === 'ru' ? 'ru' : 'en'));
-  // the theme, palette, language and proxy URLs are stored when the visitor picks them, never on start, so a default
-  // that changes later reaches everyone who never picked one
-  const setLang = (next: Language) => {
-    saveKey(storage(), LANG_KEY, next);
-    setLangState(next);
-  };
+  // the language (app/i18n): t() reads it, this read re-renders the tree on a switch; the theme, palette, language and
+  // proxy URLs are stored when the visitor picks them, never on start, so a default that changes later reaches everyone
+  // who never picked one
+  const lang = useStore(langStore);
   const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<LoadFailure | null>(null);
@@ -1208,16 +719,16 @@ export function App() {
       const source = (computed ? pd.computedSource : pd.metricSource)[m.key];
       const unit = rowUnit(m.unit, source?.currency, null);
       const how = d.derived
-        ? t(`derived.${d.derived}`, lang).replace(/^[^:]*:\s*/, '')
+        ? derivedText(d.derived).replace(/^[^:]*:\s*/, '')
         : computed
-          ? rowTip(m.key, mode, lang) || t('prov.formula', lang)
+          ? rowTip(m.key, mode) || t('computed from the rows of this column')
           : d.periodKey === TTM_KEY
-            ? t('ttm.tip', lang)
+            ? t('Trailing twelve months: the sum of the last 4 quarters')
             : undefined;
       return {
-        title: `${rowLabel(m.key, m.label, mode, lang)}, ${d.periodKey === TTM_KEY ? t('ttm', lang) : pd.getLabel(d.periodKey)}`,
-        value: d.nm ? t('nm', lang) : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
-        ...(d.nm ? { note: t(`nm.${d.nm}`, lang) } : {}),
+        title: `${rowLabel(m.key, m.label, mode)}, ${d.periodKey === TTM_KEY ? t('TTM') : pd.getLabel(d.periodKey)}`,
+        value: d.nm ? t('n/m') : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
+        ...(d.nm ? { note: notMeaningfulText(d.nm) } : {}),
         ...(how ? { how } : {}),
         ...(d.src ? { prov: d.src } : {}),
       };
@@ -1247,7 +758,7 @@ export function App() {
   const proxyStatusCls = (ok: boolean) =>
     !proxyLive ? (dark ? 'text-slate-500' : 'text-slate-400') : ok ? BRAND.ok : 'text-red-500';
   const proxyStatusLabel = (ok: boolean) =>
-    !proxyLive ? '● n/a' : ok ? '● online' : '● offline';
+    !proxyLive ? t('● n/a') : ok ? t('● online') : t('● offline');
 
   const tblFs = `${Math.round(14 * scale)}px`;
   const tblHFs = `${Math.round(11 * scale)}px`;
@@ -1258,19 +769,19 @@ export function App() {
   const modeOptions: PillOption[] = [
     { k: 'Y', l: 'Y' },
     { k: 'Q', l: 'Q' },
-    { k: 'I', l: 'I', disabled: !interim, tip: interim ? undefined : t('tip.noInterim', lang) },
+    { k: 'I', l: 'I', disabled: !interim, tip: interim ? undefined : t('No interim (6-K) reports for this company') },
   ];
   const showCurrencyPreference = Boolean(pd?.primaryCurrency && pd.primaryCurrency !== 'USD');
   const debugStatus = loading || tkL
-    ? t('debug.loading', lang)
+    ? t('Loading')
     : error
-      ? `Error: ${error.detail.split('\n')[0]}`
+      ? t('Error: {detail}', { detail: error.detail.split('\n')[0] ?? '' })
       : company && dataOk
-        ? t('debug.ready', lang)
-        : t('debug.idle', lang);
+        ? t('Ready')
+        : t('Idle');
 
   // one component in the toolbar and in Settings: the icon is the theme in use, the title says what a click does
-  const themeButton = <ThemeButton theme={theme} translate={(text) => t(text, lang)} />;
+  const themeButton = <ThemeButton theme={theme} />;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -1284,10 +795,10 @@ export function App() {
               the first row, from lg up period and view too */}
           <div className="relative">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 py-3 sm:gap-3 lg:flex-nowrap">
-            <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} label={t(menuOpen ? 'menu.hide' : 'menu.show', lang)} />
+            <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
 
             {/* 3. Search input */}
-            <div className="flex-1 min-w-0 relative" title={t('tip.search', lang)}>
+            <div className="flex-1 min-w-0 relative" title={t('Search ticker')}>
               <input
                 ref={iRef}
                 type="text"
@@ -1299,9 +810,9 @@ export function App() {
                   (e.target as HTMLInputElement).select();
                 }}
                 onKeyDown={hKD}
-                placeholder={t('search.placeholder', lang)}
-                title={t('tip.search', lang)}
-                aria-label={t('tip.search', lang)}
+                placeholder={t('Ticker or company name…')}
+                title={t('Search ticker')}
+                aria-label={t('Search ticker')}
                 className={`w-full ${inp} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${BRAND.focusBorder} transition-colors uppercase`}
                 disabled={!tickers}
               />
@@ -1342,8 +853,8 @@ export function App() {
                 search(ticker);
               }}
               disabled={loading || !tickers}
-              title={t('tip.load', lang)}
-              aria-label={t('tip.load', lang)}
+              title={t('Load company data')}
+              aria-label={t('Load company data')}
               className={`flex-shrink-0 flex items-center ${BRAND.btn} font-bold px-3 sm:px-4 py-2 rounded-lg text-sm transition-all active:scale-95 disabled:opacity-40`}
             >
               {loading ? (
@@ -1373,18 +884,18 @@ export function App() {
                 field 26 px wide at 640 px) */}
             <div className="flex items-center gap-2 sm:gap-3 max-lg:order-last max-lg:w-full max-lg:justify-end">
               {/* 5. Y / Q / I (annual / quarterly / foreign interim 6-K) */}
-              <div title={t('tip.mode', lang)} className="flex-shrink-0">
+              <div title={t('Annual / quarterly / interim reports')} className="flex-shrink-0">
                 <Pill
                   value={mode}
                   options={modeOptions}
                   onChange={(k) => setMode(k as Mode)}
                   dark={dark}
-                  title={t('tip.mode', lang)}
+                  title={t('Annual / quarterly / interim reports')}
                 />
               </div>
 
               {/* 6. Tables / charts */}
-              <div title={t('tip.view', lang)} className="flex-shrink-0">
+              <div title={t('Charts / table')} className="flex-shrink-0">
                 <Pill
                   value={view}
                   options={[
@@ -1393,7 +904,7 @@ export function App() {
                   ]}
                   onChange={(k) => setView(k as View)}
                   dark={dark}
-                  title={t('tip.view', lang)}
+                  title={t('Charts / table')}
                 />
               </div>
 
@@ -1406,8 +917,8 @@ export function App() {
               <button
                 type="button"
                 onClick={() => togglePanel('debug')}
-                title={t('tip.proxyToggle', lang)}
-                aria-label={t('tip.proxyToggle', lang)}
+                title={t('Open debug panel')}
+                aria-label={t('Open debug panel')}
                 aria-expanded={panel === 'debug'}
                 aria-controls="debug-wrap"
                 className={`tb text-sm sm:-order-1 ${panel === 'debug' ? 'on' : ''}`}
@@ -1420,10 +931,10 @@ export function App() {
                 className="flex gap-1.5 flex-shrink-0 sm:-order-1"
                 title={
                   dataSource === 'cache'
-                    ? `${t('tip.proxy', lang)} (${t('source.cache', lang)} — ${t('proxy.indicatorsDisabled', lang)})`
-                    : t('tip.proxy', lang)
+                    ? t('Proxy status (www / data): disabled in CACHE mode')
+                    : t('Proxy status (www / data)')
                 }
-                aria-label={t('tip.proxy', lang)}
+                aria-label={t('Proxy status (www / data)')}
                 data-proxy-indicators={dataSource === 'cache' ? 'disabled' : 'live'}
               >
                 <div
@@ -1449,7 +960,7 @@ export function App() {
               </div>
 
               {/* 6b. Data source CACHE/LIVE emoji log — sitting between tables/charts and themes */}
-              <div title={t('tip.source', lang)} className="flex-shrink-0">
+              <div title={t('CACHE (static) / LIVE (proxy)')} className="flex-shrink-0">
                 <Pill
                   value={dataSource}
                   options={[
@@ -1458,7 +969,7 @@ export function App() {
                   ]}
                   onChange={(k) => setDataSource(k as DataSource)}
                   dark={dark}
-                  title={`${t('tip.source', lang)}: ${t(`source.${dataSource}.hint`, lang)}`}
+                  title={`${t('CACHE (static) / LIVE (proxy)')}: ${sourceHint(dataSource)}`}
                 />
               </div>
 
@@ -1466,25 +977,14 @@ export function App() {
               {phone ? <Slot slot={themeAway} /> : themeButton}
 
               {/* 8. i18n */}
-              <div title={t('tip.lang', lang)} className="flex-shrink-0">
-                <Pill
-                  value={lang}
-                  options={[
-                    { k: 'en', l: '🇺🇸' },
-                    { k: 'ru', l: '🇷🇺' },
-                  ]}
-                  onChange={(k) => setLang(k as Language)}
-                  dark={dark}
-                  title={t('tip.lang', lang)}
-                />
-              </div>
+              <LangButton />
 
               {/* 9. Settings: the panel slides down over the page (SlidePanel below the toolbar) */}
               <button
                 type="button"
                 onClick={() => togglePanel('settings')}
-                title={t('tip.settings', lang)}
-                aria-label={t('tip.settings', lang)}
+                title={t('Settings')}
+                aria-label={t('Settings')}
                 aria-expanded={panel === 'settings'}
                 aria-controls="settings-wrap"
                 className={`tb ${panel === 'settings' ? 'on' : ''}`}
@@ -1504,25 +1004,13 @@ export function App() {
         <SlidePanel
           id="settings-wrap"
           open={panel === 'settings'}
-          title={t('settings.title', lang)}
-          closeLabel={t('settings.close', lang)}
+          title={t('Settings')}
           onClose={() => setPanel(null)}
           tools={
-            <SettingsResets
-              words={{
-                reset: t('reset.reset', lang),
-                full: t('reset.full', lang),
-                viewTip: t('reset.viewTip', lang),
-                fullTip: t('reset.fullTip', lang),
-                fullSwitchTip: t('reset.fullSwitchTip', lang),
-              }}
-            />
+            <SettingsResets />
           }
         >
           <SettingsBody
-            t={t}
-            lang={lang}
-            setLang={setLang}
             mt={mt}
             t1={t1}
             t2={t2}
@@ -1573,10 +1061,8 @@ export function App() {
             }}
           />
         </SlidePanel>
-        <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('debug.title', lang)} closeLabel={t('settings.close', lang)} onClose={() => setPanel(null)}>
+        <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
           <DebugBody
-            t={t}
-            lang={lang}
             mt={mt}
             t1={t1}
             t2={t2}
@@ -1613,25 +1099,25 @@ export function App() {
               <div className="flex items-start gap-2">
                 <span className="flex-shrink-0">✕</span>
                 <span className="flex-1 min-w-0 break-words">
-                  {loadErrorText(error, lang)}{' '}
+                  {loadErrorText(error)}{' '}
                   {error.kind === 'not-cached' && error.cik && (
                     <a href={edgarUrl(error.cik)} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-                      {t('load.edgar', lang)}
+                      {t('Its filings on SEC EDGAR')}
                     </a>
                   )}
                   {error.kind !== 'not-cached' && error.kind !== 'unknown-ticker' && (
-                    <span className="opacity-70">{t('load.debug', lang)}</span>
+                    <span className="opacity-70">{t('The details are in Debug.')}</span>
                   )}
                 </span>
               </div>
               {error.kind === 'proxy-down' && local && (
                 <div className="pl-5">
-                  <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? BRAND.mono : 'bg-rose-100 text-rose-800'} />
+                  <ProxyHelp codeClass={dark ? BRAND.mono : 'bg-rose-100 text-rose-800'} />
                 </div>
               )}
               <div className="pl-5">
                 <button type="button" onClick={retry} className="text-xs hover:underline font-semibold">
-                  {t('error.retry', lang)}
+                  {t('Retry')}
                 </button>
               </div>
             </div>
@@ -1653,7 +1139,6 @@ export function App() {
               currency={pd.primaryCurrency}
               filingsUrl={edgarUrl(company.cik)}
               lang={lang}
-              tr={(key) => t(key, lang)}
               dark={dark}
               card={card}
             />
@@ -1674,9 +1159,9 @@ export function App() {
                 ].map((m) => ({
                   ...m,
                   // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
-                  label: rowLabel(m.key, m.label, mode, lang),
+                  label: rowLabel(m.key, m.label, mode),
                   // the formula of the row (F15)
-                  tip: rowTip(m.key, mode, lang),
+                  tip: rowTip(m.key, mode),
                 })),
                 (m) => hasValues(m.series),
               );
@@ -1696,15 +1181,15 @@ export function App() {
                       className={`font-semibold ${clr.text} min-w-0 truncate`}
                       style={{ fontSize: `${Math.round(16 * scale)}px` }}
                     >
-                      {t(section.titleKey, lang) || section.title}
+                      {sectionTitle(section.titleKey) ?? section.title}
                     </h3>
                     {headCurrency && (
                       <span className={`text-xs ${mt} whitespace-nowrap`} data-section-unit>
-                        {t('unit.millions', lang).replace('{cur}', headCurrency)}
+                        {t('{cur}, millions').replace('{cur}', headCurrency)}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0" title={t('settings.scale', lang)}>
+                  <div className="flex items-center gap-2 flex-shrink-0" title={t('Text scale')}>
                     <span className={`text-[10px] ${mt}`}>A</span>
                     <input
                       type="range"
@@ -1713,8 +1198,8 @@ export function App() {
                       value={scaleSlider}
                       onChange={(e) => setScaleSlider(Number(e.target.value))}
                       className="scale-slider w-20"
-                      title={`${t('settings.scale', lang)}: ${Math.round(scale * 100)}%`}
-                      aria-label={t('settings.scale', lang)}
+                      title={`${t('Text scale')}: ${Math.round(scale * 100)}%`}
+                      aria-label={t('Text scale')}
                     />
                     <span className={`text-xs font-bold ${mt}`}>A</span>
                   </div>
@@ -1726,13 +1211,13 @@ export function App() {
                 return (
                   <div key={section.title} className={`${card} border rounded-xl overflow-hidden shadow-lg`} data-section-empty>
                     {header}
-                    <p className={`px-4 py-3 text-sm ${mt}`}>{t(`empty.${emptyReason(mode, interim)}`, lang)}</p>
+                    <p className={`px-4 py-3 text-sm ${mt}`}>{emptyText(emptyReason(mode, interim))}</p>
                   </div>
                 );
               // the metrics of the section the company does not report, named once under it (U12)
               const missingLine = missing.length > 0 && (
                 <p className={`px-4 py-2 text-xs ${mt} border-t ${bdr}`} data-missing-metrics>
-                  {t('missing', lang)}: {missing.join(', ')}
+                  {t('No data')}: {missing.join(', ')}
                 </p>
               );
 
@@ -1752,7 +1237,6 @@ export function App() {
                           source={m.source}
                           dark={dark}
                           scale={scale}
-                          lang={lang}
                         />
                       ))}
                     </div>
@@ -1773,17 +1257,17 @@ export function App() {
                             className={`text-left px-4 sticky left-0 z-10 ${sB} font-bold uppercase tracking-wide ${mt}`}
                             style={{ fontSize: tblHFs, paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                           >
-                            {t('metric', lang)}
+                            {t('Metric')}
                           </th>
                           {pks.map((pk: any, j: number) => (
                             <th
                               key={j}
                               className={`text-right px-3 font-bold uppercase tracking-wide ${mt} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
                               style={{ fontSize: tblHFs, paddingTop: tblCellPy, paddingBottom: tblCellPy }}
-                              title={pk === TTM_KEY ? t('ttm.tip', lang) : undefined}
+                              title={pk === TTM_KEY ? t('Trailing twelve months: the sum of the last 4 quarters') : undefined}
                               data-ttm={pk === TTM_KEY ? '' : undefined}
                             >
-                              {pk === TTM_KEY ? t('ttm', lang) : pd.getLabel(pk)}
+                              {pk === TTM_KEY ? t('TTM') : pd.getLabel(pk)}
                             </th>
                           ))}
                         </tr>
@@ -1813,9 +1297,9 @@ export function App() {
                                 data-cell={d.value != null || d.nm ? m.key : undefined}
                                 data-col={d.value != null || d.nm ? j : undefined}
                               >
-                                {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : formatValue(d.value, m.unit)}
-                                {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
-                                {d.derived && d.value != null && <DerivedMark kind={d.derived} lang={lang} />}
+                                {d.nm ? <NotMeaningfulMark reason={d.nm} /> : formatValue(d.value, m.unit)}
+                                {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} />}
+                                {d.derived && d.value != null && <DerivedMark kind={d.derived} />}
                               </td>
                             ))}
                           </tr>
@@ -1831,11 +1315,11 @@ export function App() {
         )}
 
         {company && pd && (
-          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} tr={(key) => t(key, lang)} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
+          <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
         )}
 
         {!company && !loading && !restoring && tickers && (
-          <div className={`text-center py-20 ${mt}`}>{t('no.data', lang)}</div>
+          <div className={`text-center py-20 ${mt}`}>{t('Enter a ticker (AAPL, MSFT, NVDA…)')}</div>
         )}
       </div>
       <footer className={`flex h-4 xl:h-8 items-center justify-center px-4 xl:px-8 text-[10px] leading-none ${mt}`}>
