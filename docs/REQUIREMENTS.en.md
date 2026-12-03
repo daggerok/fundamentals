@@ -48,6 +48,7 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 | S-07 | `<html lang>` follows the language switch |
 | S-08 | Company header above the sections (`src/ui/CompanyHeader.tsx`): name (h2), ticker, CIK, fiscal year end (the newest full year of an annual report), currency, data source CACHE or LIVE and the cache file's fetch time (`updated` of the wrapper, LIVE: the load time), a link to the company's EDGAR filings; the page title names the company |
 | S-09 | Provenance of every table cell (`src/app/provenance.ts`, `src/ui/CellTipHost.tsx`): one tooltip element for the page, found by event delegation, so a hover never re-renders the tables; it says the concept, period, form, filed date and accession number with a link to the filing folder on sec.gov (`https://www.sec.gov/Archives/edgar/data/<cik>/<accn without dashes>/`), reported or derived (the Δ and ÷ kinds, the formula of a computed row, the TTM sum, the n/m reason); a click pins it (✕ or Esc closes it) |
+| S-10 | The address holds the company, the period and the view (`?t=JPM&p=Q&v=T`, `src/app/url-state.ts`): a link opens them before the saved choices and loads its company without a click (the cached one only when the link names it); a new company adds a history entry and Back returns to the one before; a switch of the period or the view replaces the entry; Reset clears them |
 
 ### 2.3 Not in scope today
 

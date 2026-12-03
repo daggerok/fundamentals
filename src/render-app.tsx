@@ -97,10 +97,14 @@ export async function typeTicker(sym: string): Promise<void> {
 
 export const byLabel = (label: string): HTMLElement | null => document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
-/** draws the App into a fresh #root after the ticker list arrived; `unmount` takes it away again */
-export async function renderApp(): Promise<{ unmount: () => Promise<void> }> {
+/**
+ * draws the App into a fresh #root after the ticker list arrived; `unmount` takes it away again. `url`: the address the
+ * page opens at (app/url-state.ts), the bare path by default, so the address an earlier test left behind is gone
+ */
+export async function renderApp(opts: { url?: string } = {}): Promise<{ unmount: () => Promise<void> }> {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
+  history.replaceState(null, '', opts.url ?? '/');
   document.body.innerHTML = '';
   const { App } = await import('./ui/App');
   // bun test keeps one module registry for every file: the language store was read when the first test imported it, so
