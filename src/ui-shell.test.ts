@@ -1,3 +1,5 @@
+// Checks of config files and of main.tsx source text that have no render test yet; the menus, Prefer USD and the proxy
+// dots are render tests in app-shell.test.tsx (U34: the rest moves there as main.tsx is split)
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
@@ -22,47 +24,6 @@ describe('proxy guidance', () => {
     expect(pkg.scripts['serve:proxy']).toBe('npm-run-all --parallel serve:proxy:*');
     expect(pkg.scripts['serve:proxy:www']).toContain('MODE=www PORT=8011 bun ./scripts/fundamentals-local-proxy.ts');
     expect(pkg.scripts['serve:proxy:data']).toContain('MODE=data PORT=8012 bun ./scripts/fundamentals-local-proxy.ts');
-  });
-});
-
-describe('debug UI', () => {
-  test('uses the same popover dimensions as Settings, anchored on the left', () => {
-    expect(main).toContain('role="dialog"');
-    expect(main).toContain(
-      'absolute left-0 top-full mt-2 w-[min(92vw,22rem)] z-[60] ${card} border rounded-xl shadow-xl p-3 space-y-3',
-    );
-    expect(main).toContain(
-      'absolute right-0 top-full mt-2 w-[min(92vw,22rem)] z-[60] ${card} border rounded-xl shadow-xl p-3 space-y-3',
-    );
-    expect(main).toContain("t('debug.reporting', lang)");
-    expect(main).toContain("t('debug.connection', lang)");
-    expect(main).toContain("t('debug.activity', lang)");
-    expect(main).not.toContain('console-wrap');
-    expect(css).not.toContain('.console-wrap');
-    expect(css).not.toContain('.console-inner');
-  });
-
-  test('keeps both menus open until explicitly toggled and resets them on refresh', () => {
-    expect(main).toContain('const [showDebug, setShowDebug] = useState(false)');
-    expect(main).toContain('const [showSettings, setShowSettings] = useState(false)');
-    expect(main).not.toContain('prefs.showDebug');
-    expect(main).not.toMatch(/showDebug\s*&&\s*debugRef\.current/);
-    expect(main).not.toMatch(/showSettings\s*&&\s*settingsRef\.current/);
-    expect(main).not.toContain('if (open) setShowSettings(false)');
-    expect(main.match(/setShowDebug\(/g)).toHaveLength(1);
-    expect(main.match(/setShowSettings\(/g)).toHaveLength(1);
-  });
-});
-
-describe('currency preference UI', () => {
-  test('defaults to issuer currency and offers a persistent Prefer USD checkbox', () => {
-    expect(main).toContain('prefs.preferUsd === true');
-    expect(main).toContain("t('settings.preferUsd', lang)");
-    expect(main).toContain('type="checkbox"');
-    expect(main).toContain('checked={preferUsd}');
-    expect(main).toContain('setPreferUsd(event.target.checked)');
-    expect(main).toContain("pd.primaryCurrency !== 'USD'");
-    expect(main).toContain("source.currency !== 'USD'");
   });
 });
 

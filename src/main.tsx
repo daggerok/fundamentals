@@ -1089,7 +1089,7 @@ const Pill = ({
 
 const REPO_URL = 'https://github.com/daggerok/fundamentals';
 
-function App() {
+export function App() {
   const prefs = useMemo(() => lp(), []);
   const cached = useMemo(() => lc(), []);
 
