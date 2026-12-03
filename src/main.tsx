@@ -9,7 +9,7 @@ import React, {
   useCallback,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CON, DEBT_PARTS, debtAt, extractParts, extractRows, perShareCounts } from './concepts';
+import { CON, DEBT_PARTS, debtAt, EXTRA_CON, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
 import {
   detectPrimaryCurrency,
   equityRatio,
@@ -43,7 +43,23 @@ import {
   trailingQuarters,
   trailingSum,
   yearEarlier,
+  yearsEarlier,
 } from './app/quarters';
+import {
+  BANK_NM,
+  cagr,
+  daysOf,
+  growth,
+  isBankFacts,
+  type Metric,
+  minus,
+  over,
+  overAverageEquity,
+  percentOf,
+  plus,
+  shareGrowth,
+  shareholderReturn,
+} from './app/metrics';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
@@ -255,6 +271,16 @@ const translations: Record<Language, Record<string, string>> = {
     'nm': 'n/m',
     'nm.negativeEquity': 'Not meaningful: equity is zero or negative',
     'nm.shareCount': 'Not meaningful: the tagged share count does not match net income / EPS (a scale error or another share basis)',
+    'nm.negativeBase': 'Not meaningful: the value a year earlier is zero or negative',
+    'nm.cagrSign': 'Not meaningful: the first or the last value is zero or negative',
+    'nm.negativeIncome': 'Not meaningful: net income is zero or negative',
+    'nm.negativeFcf': 'Not meaningful: free cash flow is zero or negative',
+    'nm.negativeEbitda': 'Not meaningful: EBITDA is zero or negative',
+    'nm.noInterest': 'Not meaningful: interest expense is zero or negative',
+    'nm.negativeRevenue': 'Not meaningful: revenue is zero or negative',
+    'nm.negativeCost': 'Not meaningful: cost of revenue is zero or negative',
+    'nm.shareScale': 'Not meaningful: one share count is more than 20 times the other, a scale error (one year tagged in thousands)',
+    'nm.bank': 'Not meaningful for a bank or a broker (the company reports noninterest income): interest is its business, deposits fund it, it has no inventory or trade receivables',
     'derived.fyMinus9m': 'derived: FY minus 9 months',
     'derived.perShare': 'derived: Q4 net income / Q4 weighted shares',
     'ttm': 'TTM',
@@ -290,6 +316,51 @@ const translations: Record<Language, Record<string, string>> = {
     'm.sharesOut': 'Shares Outstanding',
     'm.revenuePerShare': 'Revenue/Share',
     'm.fcfPerShare': 'FCF/Share',
+    'm.interestExpense': 'Interest Expense',
+    'm.revenueGrowth': 'Revenue YoY',
+    'm.netIncomeGrowth': 'Net Income YoY',
+    'm.revenueCagr3': 'Revenue CAGR 3Y',
+    'm.revenueCagr5': 'Revenue CAGR 5Y',
+    'm.netIncomeCagr3': 'Net Income CAGR 3Y',
+    'm.netIncomeCagr5': 'Net Income CAGR 5Y',
+    'm.ebitda': 'EBITDA',
+    'm.interestCoverage': 'Interest Coverage',
+    'm.sbc': 'Stock-based Comp.',
+    'm.fcfMargin': 'FCF Margin',
+    'm.cashConversion': 'Cash Conversion',
+    'm.fcfAfterSbc': 'FCF minus SBC',
+    'm.payoutFcf': 'Payout / FCF',
+    'm.netDebt': 'Net Debt (cash only)',
+    'm.netDebtToEbitda': 'Net Debt/EBITDA',
+    'm.dso': 'DSO, days',
+    'm.dio': 'DIO, days',
+    'm.dpo': 'DPO, days',
+    'm.dilutedShares': 'Diluted Shares (weighted)',
+    'm.dilution': 'Share Dilution YoY',
+    'avg': 'avg',
+    'tip.roe.Y': 'Net income / the average of the opening and closing equity (opening = the previous fiscal year end); empty for the first year',
+    'tip.roa.Y': 'Net income / the average of the opening and closing total assets (opening = the previous fiscal year end); empty for the first year',
+    'tip.interestExpense': 'Interest expense as the company tags it (InterestExpense)',
+    'tip.revenueGrowth': 'Revenue / revenue of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
+    'tip.netIncomeGrowth': 'Net income / net income of the same period a year earlier - 1; quarterly mode: a quarter against the same quarter, TTM against the 12 months a year earlier',
+    'tip.revenueCagr3': 'Compound annual growth: (revenue / revenue 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)',
+    'tip.revenueCagr5': 'Compound annual growth: (revenue / revenue 5 years earlier)^(1/5) - 1; quarterly mode: on the 12 months to the column (TTM)',
+    'tip.netIncomeCagr3': 'Compound annual growth: (net income / net income 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)',
+    'tip.netIncomeCagr5': 'Compound annual growth: (net income / net income 5 years earlier)^(1/5) - 1; quarterly mode: on the 12 months to the column (TTM)',
+    'tip.ebitda': 'EBITDA = operating income + D&A',
+    'tip.interestCoverage': 'Operating income / interest expense',
+    'tip.sbc': 'Share-based compensation, added back in the cash flow statement (ShareBasedCompensation)',
+    'tip.fcfMargin': 'Free cash flow / revenue; FCF = operating CF - CapEx',
+    'tip.cashConversion': 'Operating CF / net income',
+    'tip.fcfAfterSbc': 'Operating CF - CapEx - share-based compensation',
+    'tip.payoutFcf': '(Dividends + buybacks) / free cash flow; a missing one counts as 0',
+    'tip.netDebt': 'Total debt - cash and equivalents. Short-term investments are not in the data, so they are not subtracted, unless the company reports cash and short-term investments as one line',
+    'tip.netDebtToEbitda': 'Net debt / EBITDA (operating income + D&A); quarterly mode: net debt at the column over EBITDA of the 12 months to it (TTM). Below zero: more cash than debt',
+    'tip.dso': 'Days sales outstanding = receivables / revenue x 365 (closing balance); quarterly mode: revenue of the 12 months to the column (TTM)',
+    'tip.dio': 'Days inventory outstanding = inventory / cost of revenue x 365 (closing balance); quarterly mode: cost of the 12 months to the column (TTM)',
+    'tip.dpo': 'Days payables outstanding = accounts payable / cost of revenue x 365 (closing balance); quarterly mode: cost of the 12 months to the column (TTM)',
+    'tip.dilutedShares': 'Weighted average diluted share count of the period',
+    'tip.dilution': 'Diluted weighted shares / the same a year earlier - 1 (a quarter against the same quarter); above zero: dilution, below: buybacks shrink the count',
   },
   ru: {
     'search.placeholder': 'Тикер или название компании…',
@@ -406,6 +477,16 @@ const translations: Record<Language, Record<string, string>> = {
     'nm': 'н/з',
     'nm.negativeEquity': 'Не имеет смысла: капитал нулевой или отрицательный',
     'nm.shareCount': 'Не имеет смысла: число акций в отчёте не сходится с чистой прибылью / EPS (ошибка масштаба или другая база акций)',
+    'nm.negativeBase': 'Не имеет смысла: значение год назад нулевое или отрицательное',
+    'nm.cagrSign': 'Не имеет смысла: первое или последнее значение нулевое или отрицательное',
+    'nm.negativeIncome': 'Не имеет смысла: чистая прибыль нулевая или отрицательная',
+    'nm.negativeFcf': 'Не имеет смысла: свободный денежный поток нулевой или отрицательный',
+    'nm.negativeEbitda': 'Не имеет смысла: EBITDA нулевая или отрицательная',
+    'nm.noInterest': 'Не имеет смысла: процентные расходы нулевые или отрицательные',
+    'nm.negativeRevenue': 'Не имеет смысла: выручка нулевая или отрицательная',
+    'nm.negativeCost': 'Не имеет смысла: себестоимость нулевая или отрицательная',
+    'nm.shareScale': 'Не имеет смысла: одно число акций больше другого в 20 с лишним раз, ошибка масштаба (один год в тысячах)',
+    'nm.bank': 'Не имеет смысла для банка или брокера (компания отчитывает непроцентный доход): проценты - его бизнес, его финансируют депозиты, у него нет запасов и торговой дебиторки',
     'derived.fyMinus9m': 'расчёт: год минус 9 месяцев',
     'derived.perShare': 'расчёт: чистая прибыль Q4 / средневзвешенное число акций Q4',
     'ttm': 'TTM',
@@ -441,6 +522,51 @@ const translations: Record<Language, Record<string, string>> = {
     'm.sharesOut': 'Акции в обращении',
     'm.revenuePerShare': 'Выручка/акция',
     'm.fcfPerShare': 'FCF/акция',
+    'm.interestExpense': 'Процентные расходы',
+    'm.revenueGrowth': 'Выручка г/г',
+    'm.netIncomeGrowth': 'Чистая прибыль г/г',
+    'm.revenueCagr3': 'Выручка CAGR 3 г.',
+    'm.revenueCagr5': 'Выручка CAGR 5 л.',
+    'm.netIncomeCagr3': 'Чистая прибыль CAGR 3 г.',
+    'm.netIncomeCagr5': 'Чистая прибыль CAGR 5 л.',
+    'm.ebitda': 'EBITDA',
+    'm.interestCoverage': 'Покрытие процентов',
+    'm.sbc': 'Оплата акциями (SBC)',
+    'm.fcfMargin': 'Маржа FCF',
+    'm.cashConversion': 'Конверсия в кэш',
+    'm.fcfAfterSbc': 'FCF минус SBC',
+    'm.payoutFcf': 'Выплаты / FCF',
+    'm.netDebt': 'Чистый долг (только кэш)',
+    'm.netDebtToEbitda': 'Чистый долг/EBITDA',
+    'm.dso': 'DSO, дни',
+    'm.dio': 'DIO, дни',
+    'm.dpo': 'DPO, дни',
+    'm.dilutedShares': 'Акции разводн. (средневзв.)',
+    'm.dilution': 'Размытие акций г/г',
+    'avg': 'сред.',
+    'tip.roe.Y': 'Чистая прибыль / среднее капитала на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
+    'tip.roa.Y': 'Чистая прибыль / среднее активов на начало и конец года (начало = конец прошлого финансового года); у первого года пусто',
+    'tip.interestExpense': 'Процентные расходы, как их отмечает компания (InterestExpense)',
+    'tip.revenueGrowth': 'Выручка / выручка того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
+    'tip.netIncomeGrowth': 'Чистая прибыль / чистая прибыль того же периода год назад - 1; квартальный режим: квартал к тому же кварталу, TTM к 12 месяцам год назад',
+    'tip.revenueCagr3': 'Среднегодовой рост: (выручка / выручка 3 года назад)^(1/3) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
+    'tip.revenueCagr5': 'Среднегодовой рост: (выручка / выручка 5 лет назад)^(1/5) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
+    'tip.netIncomeCagr3': 'Среднегодовой рост: (чистая прибыль / чистая прибыль 3 года назад)^(1/3) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
+    'tip.netIncomeCagr5': 'Среднегодовой рост: (чистая прибыль / чистая прибыль 5 лет назад)^(1/5) - 1; квартальный режим: по 12 месяцам до столбца (TTM)',
+    'tip.ebitda': 'EBITDA = операционная прибыль + амортизация',
+    'tip.interestCoverage': 'Операционная прибыль / процентные расходы',
+    'tip.sbc': 'Оплата труда акциями, добавляется обратно в отчёте о движении денежных средств (ShareBasedCompensation)',
+    'tip.fcfMargin': 'Свободный денежный поток / выручка; FCF = операционный CF - CapEx',
+    'tip.cashConversion': 'Операционный CF / чистая прибыль',
+    'tip.fcfAfterSbc': 'Операционный CF - CapEx - оплата акциями',
+    'tip.payoutFcf': '(Дивиденды + обратный выкуп) / свободный денежный поток; отсутствующее считается 0',
+    'tip.netDebt': 'Весь долг - денежные средства и эквиваленты. Краткосрочных инвестиций нет в данных, поэтому они не вычитаются, кроме компаний, которые отчитывают деньги и краткосрочные инвестиции одной строкой',
+    'tip.netDebtToEbitda': 'Чистый долг / EBITDA (операционная прибыль + амортизация); квартальный режим: чистый долг на дату столбца к EBITDA за 12 месяцев до неё (TTM). Ниже нуля: денег больше, чем долга',
+    'tip.dso': 'Срок оборота дебиторки = дебиторка / выручка x 365 (на конец периода); квартальный режим: выручка за 12 месяцев до столбца (TTM)',
+    'tip.dio': 'Срок оборота запасов = запасы / себестоимость x 365 (на конец периода); квартальный режим: себестоимость за 12 месяцев до столбца (TTM)',
+    'tip.dpo': 'Срок оборота кредиторки = кредиторка / себестоимость x 365 (на конец периода); квартальный режим: себестоимость за 12 месяцев до столбца (TTM)',
+    'tip.dilutedShares': 'Средневзвешенное число разводнённых акций за период',
+    'tip.dilution': 'Разводнённые средневзвешенные акции / то же год назад - 1 (квартал к тому же кварталу); выше нуля: размытие, ниже: выкуп сокращает число акций',
   },
 };
 
@@ -481,6 +607,7 @@ const SEC: SectionDef[] = [
       { key: 'rnd', label: 'R&D Expense', unit: '$M' },
       { key: 'sga', label: 'SG&A Expense', unit: '$M' },
       { key: 'operatingIncome', label: 'Operating Income', unit: '$M' },
+      { key: 'interestExpense', label: 'Interest Expense', unit: '$M' },
       { key: 'netIncome', label: 'Net Income', unit: '$M' },
       { key: 'epsDiluted', label: 'EPS diluted', unit: '$', raw: true },
       { key: 'epsBasic', label: 'EPS basic', unit: '$', raw: true },
@@ -489,6 +616,14 @@ const SEC: SectionDef[] = [
       { key: 'grossMargin', label: 'Gross Margin', unit: '%' },
       { key: 'netMargin', label: 'Net Margin', unit: '%' },
       { key: 'opMargin', label: 'Operating Margin', unit: '%' },
+      { key: 'revenueGrowth', label: 'Revenue YoY', unit: '%' },
+      { key: 'netIncomeGrowth', label: 'Net Income YoY', unit: '%' },
+      { key: 'revenueCagr3', label: 'Revenue CAGR 3Y', unit: '%' },
+      { key: 'revenueCagr5', label: 'Revenue CAGR 5Y', unit: '%' },
+      { key: 'netIncomeCagr3', label: 'Net Income CAGR 3Y', unit: '%' },
+      { key: 'netIncomeCagr5', label: 'Net Income CAGR 5Y', unit: '%' },
+      { key: 'ebitda', label: 'EBITDA', unit: '$M' },
+      { key: 'interestCoverage', label: 'Interest Coverage', unit: 'x' },
     ],
   },
   {
@@ -502,10 +637,17 @@ const SEC: SectionDef[] = [
       { key: 'ocf', label: 'Operating CF', unit: '$M' },
       { key: 'capex', label: 'CapEx', unit: '$M' },
       { key: 'depreciation', label: 'D&A', unit: '$M' },
+      { key: 'sbc', label: 'Stock-based Comp.', unit: '$M' },
       { key: 'dividendsPaid', label: 'Dividends Paid', unit: '$M' },
       { key: 'shareRepurchase', label: 'Share Buybacks', unit: '$M' },
     ],
-    computed: [{ key: 'fcf', label: 'Free Cash Flow', unit: '$M' }],
+    computed: [
+      { key: 'fcf', label: 'Free Cash Flow', unit: '$M' },
+      { key: 'fcfMargin', label: 'FCF Margin', unit: '%' },
+      { key: 'cashConversion', label: 'Cash Conversion', unit: 'x' },
+      { key: 'fcfAfterSbc', label: 'FCF minus SBC', unit: '$M' },
+      { key: 'payoutFcf', label: 'Payout / FCF', unit: '%' },
+    ],
   },
   {
     titleKey: 'section.balance',
@@ -534,6 +676,11 @@ const SEC: SectionDef[] = [
       { key: 'roa', label: 'ROA', unit: '%' },
       { key: 'debtToEquity', label: 'Debt/Equity', unit: 'x' },
       { key: 'currentRatio', label: 'Current Ratio', unit: 'x' },
+      { key: 'netDebt', label: 'Net Debt (cash only)', unit: '$M' },
+      { key: 'netDebtToEbitda', label: 'Net Debt/EBITDA', unit: 'x' },
+      { key: 'dso', label: 'DSO, days', unit: 'd' },
+      { key: 'dio', label: 'DIO, days', unit: 'd' },
+      { key: 'dpo', label: 'DPO, days', unit: 'd' },
     ],
   },
   {
@@ -542,10 +689,14 @@ const SEC: SectionDef[] = [
     color: 'amber',
     hc: 'from-amber-900/30 to-orange-900/20',
     hcL: 'from-amber-50 to-orange-50',
-    metrics: [{ key: 'sharesOut', label: 'Shares Outstanding', unit: '#M' }],
+    metrics: [
+      { key: 'sharesOut', label: 'Shares Outstanding', unit: '#M' },
+      { key: 'dilutedShares', label: 'Diluted Shares (weighted)', unit: '#M' },
+    ],
     computed: [
       { key: 'revenuePerShare', label: 'Revenue/Share', unit: '$' },
       { key: 'fcfPerShare', label: 'FCF/Share', unit: '$' },
+      { key: 'dilution', label: 'Share Dilution YoY', unit: '%' },
     ],
   },
 ];
@@ -554,6 +705,20 @@ const SEC: SectionDef[] = [
 const FLOW_KEYS = new Set(SEC.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
 /** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
 const TTM_RATIOS = new Set(['roe', 'roa']);
+/** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
+function rowLabel(key: string, fallback: string, mode: Mode, lang: Language): string {
+  const name = metricLabel(key, fallback, lang);
+  if (!TTM_RATIOS.has(key)) return name;
+  if (mode === 'Q') return `${name} (${t('ttm', lang)})`;
+  if (mode === 'Y') return `${name} (${t('avg', lang)})`;
+  return name;
+}
+/** The formula of a row, its tooltip: `tip.<key>.<mode>` first, then `tip.<key>`; Q mode return ratios say TTM. */
+function rowTip(key: string, mode: Mode, lang: Language): string | undefined {
+  if (mode === 'Q' && TTM_RATIOS.has(key)) return t('ttm.ratio', lang);
+  const own = [`tip.${key}.${mode}`, `tip.${key}`].find((tipKey) => translations.en[tipKey]);
+  return own ? t(own, lang) : undefined;
+}
 
 const TC: Record<
   string,
@@ -749,6 +914,10 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const debtParts = extractParts(facts, DEBT_PARTS, mode, preference);
   const shareCounts = perShareCounts(ex, extractParts(facts, CON.sharesOut, mode, preference));
   const allE = Object.values(ex).flat() as any[];
+  // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
+  Object.assign(ex, extractExtras(facts, mode, preference));
+  // banks and brokers: the industrial ratios are n/m (F17)
+  const bank = isBankFacts(facts);
   const source: Record<string, MetricSource> = {};
   for (const [key, rows] of Object.entries(ex)) {
     const first = rows[0];
@@ -774,7 +943,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     return four ? trailingSum(four.map((q) => raw(key, q))) : null;
   };
   const ttmColumn = (key: string) => (FLOW_KEYS.has(key) && newest ? ttmAt(key, newest) ?? undefined : undefined);
-  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => ttmColumn(key) !== undefined);
+  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => !(key in EXTRA_CON) && ttmColumn(key) !== undefined);
   // the TTM column at the newest end holds the flows summed over the last 4 quarters; balances stay empty there
   const pK = hasTtm ? [...periodKeys, TTM_KEY] : periodKeys;
   const gv = (key: string, periodKey: any) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
@@ -785,12 +954,71 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     if (isYearKey(at)) return raw(key, at) ?? null;
     return ttmAt(key, at);
   };
-  /** the average of a balance at the column and one fiscal year before it */
+  /** I mode: the length of a period keyed `${end}|${start}` in days, null for a balance sheet date */
+  const lengthOf = (key: string): number | null => {
+    const [end, start] = key.split('|');
+    return start ? (Date.parse(end!) - Date.parse(start)) / 86_400_000 : null;
+  };
+  /**
+   * The column `years` fiscal years before (one by default): Q mode quarters among quarters and years among years, I mode
+   * among periods of the same length, none for TTM (app/quarters.ts yearsEarlier)
+   */
+  const earlierKey = (periodKey: string, years = 1): string | undefined => {
+    if (periodKey === TTM_KEY) return undefined;
+    if (mode === 'Q') return yearsEarlier(isYearKey(periodKey) ? yearKeys : quarterKeys, periodKey, years);
+    if (mode === 'I') {
+      const length = lengthOf(periodKey);
+      if (length == null) return undefined;
+      const like = periodKeys.filter((key) => {
+        const other = lengthOf(key);
+        return other != null && Math.abs(other - length) <= 15;
+      });
+      return yearsEarlier(like, periodKey, years);
+    }
+    return yearsEarlier(periodKeys, periodKey, years);
+  };
+  /** the average of a balance at the column and one fiscal year before it (Q mode TTM: at the newest quarter) */
   const averageAt = (key: string, periodKey: string): number | null => {
     const close = periodKey === TTM_KEY ? newest : periodKey;
     if (!close) return null;
-    const open = yearEarlier(isYearKey(close) ? yearKeys : quarterKeys, close);
+    const open = earlierKey(close);
     return open ? averageBalance(raw(key, open), raw(key, close)) : null;
+  };
+  /** the column whose balance sheet a ratio reads: the newest quarter for TTM */
+  const balanceKey = (periodKey: string): string | undefined => (periodKey === TTM_KEY ? newest : periodKey);
+  /**
+   * A flow over the twelve months to the column, for ratios that set a flow against a balance: Y the year, Q the year or
+   * the last 4 quarters (TTM), I only a period about a year long
+   */
+  const twelve = (key: string, periodKey: string): number | null => {
+    if (mode === 'Q') return trailing(key, periodKey);
+    if (mode === 'I') {
+      const length = lengthOf(periodKey);
+      if (length == null || length < 340 || length > 380) return null;
+    }
+    return raw(key, periodKey) ?? null;
+  };
+  /** growth over the same period a year earlier: a quarter against the same quarter, TTM against the TTM a year earlier */
+  const yoy = (key: string, periodKey: string, rule: (current: unknown, earlier: unknown) => Metric = growth): Metric => {
+    if (periodKey === TTM_KEY) {
+      const before = newest ? yearEarlier(quarterKeys, newest) : undefined;
+      return rule(ttmColumn(key), before ? ttmAt(key, before) : null);
+    }
+    const before = earlierKey(periodKey);
+    return rule(raw(key, periodKey), before ? raw(key, before) : null);
+  };
+  /** compound growth over `years`: Q mode on the twelve months to the column (the year or TTM) */
+  const cagrAt = (key: string, periodKey: string, years: number): Metric => {
+    const close = mode === 'Q' ? balanceKey(periodKey) : periodKey;
+    const open = close ? earlierKey(close, years) : undefined;
+    if (!close || !open) return { value: null };
+    const like = (at: string) => (mode === 'Q' ? trailing(key, at) : raw(key, at) ?? null);
+    return cagr(like(close), like(open), years);
+  };
+  /** total debt (as Debt/Equity reads it) minus cash and equivalents at a balance sheet column */
+  const netDebtAt = (periodKey: string | undefined): number | null => {
+    if (!periodKey || periodKey === TTM_KEY || !compatible('cash', 'equity')) return null;
+    return minus(debtAt(debtParts, periodKey, currency('equity'), ticker), raw('cash', periodKey));
   };
   const gl = (periodKey: any) =>
     periodKey === TTM_KEY ? TTM_KEY : labelByKey.get(String(periodKey)) || String(periodKey);
@@ -830,6 +1058,12 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         return compatible('ocf', 'capex') ? currency('ocf') || currency('capex') : null;
       case 'revenuePerShare':
         return currency('revenue');
+      case 'ebitda':
+        return compatible('operatingIncome', 'depreciation') ? currency('operatingIncome') || currency('depreciation') : null;
+      case 'fcfAfterSbc':
+        return compatible('ocf', 'capex', 'sbc') ? currency('ocf') || currency('capex') : null;
+      case 'netDebt':
+        return compatible('cash', 'equity') ? currency('equity') || currency('cash') : null;
       default:
         return null;
     }
@@ -854,11 +1088,17 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         shares = shareCounts.get(periodKey === TTM_KEY ? newest : periodKey),
         sh = shares?.count;
       let value: any;
-      // Why a ratio has no number although its inputs are tagged: the cell shows n/m (F4, F11).
-      let nm: NotMeaningful | 'shareCount' | undefined;
+      // Why a ratio has no number although its inputs are tagged: the cell shows n/m (F4, F11, F15, F17).
+      let nm: NotMeaningful | 'shareCount' | Metric['nm'] | undefined;
       const shareCountIssue = () => {
         if (shares?.issue) nm = 'shareCount';
       };
+      const use = (metric: Metric) => {
+        value = metric.value;
+        nm = metric.nm;
+      };
+      const none: Metric = { value: null };
+      if (bank && BANK_NM.has(key)) return { label: gl(periodKey), value: null, periodKey, nm: 'bank' };
       switch (key) {
         case 'grossMargin':
           value = compatible('grossProfit', 'revenue') && gp != null && rev ? (gp / rev) * 100 : null;
@@ -872,8 +1112,15 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         case 'fcf':
           value = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
           break;
-        // Q mode: net income of the trailing twelve months over the average balance of the year (F6), the label says TTM
+        // Q mode: net income of the trailing twelve months over the average balance of the year (F6), the label says TTM;
+        // Y mode: the net income of the year over the average of its opening and closing balance, the label says avg
         case 'roe': {
+          if (mode === 'Y') {
+            const opening = earlierKey(periodKey);
+            const roe = compatible('netIncome', 'equity') ? overAverageEquity(ni, opening ? raw('equity', opening) : null, eq) : none;
+            use(percentOf(roe));
+            break;
+          }
           const [income, base] = mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('equity', periodKey)] : [ni, eq];
           const roe = compatible('netIncome', 'equity') ? equityRatio(income, base) : { value: null };
           value = roe.value == null ? null : roe.value * 100;
@@ -881,7 +1128,8 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           break;
         }
         case 'roa': {
-          const [income, base] = mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('assets', periodKey)] : [ni, ast];
+          const [income, base] =
+            mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('assets', periodKey)] : mode === 'Y' ? [ni, averageAt('assets', periodKey)] : [ni, ast];
           value = compatible('netIncome', 'assets') && income != null && base ? (income / base) * 100 : null;
           break;
         }
@@ -906,6 +1154,68 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           if (fcf != null) shareCountIssue();
           break;
         }
+        // F15 core metrics (app/metrics.ts): growth on the same period a year earlier, CAGR on the twelve months
+        case 'revenueGrowth': {
+          const before = earlierKey(periodKey);
+          use(percentOf(revenueIssue(periodKey) || (before && revenueIssue(before)) ? none : yoy('revenue', periodKey)));
+          break;
+        }
+        case 'netIncomeGrowth':
+          use(percentOf(yoy('netIncome', periodKey)));
+          break;
+        case 'revenueCagr3':
+        case 'revenueCagr5':
+          use(percentOf(revenueIssue(periodKey) ? none : cagrAt('revenue', periodKey, key === 'revenueCagr3' ? 3 : 5)));
+          break;
+        case 'netIncomeCagr3':
+        case 'netIncomeCagr5':
+          use(percentOf(cagrAt('netIncome', periodKey, key === 'netIncomeCagr3' ? 3 : 5)));
+          break;
+        case 'ebitda':
+          value = compatible('operatingIncome', 'depreciation') ? plus(oi, gv('depreciation', periodKey)) : null;
+          break;
+        case 'interestCoverage':
+          use(compatible('operatingIncome', 'interestExpense') ? over(oi, gv('interestExpense', periodKey), 'noInterest') : none);
+          break;
+        case 'fcfMargin':
+          use(percentOf(compatible('ocf', 'capex', 'revenue') ? over(minus(ocf, cx), rev, 'negativeRevenue') : none));
+          break;
+        case 'cashConversion':
+          use(compatible('ocf', 'netIncome') ? over(ocf, ni, 'negativeIncome') : none);
+          break;
+        case 'fcfAfterSbc':
+          value = compatible('ocf', 'capex', 'sbc') ? minus(minus(ocf, cx), gv('sbc', periodKey)) : null;
+          break;
+        case 'payoutFcf': {
+          const paid = shareholderReturn(gv('dividendsPaid', periodKey), gv('shareRepurchase', periodKey));
+          use(percentOf(compatible('ocf', 'capex', 'dividendsPaid', 'shareRepurchase') ? over(paid, minus(ocf, cx), 'negativeFcf') : none));
+          break;
+        }
+        case 'netDebt':
+          value = netDebtAt(periodKey);
+          break;
+        // a balance against a flow: Q mode sets the balance at the column against the twelve months to it (TTM)
+        case 'netDebtToEbitda': {
+          const ebitda = plus(twelve('operatingIncome', periodKey), twelve('depreciation', periodKey));
+          use(compatible('operatingIncome', 'depreciation') ? over(netDebtAt(balanceKey(periodKey)), ebitda, 'negativeEbitda') : none);
+          break;
+        }
+        case 'dso': {
+          const at = balanceKey(periodKey);
+          const ok = compatible('receivables', 'revenue') && !revenueIssue(periodKey);
+          use(ok && at ? daysOf(raw('receivables', at), twelve('revenue', periodKey), 365, 'negativeRevenue') : none);
+          break;
+        }
+        case 'dio':
+        case 'dpo': {
+          const at = balanceKey(periodKey);
+          const part = key === 'dio' ? 'inventory' : 'payables';
+          use(compatible(part, 'costOfRevenue') && at ? daysOf(raw(part, at), twelve('costOfRevenue', periodKey), 365, 'negativeCost') : none);
+          break;
+        }
+        case 'dilution':
+          use(percentOf(yoy('dilutedShares', periodKey, shareGrowth)));
+          break;
         default:
           value = null;
       }
@@ -974,6 +1284,7 @@ const MiniChart = ({
   color,
   unit,
   label,
+  tip,
   source,
   dark,
   scale,
@@ -983,6 +1294,8 @@ const MiniChart = ({
   color: { line: string; fill: string };
   unit: string;
   label: string;
+  /** the formula of the metric, the title of the chart's name */
+  tip?: string;
   source?: MetricSource;
   dark: boolean;
   scale: number;
@@ -1009,8 +1322,9 @@ const MiniChart = ({
         className={`rounded-lg p-4 border text-center ${dark ? 'bg-slate-900/50 border-slate-700/30' : 'bg-white/60 border-slate-200'}`}
       >
         <div
-          className={`font-medium ${dark ? 'text-slate-400' : 'text-slate-600'}`}
+          className={`font-medium ${dark ? 'text-slate-400' : 'text-slate-600'} ${tip ? 'cursor-help' : ''}`}
           style={{ fontSize: Math.round(12 * scale) }}
+          title={tip}
         >
           {label}
         </div>
@@ -1059,8 +1373,9 @@ const MiniChart = ({
       data-chart={label}
     >
       <div
-        className={`mb-1 font-medium text-center ${dark ? 'text-slate-400' : 'text-slate-600'}`}
+        className={`mb-1 font-medium text-center ${dark ? 'text-slate-400' : 'text-slate-600'} ${tip ? 'cursor-help' : ''}`}
         style={{ fontSize: Math.round(12 * scale) }}
+        title={tip}
       >
         {label}
       </div>
@@ -1972,9 +2287,10 @@ export function App() {
                   })),
                 ].map((m) => ({
                   ...m,
-                  // Q mode return ratios are on the trailing twelve months (F6): the name says so
-                  label: `${metricLabel(m.key, m.label, lang)}${mode === 'Q' && TTM_RATIOS.has(m.key) ? ` (${t('ttm', lang)})` : ''}`,
-                  ttmRatio: mode === 'Q' && TTM_RATIOS.has(m.key),
+                  // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
+                  label: rowLabel(m.key, m.label, mode, lang),
+                  // the formula of the row (F15)
+                  tip: rowTip(m.key, mode, lang),
                 })),
                 (m) => hd(m.series),
               );
@@ -2046,6 +2362,7 @@ export function App() {
                           color={clr}
                           unit={m.unit}
                           label={metricTitle(m.label, m.unit, m.source)}
+                          tip={m.tip}
                           source={m.source}
                           dark={dark}
                           scale={scale}
@@ -2089,9 +2406,10 @@ export function App() {
                         {allM.map((m) => (
                           <tr key={m.key} className={`border-t ${bdr} ${hR}`}>
                             <td
-                              className={`px-4 font-medium ${t1} sticky left-0 z-10 ${sB} whitespace-nowrap`}
+                              className={`px-4 font-medium ${t1} sticky left-0 z-10 ${sB} whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}
                               style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
-                              title={m.ttmRatio ? t('ttm.ratio', lang) : undefined}
+                              title={m.tip}
+                              data-tip={m.tip ? '' : undefined}
                             >
                               {m.label}
                               {rowUnit(m.unit, m.source?.currency, headCurrency) && (

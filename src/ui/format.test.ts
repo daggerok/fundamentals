@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { compact, DASH, formatValue, money, percent, perShare, ratio, rowUnit, sectionCurrency, shares } from './format';
+import { compact, DASH, days, formatValue, money, percent, perShare, ratio, rowUnit, sectionCurrency, shares } from './format';
 
 test('money in millions: no decimals from 1,000 M up, one fixed decimal below', () => {
   expect(money(2_894_307_700_000)).toBe('2,894,308');
@@ -33,10 +33,14 @@ test('per share with two decimals, percents with one, ratios with two and an x, 
   expect(ratio(1.8)).toBe('1.80x');
   expect(shares(3_445_000_000)).toBe('3,445.0');
   expect(shares(3_732_800_000)).toBe('3,732.8');
+  // days with one decimal, the row name says the unit (DSO, days)
+  expect(days(36.44)).toBe('36.4');
+  expect(formatValue(1234.56, 'd')).toBe('1,234.6');
+  expect(rowUnit('d', 'USD', 'USD')).toBe('');
 });
 
 test('unknown is "--" for every kind', () => {
-  for (const unit of ['$M', '$', '%', 'x', '#M', 'other']) {
+  for (const unit of ['$M', '$', '%', 'x', '#M', 'd', 'other']) {
     expect(formatValue(null, unit)).toBe(DASH);
     expect(formatValue(undefined, unit)).toBe(DASH);
     expect(formatValue(Number.NaN, unit)).toBe(DASH);

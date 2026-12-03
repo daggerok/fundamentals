@@ -82,12 +82,33 @@ test('ROE and ROA are named TTM in Q mode and use the trailing net income over t
   expect(number(row('Net Margin').get('2026 Q3'))).toBe('27.2');
 });
 
-test('Y mode keeps its names and columns: no TTM, no Q4', async () => {
+test('Y mode: no TTM, no Q4; ROE and ROA on average balances, named avg, the same as the FY column of Q mode (F6)', async () => {
   await open('AAPL', 'T', 'Y');
   expect(headers().some((th) => th.textContent === 'TTM')).toBe(false);
   expect(() => row('ROE (TTM)')).toThrow();
-  expect(row('ROE').get('2026')!.textContent).not.toBe('--');
+  // 132,175 / ((73,733 + 112,093) / 2)
+  expect(number(row('ROE (avg)').get('2026'))).toBe('142.3');
+  const name = Array.from(document.querySelectorAll('tbody td')).find((td) => td.textContent?.startsWith('ROE (avg)'))!;
+  expect(name.getAttribute('title')).toContain('average of the opening and closing equity');
   expect(document.querySelector('[data-derived]')).toBeNull();
+});
+
+test('the new rows carry their formula as the tooltip of their name (F15)', async () => {
+  await open('AAPL', 'T', 'Y');
+  const tip = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('tbody td[data-tip]')).find((td) => td.textContent?.startsWith(label))?.title;
+  expect(tip('EBITDA')).toBe('EBITDA = operating income + D&A');
+  expect(tip('Net Debt (cash only)')).toContain('Short-term investments are not in the data');
+  expect(tip('DSO, days')).toContain('receivables / revenue x 365');
+  expect(number(row('EBITDA').get('2026'))).toBe('171,486');
+  expect(number(row('Revenue YoY').get('2026'))).toBe('15.1');
+});
+
+test('a bank shows n/m with the reason on the industrial ratios (F17)', async () => {
+  await open('JPM', 'T', 'Y');
+  const cell = row('EBITDA').get('2025')!;
+  expect(cell.textContent).toBe('n/m');
+  expect(cell.querySelector('span')!.getAttribute('title')).toContain('Not meaningful for a bank or a broker');
+  expect(number(row('Revenue YoY').get('2025'))).toBe('2.8');
 });
 
 test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow with a title', async () => {

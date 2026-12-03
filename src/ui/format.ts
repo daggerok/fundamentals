@@ -6,7 +6,7 @@
 // copied from accounts src/viewer/ui/format.ts, pattern number format (one tested module for every number on screen)
 
 /** the unit kinds of the metric definitions (SEC in main.tsx) */
-export type Unit = '$M' | '$' | '%' | 'x' | '#M';
+export type Unit = '$M' | '$' | '%' | 'x' | '#M' | 'd';
 
 export const DASH = '--';
 const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -31,6 +31,8 @@ export const percent = (n: number | null | undefined): string => (isNum(n) ? `${
 export const ratio = (n: number | null | undefined): string => (isNum(n) ? `${fixed2.format(n)}x` : DASH);
 /** a share count in millions: 3,445.0 */
 export const shares = (n: number | null | undefined): string => (isNum(n) ? fixed1.format(n / 1e6) : DASH);
+/** days (DSO, DIO, DPO): 36.4; the row name says "days" */
+export const days = (n: number | null | undefined): string => (isNum(n) ? fixed1.format(n) : DASH);
 
 /** a value of a metric by its unit kind */
 export const formatValue = (n: number | null | undefined, unit: string): string => {
@@ -45,6 +47,8 @@ export const formatValue = (n: number | null | undefined, unit: string): string 
       return ratio(n);
     case '#M':
       return shares(n);
+    case 'd':
+      return days(n);
     default:
       return isNum(n) ? String(n) : DASH;
   }

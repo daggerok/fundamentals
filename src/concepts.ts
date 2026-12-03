@@ -178,10 +178,7 @@ export const CON: Record<string, string[]> = {
   sga: ['SellingGeneralAndAdministrativeExpense'],
 };
 
-/**
- * Concepts that are not rows of their own. The rules of extractRows and totalDebt read them, the
- * last group is kept in the cache for rows to come (F15: SBC-adjusted FCF, interest coverage).
- */
+/** Concepts that are not rows of their own. The rules of extractRows and totalDebt read them. */
 export const PART_CON: Record<string, string[]> = {
   profitLoss: ['ProfitLoss'],
   noncontrollingNetIncome: ['NetIncomeLossAttributableToNoncontrollingInterest'],
@@ -189,11 +186,23 @@ export const PART_CON: Record<string, string[]> = {
   noninterestIncome: ['NoninterestIncome'],
   amortization: ['AmortizationOfIntangibleAssets'],
   debt: ['DebtLongtermAndShorttermCombinedAmount', 'NotesPayable', 'SeniorNotes', 'UnsecuredDebt', 'SecuredDebt', 'LineOfCredit'],
-  notReadYet: ['ShareBasedCompensation', 'InterestExpense'],
+};
+
+/**
+ * Rows of the core metrics (F15) that make no columns: proc() reads them after the CON rows have set the columns, so a
+ * period tagged only here adds none. SBC for FCF minus SBC, interest expense for the coverage, the diluted weighted
+ * share count for the dilution (the counts a Q4 EPS divides by, Q4_EPS_SHARES).
+ */
+export const EXTRA_CON: Record<string, string[]> = {
+  sbc: ['ShareBasedCompensation'],
+  interestExpense: ['InterestExpense'],
+  dilutedShares: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted'],
 };
 
 /** Every concept the static cache keeps (KEEP_CONCEPTS of scripts/fundamentals-data.py). */
-export const KEPT_CONCEPTS: string[] = [...new Set([...Object.values(CON), ...Object.values(PART_CON)].flat())].sort();
+export const KEPT_CONCEPTS: string[] = [
+  ...new Set([...Object.values(CON), ...Object.values(PART_CON), ...Object.values(EXTRA_CON)].flat()),
+].sort();
 
 /**
  * Revenue concepts of one filing compete as totals (`maxOf`).
@@ -322,6 +331,13 @@ export function extractRows(
       rows[key] = withQ4Eps(rows[key], rows.netIncome, extractMetric(facts, Q4_EPS_SHARES[key], mode, preference));
     }
   }
+  return rows;
+}
+
+/** The EXTRA_CON rows of one company (see there). */
+export function extractExtras(facts: any, mode: DataMode, preference: CurrencyPreference): Record<string, ExtractedFact[]> {
+  const rows: Record<string, ExtractedFact[]> = {};
+  for (const [key, concepts] of Object.entries(EXTRA_CON)) rows[key] = extractMetric(facts, concepts, mode, preference);
   return rows;
 }
 
