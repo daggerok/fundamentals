@@ -38,6 +38,7 @@ import {
 import { hasInterimReports } from '../app/section-data';
 import { SEC } from '../app/statements';
 import { findTicker } from '../app/suggest';
+import { readUrlState, writeUrlState } from '../app/url-state';
 import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from '../data-utils';
 import { latestOnly } from '../request-guard';
 import { Banner } from './Banner';
@@ -80,12 +81,16 @@ const TITLE = 'SEC EDGAR Financial Dashboard';
 export function App() {
   // the saved choices (app/prefs.ts), read once per mount; the theme, palette, language and proxy URLs have their own keys
   const prefs = useMemo(() => loadPrefs(storage(), window.location), []);
+  // the address before the saved choices (U6, app/url-state.ts): a link opens its company, period and view
+  const fromUrl = useMemo(() => readUrlState(window.location.search), []);
+  /** the company of the address, loaded once the start settled, unless the cache brings the same one back */
+  const urlPending = useRef<string | null>(fromUrl.ticker ?? null);
 
   // the language (app/i18n): t() reads it, this read re-renders the tree on a switch; the theme, palette, language and
   // proxy URLs are stored when the visitor picks them, never on start, so a default that changes later reaches everyone
   // who never picked one
   const lang = useStore(langStore);
-  const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
+  const [ticker, setTicker] = useState(fromUrl.ticker || prefs.ticker || 'AAPL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<LoadFailure | null>(null);
   /** the symbol of the search that failed last: Retry asks for it again (U9) */
@@ -108,6 +113,8 @@ export function App() {
   const fromCache = useRef(false);
   const [tickers, setTickers] = useState<any>(null);
   const [tkL, setTkL] = useState(false);
+  /** the first ask for the ticker list is over, whether it worked or not */
+  const [listTried, setListTried] = useState(false);
   const [wwwOk, setWwwOk] = useState(false);
   const [dataOk, setDataOk] = useState(false);
   // Configured proxy bases (editable in Settings; persisted)
@@ -128,10 +135,10 @@ export function App() {
   // Last successfully probed bases (may equal configured, or a fallback candidate)
   const [wwwBase, setWwwBase] = useState<string | null>(null);
   const [dataBase, setDataBase] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(prefs.mode);
+  const [mode, setMode] = useState<Mode>(fromUrl.mode ?? prefs.mode);
   const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
   const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
-  const [view, setView] = useState<View>(prefs.view);
+  const [view, setView] = useState<View>(fromUrl.view ?? prefs.view);
   // light, dark or system (ui/useTheme.ts): the class on <html> is set by the boot script before the first paint and
   // kept in step by the hook; the page colours are the classes of <body> (index.html)
   const theme = useTheme();
@@ -181,7 +188,9 @@ export function App() {
         } catch {
           // a broken entry is no cache
         }
-        if (cached?.facts && cached?.company) {
+        // a link to another company does not show the cached one first
+        if (cached?.facts && cached?.company && (!urlPending.current || cached.company.ticker === urlPending.current)) {
+          urlPending.current = null;
           const comp: Company = cached.company;
           restored.current = comp;
           fromCache.current = true;
@@ -271,6 +280,7 @@ export function App() {
       setWwwOk(false);
     } finally {
       setTkL(false);
+      setListTried(true);
     }
   };
 
@@ -400,6 +410,51 @@ export function App() {
   };
 
   // Retry repeats what failed (U9): the last failed search, or the ticker list when that is what failed
+  // the address follows the company on screen, the period and the view: a new company is a new history entry, a switch
+  // replaces the entry (U6); a failed search leaves the address of the company still on screen. While Back or Forward
+  // brings another company (`navTo`), the address already names it and is left alone until it is on screen
+  const navTo = useRef<string | null>(null);
+  const lastShown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const shown = company?.ticker;
+    if (navTo.current) {
+      if (shown !== navTo.current) return;
+      navTo.current = null;
+    }
+    const now = readUrlState(window.location.search);
+    const changed = !!shown && !!lastShown.current && shown !== lastShown.current;
+    if (shown) lastShown.current = shown;
+    writeUrlState({ ticker: shown ?? now.ticker, mode, view }, changed && now.ticker !== shown ? 'push' : 'replace');
+  }, [company?.ticker, mode, view]);
+
+  // the company of a link, once the cache and the ticker list had their turn
+  useEffect(() => {
+    if (restoring || !listTried || !urlPending.current) return;
+    const sym = urlPending.current;
+    urlPending.current = null;
+    void search(sym);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoring, listTried]);
+
+  // Back and Forward: the address of that entry is drawn again (its period, view and company)
+  const searchRef = useRef(search);
+  searchRef.current = search;
+  const shownTicker = useRef<string | undefined>(undefined);
+  shownTicker.current = company?.ticker;
+  useEffect(() => {
+    const onPop = () => {
+      const s = readUrlState(window.location.search);
+      if (s.mode) setMode(s.mode);
+      if (s.view) setView(s.view);
+      if (s.ticker && s.ticker !== shownTicker.current) {
+        navTo.current = s.ticker;
+        void searchRef.current(s.ticker);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const retry = () => {
     if (tickers && failed) search(failed);
     else init();
@@ -483,7 +538,7 @@ export function App() {
               Russian words left the search field 26 px wide), their own row below xl, the search field at least 14 rem
               wide (the switches wrap under it first) and on a row of its own on a phone */}
           <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-2 max-sm:mt-2 max-sm:pb-1 xl:order-none xl:w-auto xl:min-w-0 xl:flex-1 xl:flex-nowrap xl:gap-x-5">
-            <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={search} />
+            <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={(sym) => { navTo.current = null; void search(sym); }} />
 
             {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
                 the title and the accessible name */}

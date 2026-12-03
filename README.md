@@ -16,6 +16,16 @@ SEC EDGAR Financial Fundamentals Dashboard — React + TypeScript + Tailwind CSS
 
 ---
 
+## Ссылка на компанию / Link to a company
+
+Адрес страницы хранит компанию, период и вид, например https://daggerok.github.io/fundamentals/?t=JPM&p=Q&v=T
+
+- `t`: тикер; `p`: `Y` годы, `Q` кварталы, `I` отчёты 6-K; `v`: `C` графики, `T` таблица
+- Такую ссылку можно сохранить или отправить: она откроет ту же компанию в том же виде
+- «Назад» в браузере возвращает к предыдущей компании; Сброс в Настройках очищает адрес
+
+---
+
 ## Быстрый старт / Quick start
 
 Runtime-compatible dual SEC proxy + app:

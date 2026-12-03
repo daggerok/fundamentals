@@ -7,6 +7,7 @@
 import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
 import { createStore } from '../shared/store';
 import { defaultDataSource, type PageLocation } from './source';
+import { reloadClean } from './url-state';
 
 /** Y annual, Q quarterly (with a TTM column), I interim periods of a 6-K filer */
 export type Mode = 'Y' | 'Q' | 'I';
@@ -122,10 +123,10 @@ export function saveKey(storage: Write | undefined, key: string, value: string):
   }
 }
 
-/** Reset view: the choices, theme, palette and language back to their defaults; the proxy URLs and the cached company stay */
+/** Reset view: the choices, theme, palette and language back to their defaults; the proxy URLs and the cached company stay; the address loses its company, period and view (app/url-state.ts) */
 export const VIEW_KEYS = [PREFS_KEY, THEME_KEY, PALETTE_KEY, LANG_KEY];
 
-export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = () => location.reload()): void {
+export function resetView(storage: Pick<Storage, 'removeItem'> | undefined = globalThis.localStorage, reload: () => void = reloadClean): void {
   try {
     VIEW_KEYS.forEach((k) => storage?.removeItem(k));
   } catch {
