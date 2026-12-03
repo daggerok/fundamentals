@@ -1,17 +1,15 @@
 /// <reference lib="esnext" />
 // The body of the Debug panel: status, reporting, the data connection and the recent activity (UI review U2, U3: moved
-// unchanged out of the toolbar popover into a SlidePanel). Its words and theme classes come as props until the i18n
-// PR of P4 (accounts playbook, section 4)
+// unchanged out of the toolbar popover into a SlidePanel). Its theme classes come as props (accounts playbook, section 4);
+// the log lines stay as written (pattern i18n-en-ru: logs are never translated)
 import * as React from 'react';
-import type { Language } from '../main';
+import { t } from '../app/i18n';
 import { BRAND } from './brand';
 import type { LoadFailure } from '../app/load-error';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
 import type { ReportingInfo } from '../data-utils';
 
 export type DebugBodyProps = {
-  t: (key: string, lang: Language) => string;
-  lang: Language;
   /** class strings of the theme in use */
   mt: string;
   t1: string;
@@ -41,24 +39,24 @@ export type DebugBodyProps = {
 };
 
 export function DebugBody(p: DebugBodyProps) {
-  const { t, lang, mt, t1, t2, bdr, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
+  const { mt, t1, t2, bdr, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
     reporting, proxyStatusCls, proxyStatusLabel, wwwOk, dataOk, wwwBase, dataBase, wwwProxyUrl, dataProxyUrl, logs } = p;
   return (
     // two columns from lg up, so the rows keep the width they were made for (the old popover was 22rem)
     <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2">
       <div className="min-w-0 space-y-3">
         <div className={`text-[10px] font-bold uppercase tracking-wide ${mt}`}>
-          {t('debug.overview', lang)}
+          {t('Overview')}
         </div>
         <div className={`rounded-lg border ${bdr} divide-y divide-slate-200 dark:divide-slate-700/60`}>
           <div className="flex items-start justify-between gap-3 px-3 py-2">
-            <span className={`text-xs ${mt}`}>{t('debug.status', lang)}</span>
+            <span className={`text-xs ${mt}`}>{t('Status')}</span>
             <span className={`text-xs font-mono text-right break-words ${error ? 'text-red-500' : loading || tkL ? 'text-amber-500' : BRAND.ok}`}>
               {debugStatus}
             </span>
           </div>
           <div className="flex items-start justify-between gap-3 px-3 py-2">
-            <span className={`text-xs ${mt}`}>{t('debug.company', lang)}</span>
+            <span className={`text-xs ${mt}`}>{t('Company')}</span>
             <span className={`text-xs font-mono text-right ${t1}`}>
               {company?.ticker || (ticker || '').trim().toUpperCase() || '—'}
               {company?.cik ? ` · CIK ${company.cik}` : ''}
@@ -69,59 +67,59 @@ export function DebugBody(p: DebugBodyProps) {
           )}
           <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700/60">
             <div className="px-3 py-2">
-              <div className={`text-[10px] ${mt}`}>{t('debug.source', lang)}</div>
+              <div className={`text-[10px] ${mt}`}>{t('Source')}</div>
               <div className={`text-xs font-mono font-semibold ${t1}`}>
                 {dataSource === 'cache' ? 'CACHE' : 'LIVE'}
               </div>
             </div>
             <div className="px-3 py-2">
-              <div className={`text-[10px] ${mt}`}>{t('debug.period', lang)}</div>
+              <div className={`text-[10px] ${mt}`}>{t('Period')}</div>
               <div className={`text-xs font-mono font-semibold ${t1}`}>{mode}</div>
             </div>
           </div>
           <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700/60">
             <div className="px-3 py-2">
-              <div className={`text-[10px] ${mt}`}>{t('debug.primaryCurrency', lang)}</div>
+              <div className={`text-[10px] ${mt}`}>{t('Primary currency')}</div>
               <div className={`text-xs font-mono font-semibold ${t1}`}>
                 {pd?.primaryCurrency || '—'}
               </div>
             </div>
             <div className="px-3 py-2">
-              <div className={`text-[10px] ${mt}`}>{t('debug.preferUsd', lang)}</div>
+              <div className={`text-[10px] ${mt}`}>{t('Prefer USD')}</div>
               <div className={`text-xs font-mono font-semibold ${t1}`}>
-                {preferUsd ? t('on', lang) : t('off', lang)}
+                {preferUsd ? t('On') : t('Off')}
               </div>
             </div>
           </div>
         </div>
 
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-          {t('debug.reporting', lang)}
+          {t('Reporting')}
         </div>
         <div className={`rounded-lg border ${bdr} divide-y divide-slate-200 dark:divide-slate-700/60`}>
           {[
             {
-              label: `${t('debug.used', lang)} ${t('debug.taxonomies', lang)}`,
+              label: t('Used taxonomies'),
               value: reporting?.usedTaxonomies.join(', '),
             },
             {
-              label: `${t('debug.used', lang)} ${t('debug.reports', lang)}`,
+              label: t('Used reports'),
               value: reporting?.usedForms.join(', '),
             },
             {
-              label: `${t('debug.used', lang)} ${t('debug.currencies', lang)}`,
+              label: t('Used currencies'),
               value: reporting?.usedCurrencies.join(', '),
             },
             {
-              label: `${t('debug.available', lang)} ${t('debug.taxonomies', lang)}`,
+              label: t('Available taxonomies'),
               value: reporting?.availableTaxonomies.join(', '),
             },
             {
-              label: `${t('debug.available', lang)} ${t('debug.reports', lang)}`,
+              label: t('Available reports'),
               value: reporting?.availableForms.join(', '),
             },
             {
-              label: `${t('debug.available', lang)} ${t('debug.currencies', lang)}`,
+              label: t('Available currencies'),
               value: reporting?.availableCurrencies.join(', '),
             },
           ].map((row) => (
@@ -133,18 +131,18 @@ export function DebugBody(p: DebugBodyProps) {
             </div>
           ))}
         </div>
-        <div className={`text-[10px] ${mt}`}>{t('debug.currencyScope', lang)}</div>
+        <div className={`text-[10px] ${mt}`}>{t('Available currencies are response-wide; currency preference is applied separately to each recognized metric.')}</div>
         {reporting?.usedTaxonomies.includes('ifrs-full') &&
           !reporting.availableTaxonomies.includes('us-gaap') &&
           reporting.usedForms.includes('20-F') && (
             <div className={`rounded-lg px-3 py-2 text-xs ${dark ? 'bg-amber-500/10 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
-              IFRS (ifrs-full) · 20-F · not US-GAAP/10-K
+              {t('IFRS (ifrs-full) · 20-F · not US-GAAP/10-K')}
             </div>
           )}
       </div>
       <div className="min-w-0 space-y-3">
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-          {t('debug.connection', lang)}
+          {t('Data connection')}
         </div>
         <div className={`rounded-lg border ${bdr} divide-y divide-slate-200 dark:divide-slate-700/60`}>
           {dataSource === 'live' ? (
@@ -175,9 +173,9 @@ export function DebugBody(p: DebugBodyProps) {
           ) : (
             <div className="px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-xs ${mt}`}>Static cache</span>
+                <span className={`text-xs ${mt}`}>{t('Static cache')}</span>
                 <span className={`text-xs font-mono ${dataOk ? BRAND.ok : mt}`}>
-                  {dataOk ? '● loaded' : '● waiting'}
+                  {dataOk ? t('● loaded') : t('● waiting')}
                 </span>
               </div>
               <div className={`mt-1 text-[10px] font-mono break-all ${t2}`}>
@@ -188,7 +186,7 @@ export function DebugBody(p: DebugBodyProps) {
         </div>
 
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-          {t('debug.activity', lang)}
+          {t('Recent activity')}
         </div>
         <div className={`rounded-lg border ${bdr} p-2 max-h-40 overflow-y-auto`}>
           {logs.length ? (
@@ -200,7 +198,7 @@ export function DebugBody(p: DebugBodyProps) {
               ))}
             </div>
           ) : (
-            <div className={`text-xs ${mt}`}>{t('debug.none', lang)}</div>
+            <div className={`text-xs ${mt}`}>{t('No activity yet')}</div>
           )}
         </div>
       </div>

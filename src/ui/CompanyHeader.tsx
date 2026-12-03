@@ -4,6 +4,7 @@
 // company's filings on EDGAR. A card like the section cards (the accounts card look, accounts-playbook.md); the h2 is
 // the page's company title
 import * as React from 'react';
+import { t } from '../app/i18n';
 import type { Company } from '../app/sec-client';
 import { Chip } from './Chip';
 import { monthDay, stamp } from './format';
@@ -14,7 +15,6 @@ export const CompanyHeader = ({
   currency,
   filingsUrl,
   lang,
-  tr,
   dark,
   card,
 }: {
@@ -24,9 +24,8 @@ export const CompanyHeader = ({
   currency: string | null;
   /** the company's filing index on EDGAR */
   filingsUrl: string;
+  /** the language of the month name */
   lang: 'en' | 'ru';
-  /** the app's translation of a key */
-  tr: (key: string) => string;
   dark: boolean;
   /** the class of the section cards */
   card: string;
@@ -43,15 +42,15 @@ export const CompanyHeader = ({
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Chip name="CIK" value={company.cik} dark={dark} data="cik" />
-        <Chip name="EDGAR" value={tr('co.filings')} href={filingsUrl} title={tr('co.filings.tip')} dark={dark} data="filings" />
+        <Chip name="EDGAR" value={t('filings')} href={filingsUrl} title={t('The company filings on SEC EDGAR')} dark={dark} data="filings" />
         {fiscalYearEnd && (
-          <Chip name={tr('co.fye')} value={monthDay(fiscalYearEnd, lang)} title={`${tr('co.fye.tip')} ${fiscalYearEnd}`} dark={dark} data="fye" />
+          <Chip name={t('FY end')} value={monthDay(fiscalYearEnd, lang)} title={`${t('Fiscal year end; the newest one in the data:')} ${fiscalYearEnd}`} dark={dark} data="fye" />
         )}
-        {currency && <Chip name={tr('co.currency')} value={currency} dark={dark} data="currency" />}
+        {currency && <Chip name={t('Currency')} value={currency} dark={dark} data="currency" />}
         {source && (
-          <Chip name={tr('co.source')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={tr(`co.source.${source}`)} dark={dark} data="source" />
+          <Chip name={t('Data')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')} dark={dark} data="source" />
         )}
-        {when && <Chip name={tr(source === 'live' ? 'co.fetched' : 'co.updated')} value={when} dark={dark} data="updated" />}
+        {when && <Chip name={source === 'live' ? t('Fetched') : t('Cache')} value={when} dark={dark} data="updated" />}
       </div>
     </section>
   );

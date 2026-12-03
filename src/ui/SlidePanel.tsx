@@ -5,12 +5,13 @@
 // Escape close it; a press on the page under it does not (owner 2026-12-03: menus stay open until explicitly toggled,
 // Escape closes). `tools` sit right after the title
 // copied from accounts src/viewer/ui/SlidePanel.tsx, pattern slide-down-panels; without the press-on-the-page close, the
-// words as props until the i18n move (closeLabel), the box under fundamentals' sticky toolbar instead of a sticky one
+// box under fundamentals' sticky toolbar instead of a sticky one
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../app/i18n';
 import { panelRoom } from '../app/overlay';
 
-export function SlidePanel({ open, title, closeLabel, onClose, id, children, tools }: { open: boolean; title: string; closeLabel: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
+export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const [room, setRoom] = useState<number | undefined>(undefined);
   const close = useRef(onClose);
@@ -64,7 +65,7 @@ export function SlidePanel({ open, title, closeLabel, onClose, id, children, too
                 <h2 className="text-sm font-semibold">{title}</h2>
                 {tools}
               </div>
-              <button type="button" className="tb self-start" title={closeLabel} aria-label={closeLabel} onClick={onClose}>✕</button>
+              <button type="button" className="tb self-start" title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
             </div>
             <div className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
           </section>

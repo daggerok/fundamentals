@@ -13,7 +13,7 @@ A static web app for the fundamentals of companies that file with the SEC (US fi
 - search a ticker or a company name, load its SEC companyfacts
 - four sections: Income Statement, Cash Flow, Balance Sheet, Per Share & Other, each as charts or as a table
 - annual (Y), quarterly (Q) and foreign interim 6-K (I) periods
-- English and Russian; theme light, dark or system (follows the device, the default); color palette green (the default), indigo or blue in Settings; the right colors from the first paint
+- English and Russian: one flag button shows the language in use, a click switches, the choice is remembered; theme light, dark or system (follows the device, the default); color palette green (the default), indigo or blue in Settings; the right colors from the first paint
 
 Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); on localhost it can read SEC live through the local proxies
 
@@ -65,6 +65,7 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 - **Reusable components:** a control or rule used twice gets its own file (`src/ui/`, `src/app/`), its rules a tested pure function
 - **Storage:** the page shares its origin with the owner's other apps on daggerok.github.io, so it never calls `localStorage.clear()` and removes only its own keys; every key starts with `fundamentals` (`fundamentals.prefs`, `fundamentals-theme`, `fundamentals-palette`, `fundamentals.lang`, `fundamentals.proxy-www`, `fundamentals.proxy-data`), the last company lives in the IndexedDB database `fundamentals`; the earlier `sec-*` keys are moved once on start (`src/app/migrate.ts`); Full reset in Settings removes only these keys and that database
 - **Theme, palette and CSP:** the accent of the app is the `--brand*` CSS variables of `src/index.css` on `html[data-palette]` (pattern color-palettes; components use `src/ui/brand.ts`, never a fixed accent class), gains, losses and the section and chart colours stay fixed; the inline `#theme-boot` script in `src/index.html` sets `.dark` and `data-palette` before the bundle loads, so there is no white flash (its copy of the rules is pinned to `src/shared/theme` by `src/theme-inline.test.ts`); `src/build/postbuild.ts` writes a Content-Security-Policy meta into every built page with the hash of that script, `connect-src` stays open for https and the localhost proxy ports
+- **Texts:** every visible text goes through `t('English text')` of `src/app/i18n` (pattern i18n-en-ru): the English text is the key, `src/app/i18n/ru.ts` holds the Russian lines, `src/app/i18n/i18n.test.ts` fails on a text without a Russian line, a key built at run time or a variable passed to `t()`; the words of the data (metric names, formulas, n/m reasons, load errors) are literal maps in `src/ui/words.ts`; logs and Debug activity lines stay English
 - **Proxies:** the local proxy binds 127.0.0.1 only; the Cloudflare Worker answers only https://daggerok.github.io and only the tickers and companyfacts paths
 - **Dependencies:** only what `src` imports; `bun install -E`
 

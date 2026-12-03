@@ -26,7 +26,6 @@ export const CellTipHost = ({
   api,
   infoOf,
   cik,
-  tr,
   dark,
   reset,
 }: {
@@ -34,7 +33,6 @@ export const CellTipHost = ({
   /** what the tooltip of a cell says: the row key and column index of the cell */
   infoOf: (key: string, col: number) => CellInfo | null;
   cik: string;
-  tr: (key: string) => string;
   dark: boolean;
   /** a change of it (company, mode, view, language) closes the tooltip */
   reset: unknown;
@@ -89,7 +87,6 @@ export const CellTipHost = ({
       info={info}
       cik={cik}
       pinned={shown.pinned}
-      tr={tr}
       dark={dark}
       onEnter={keep}
       onLeave={drop}
