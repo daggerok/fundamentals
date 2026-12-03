@@ -31,6 +31,8 @@ import { DebugBody } from './ui/DebugPanel';
 import { Pill } from './ui/Pill';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
+import { MenuToggle, Slot, Traveler } from './ui/MobileMenu';
+import { PHONE_QUERY, useMedia } from './ui/useMedia';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
 
 export type Language = 'en' | 'ru';
@@ -206,6 +208,8 @@ const translations: Record<Language, Record<string, string>> = {
     'debug.none': 'No activity yet',
     'cache.restored': 'Restored from cache',
     'settings.close': 'Close',
+    'menu.show': 'Show the buttons',
+    'menu.hide': 'Hide the buttons',
     'view.charts': 'Charts',
     'view.table': 'Table',
     'mode.annual': 'Annual',
@@ -345,6 +349,8 @@ const translations: Record<Language, Record<string, string>> = {
     'debug.none': 'Событий пока нет',
     'cache.restored': 'Восстановлено из кэша',
     'settings.close': 'Закрыть',
+    'menu.show': 'Показать кнопки',
+    'menu.hide': 'Скрыть кнопки',
     'view.charts': 'Графики',
     'view.table': 'Таблица',
     'mode.annual': 'Годовой',
@@ -1079,6 +1085,11 @@ export function App() {
   // The open panel (one at a time, like accounts): session UI only, closed after a reload
   const [panel, setPanel] = useState<'settings' | 'debug' | null>(null);
   const togglePanel = (which: 'settings' | 'debug') => setPanel((open) => (open === which ? null : which));
+  // the phone toolbar: its buttons fold under ☰ (ui/MobileMenu.tsx), the theme button travels between two slots
+  const phone = useMedia(PHONE_QUERY);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const themeHome = useRef<HTMLSpanElement>(null);
+  const themeAway = useRef<HTMLSpanElement>(null);
   const [company, setCompany] = useState<any>(cached?.company || null);
   const [tickers, setTickers] = useState<any>(null);
   const [tkL, setTkL] = useState(false);
@@ -1520,6 +1531,18 @@ export function App() {
         ? t('debug.ready', lang)
         : t('debug.idle', lang);
 
+  const themeButton = (
+    <button
+      type="button"
+      onClick={() => setDark((d) => !d)}
+      title={t('tip.theme', lang)}
+      aria-label={t('tip.theme', lang)}
+      className="tb"
+    >
+      {dark ? '☀️' : '🌙'}
+    </button>
+  );
+
   return (
     <div className="flex min-h-screen flex-col">
       {/* the sticky box holds the toolbar and, under it, the panels; the blur stays on the toolbar alone, so the panels'
@@ -1527,52 +1550,12 @@ export function App() {
       <div className="sticky top-0 z-50">
         <div className={`${bg} backdrop-blur-md border-b ${bdr}`}>
         <div className="px-4 xl:px-8">
-          <div className="flex items-center gap-2 sm:gap-3 py-3">
-            {/* 1. Debug: the panel slides down over the page (SlidePanel below the toolbar) */}
-            <button
-              type="button"
-              onClick={() => togglePanel('debug')}
-              title={t('tip.proxyToggle', lang)}
-              aria-label={t('tip.proxyToggle', lang)}
-              aria-expanded={panel === 'debug'}
-              aria-controls="debug-wrap"
-              className={`tb text-sm ${panel === 'debug' ? 'on' : ''}`}
-            >
-              ⌘
-            </button>
-
-            {/* 2. Proxy online indicators — LIVE: green/red health; CACHE: muted/disabled */}
-            <div
-              className="flex gap-1.5 flex-shrink-0"
-              title={
-                dataSource === 'cache'
-                  ? `${t('tip.proxy', lang)} (${t('source.cache', lang)} — ${t('proxy.indicatorsDisabled', lang)})`
-                  : t('tip.proxy', lang)
-              }
-              aria-label={t('tip.proxy', lang)}
-              data-proxy-indicators={dataSource === 'cache' ? 'disabled' : 'live'}
-            >
-              <div
-                className={`h-2.5 w-2.5 rounded-full ${
-                  dataSource === 'cache'
-                    ? 'bg-slate-400/50 dark:bg-slate-600/50'
-                    : wwwOk
-                      ? dotOn
-                      : 'bg-red-500'
-                }`}
-              />
-              <div
-                className={`h-2.5 w-2.5 rounded-full ${
-                  dataSource === 'cache'
-                    ? 'bg-slate-400/50 dark:bg-slate-600/50'
-                    : dataOk
-                      ? dotOn
-                      : tkL || loading
-                        ? 'bg-yellow-400 animate-pulse'
-                        : 'bg-red-500'
-                }`}
-              />
-            </div>
+          {/* a phone (U1): ☰, the search field with the load button and the theme button in one row, period and view right-
+              aligned on the next, the other buttons folded under ☰ (accounts ui/MobileMenu.tsx); from sm up the buttons are in
+              the first row, from lg up period and view too */}
+          <div className="relative">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 py-3 sm:gap-3 lg:flex-nowrap">
+            <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} label={t(menuOpen ? 'menu.hide' : 'menu.show', lang)} />
 
             {/* 3. Search input */}
             <div className="flex-1 min-w-0 relative" title={t('tip.search', lang)}>
@@ -1657,92 +1640,142 @@ export function App() {
               )}
             </button>
 
-            {/* 5. Y / Q / I (annual / quarterly / foreign interim 6-K) */}
-            <div title={t('tip.mode', lang)} className="flex-shrink-0">
-              <Pill
-                value={mode}
-                options={[
-                  { k: 'Y', l: 'Y' },
-                  { k: 'Q', l: 'Q' },
-                  { k: 'I', l: 'I' },
-                ]}
-                onChange={(k) => setMode(k as Mode)}
-                dark={dark}
-                accent={a}
-                title={t('tip.mode', lang)}
-              />
+            {phone && <Slot slot={themeHome} />}
+
+            {/* 5, 6. period and view: their own line below lg, at its right end (one row of everything left the search
+                field 26 px wide at 640 px) */}
+            <div className="flex items-center gap-2 sm:gap-3 max-lg:order-last max-lg:w-full max-lg:justify-end">
+              {/* 5. Y / Q / I (annual / quarterly / foreign interim 6-K) */}
+              <div title={t('tip.mode', lang)} className="flex-shrink-0">
+                <Pill
+                  value={mode}
+                  options={[
+                    { k: 'Y', l: 'Y' },
+                    { k: 'Q', l: 'Q' },
+                    { k: 'I', l: 'I' },
+                  ]}
+                  onChange={(k) => setMode(k as Mode)}
+                  dark={dark}
+                  accent={a}
+                  title={t('tip.mode', lang)}
+                />
+              </div>
+
+              {/* 6. Tables / charts */}
+              <div title={t('tip.view', lang)} className="flex-shrink-0">
+                <Pill
+                  value={view}
+                  options={[
+                    { k: 'C', l: '◔' },
+                    { k: 'T', l: '⊞' },
+                  ]}
+                  onChange={(k) => setView(k as View)}
+                  dark={dark}
+                  accent={a}
+                  title={t('tip.view', lang)}
+                />
+              </div>
+
             </div>
 
-            {/* 6. Tables / charts */}
-            <div title={t('tip.view', lang)} className="flex-shrink-0">
-              <Pill
-                value={view}
-                options={[
-                  { k: 'C', l: '◔' },
-                  { k: 'T', l: '⊞' },
-                ]}
-                onChange={(k) => setView(k as View)}
-                dark={dark}
-                accent={a}
-                title={t('tip.view', lang)}
-              />
+            {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
+            <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
+            <div className="flex w-full items-center justify-evenly gap-1 sm:contents">
+              {/* 1. Debug: the panel slides down over the page (SlidePanel below the toolbar) */}
+              <button
+                type="button"
+                onClick={() => togglePanel('debug')}
+                title={t('tip.proxyToggle', lang)}
+                aria-label={t('tip.proxyToggle', lang)}
+                aria-expanded={panel === 'debug'}
+                aria-controls="debug-wrap"
+                className={`tb text-sm sm:-order-1 ${panel === 'debug' ? 'on' : ''}`}
+              >
+                ⌘
+              </button>
+
+              {/* 2. Proxy online indicators — LIVE: green/red health; CACHE: muted/disabled */}
+              <div
+                className="flex gap-1.5 flex-shrink-0 sm:-order-1"
+                title={
+                  dataSource === 'cache'
+                    ? `${t('tip.proxy', lang)} (${t('source.cache', lang)} — ${t('proxy.indicatorsDisabled', lang)})`
+                    : t('tip.proxy', lang)
+                }
+                aria-label={t('tip.proxy', lang)}
+                data-proxy-indicators={dataSource === 'cache' ? 'disabled' : 'live'}
+              >
+                <div
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    dataSource === 'cache'
+                      ? 'bg-slate-400/50 dark:bg-slate-600/50'
+                      : wwwOk
+                        ? dotOn
+                        : 'bg-red-500'
+                  }`}
+                />
+                <div
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    dataSource === 'cache'
+                      ? 'bg-slate-400/50 dark:bg-slate-600/50'
+                      : dataOk
+                        ? dotOn
+                        : tkL || loading
+                          ? 'bg-yellow-400 animate-pulse'
+                          : 'bg-red-500'
+                  }`}
+                />
+              </div>
+
+              {/* 6b. Data source CACHE/LIVE emoji log — sitting between tables/charts and themes */}
+              <div title={t('tip.source', lang)} className="flex-shrink-0">
+                <Pill
+                  value={dataSource}
+                  options={[
+                    { k: 'cache', l: '💾' },
+                    { k: 'live', l: '🌐' },
+                  ]}
+                  onChange={(k) => setDataSource(k as DataSource)}
+                  dark={dark}
+                  accent={a}
+                  title={`${t('tip.source', lang)}: ${t(`source.${dataSource}.hint`, lang)}`}
+                />
+              </div>
+
+              {/* 7. Theme: beside the search field on a phone, travels into this row with ☰ */}
+              {phone ? <Slot slot={themeAway} /> : themeButton}
+
+              {/* 8. i18n */}
+              <div title={t('tip.lang', lang)} className="flex-shrink-0">
+                <Pill
+                  value={lang}
+                  options={[
+                    { k: 'en', l: '🇺🇸' },
+                    { k: 'ru', l: '🇷🇺' },
+                  ]}
+                  onChange={(k) => setLang(k as Language)}
+                  dark={dark}
+                  accent={a}
+                  title={t('tip.lang', lang)}
+                />
+              </div>
+
+              {/* 9. Settings: the panel slides down over the page (SlidePanel below the toolbar) */}
+              <button
+                type="button"
+                onClick={() => togglePanel('settings')}
+                title={t('tip.settings', lang)}
+                aria-label={t('tip.settings', lang)}
+                aria-expanded={panel === 'settings'}
+                aria-controls="settings-wrap"
+                className={`tb ${panel === 'settings' ? 'on' : ''}`}
+              >
+                ⚙️
+              </button>
             </div>
-
-            {/* 6b. Data source CACHE/LIVE emoji log — sitting between tables/charts and themes */}
-            <div title={t('tip.source', lang)} className="flex-shrink-0">
-              <Pill
-                value={dataSource}
-                options={[
-                  { k: 'cache', l: '💾' },
-                  { k: 'live', l: '🌐' },
-                ]}
-                onChange={(k) => setDataSource(k as DataSource)}
-                dark={dark}
-                accent={a}
-                title={`${t('tip.source', lang)}: ${t(`source.${dataSource}.hint`, lang)}`}
-              />
-            </div>
-
-            {/* 7. Theme */}
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              title={t('tip.theme', lang)}
-              aria-label={t('tip.theme', lang)}
-              className={`flex-shrink-0 text-base leading-none px-2 py-1.5 rounded-lg transition-colors ${
-                dark ? `${a.sun} hover:bg-slate-800` : 'text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              {dark ? '☀️' : '🌙'}
-            </button>
-
-            {/* 8. i18n */}
-            <div title={t('tip.lang', lang)} className="flex-shrink-0">
-              <Pill
-                value={lang}
-                options={[
-                  { k: 'en', l: '🇺🇸' },
-                  { k: 'ru', l: '🇷🇺' },
-                ]}
-                onChange={(k) => setLang(k as Language)}
-                dark={dark}
-                accent={a}
-                title={t('tip.lang', lang)}
-              />
-            </div>
-
-            {/* 9. Settings: the panel slides down over the page (SlidePanel below the toolbar) */}
-            <button
-              type="button"
-              onClick={() => togglePanel('settings')}
-              title={t('tip.settings', lang)}
-              aria-label={t('tip.settings', lang)}
-              aria-expanded={panel === 'settings'}
-              aria-controls="settings-wrap"
-              className={`tb ${panel === 'settings' ? 'on' : ''}`}
-            >
-              ⚙️
-            </button>
+            </div></div>
+          </div>
+          {phone && <Traveler away={menuOpen} home={themeHome} target={themeAway}>{themeButton}</Traveler>}
           </div>
 
         </div>
