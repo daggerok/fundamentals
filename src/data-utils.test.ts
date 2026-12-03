@@ -587,6 +587,41 @@ describe('concept priority across aliases (real SEC rows)', () => {
   });
 });
 
+describe('a sub-line of the same filing is not the total (partBelow, cost of revenue)', () => {
+  const tenK = (accn: string, filed: string) => ({ accn, filed, fy: 2025, fp: 'FY', form: '10-K', start: '2024-01-01', end: '2024-12-31' });
+  const keys = ['CostOfGoodsAndServicesSold', 'CostOfRevenue'];
+
+  test('CAT FY2024: CostOfGoodsAndServicesSold 33 next to CostOfRevenue 40,199 of the same 10-K is a part', () => {
+    const facts = {
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [{ ...tenK('0000018230-26-000008', '2026-02-13'), val: 33000000 }] } },
+        CostOfRevenue: { units: { USD: [{ ...tenK('0000018230-26-000008', '2026-02-13'), val: 40199000000 }] } },
+      },
+    };
+    expect(extractMetric(facts, keys, 'Y')[0]).toMatchObject({ _concept: 'CostOfGoodsAndServicesSold', val: 33000000 });
+    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5 })[0]).toMatchObject({ _concept: 'CostOfRevenue', val: 40199000000 });
+  });
+
+  test('the first alias stays when it is at least half of the other, or the other is in another filing', () => {
+    const close = {
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [{ ...tenK('a-1', '2025-02-01'), val: 900 }] } },
+        CostOfRevenue: { units: { USD: [{ ...tenK('a-1', '2025-02-01'), val: 1000 }] } },
+      },
+    };
+    expect(extractMetric(close, keys, 'Y', {}, { partBelow: 0.5 })[0]).toMatchObject({ _concept: 'CostOfGoodsAndServicesSold', val: 900 });
+    const apart = {
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [{ ...tenK('a-2', '2026-02-01'), val: 30 }] } },
+        CostOfRevenue: { units: { USD: [{ ...tenK('a-1', '2025-02-01'), val: 1000 }] } },
+      },
+    };
+    expect(extractMetric(apart, keys, 'Y', {}, { partBelow: 0.5 })[0]).toMatchObject({ _concept: 'CostOfGoodsAndServicesSold', val: 30 });
+    const alone = { 'us-gaap': { CostOfGoodsAndServicesSold: apart['us-gaap'].CostOfGoodsAndServicesSold } };
+    expect(extractMetric(alone, keys, 'Y', {}, { partBelow: 0.5 })[0].val).toBe(30);
+  });
+});
+
 describe('total debt (values in $M from the cache)', () => {
   const parts = (values: Record<string, number>) => (concept: string) => values[concept];
 

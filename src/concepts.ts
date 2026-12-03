@@ -249,9 +249,17 @@ export const DEBT_CURRENT_BY_TICKER: Record<string, string> = {
 /** CapEx aliases that only fill a period the first ones leave empty (see ExtractOptions.fallbackOnly). */
 const CAPEX_FALLBACK = ['PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOtherPropertyPlantAndEquipment'];
 
+/**
+ * A cost of revenue alias below this share of another alias of the same filing and period is a sub-line, not the total
+ * (ExtractOptions.partBelow): CAT tags CostOfGoodsAndServicesSold 33 next to CostOfRevenue 40,199 for FY2024, BE 21
+ * next to 1,069, HEI and XYZ the same way. Half, like the revenue rule (TOTAL_FIRST_MIN_SHARE).
+ */
+export const COST_PART_BELOW = 0.5;
+
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
   if (key === 'capex') return { absolute: true, fallbackOnly: CAPEX_FALLBACK };
+  if (key === 'costOfRevenue') return { partBelow: COST_PART_BELOW };
   if (key !== 'revenue') return {};
   return {
     maxOf: REVENUE_TOTALS,

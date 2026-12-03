@@ -137,6 +137,14 @@ describe('n/m and empty cells', () => {
     expect(company('ABBV', 'Y')('roe', '2025')).toEqual({ value: null, nm: 'negativeEquity' });
   });
 
+  test.skipIf(!cached('ABBV') || !cached('BKNG'))('Q mode: the same n/m rule on the FY columns and the quarters (ABBV 15,367%, BKNG 22,574% before)', () => {
+    const abbv = company('ABBV', 'Q');
+    expect(abbv('roe', '2025 FY')).toEqual({ value: null, nm: 'negativeEquity' });
+    // the twelve months to 2025 Q4 average the same two year-end balances
+    expect(abbv('roe', '2025 Q4')).toEqual({ value: null, nm: 'negativeEquity' });
+    expect(company('BKNG', 'Q')('roe', '2023 FY')).toEqual({ value: null, nm: 'negativeEquity' });
+  });
+
   test.skipIf(!cached('MRK'))('MRK FY2011: a share count tagged in thousands gives no dilution of 99,166,567%', () => {
     expect(company('MRK', 'Y')('dilution', '2011')).toEqual({ value: null, nm: 'shareScale' });
   });
