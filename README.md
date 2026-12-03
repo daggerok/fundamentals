@@ -1,6 +1,6 @@
 # fundamentals
 
-SEC EDGAR Financial Fundamentals Dashboard — React + TypeScript + Tailwind CSS v4 (Parcel build) + GitHub Pages.
+SEC EDGAR Financial Fundamentals Dashboard - React + TypeScript + Tailwind CSS v4 (Parcel build) + GitHub Pages.
 
 > **RU:** Дашборд фундаментальных данных публичных компаний США на базе бесплатного API SEC EDGAR. Статическое приложение: React + TypeScript + Tailwind v4, сборка Parcel, деплой на GitHub Pages.
 
@@ -38,8 +38,8 @@ cd fundamentals
 bun install -E && bun serve:proxy
 ```
 
-Для локального UI запустите `bun serve:app` в другом терминале.
-Откройте: **http://localhost:1234** (Parcel)  
+Для локального UI запусти `bun serve:app` в другом терминале.
+Открой: **http://localhost:1234** (Parcel)  
 Прокси (как в runtime):
 
 | Порт | Host | Пример URL |
@@ -53,17 +53,17 @@ bun install -E && bun serve:proxy
 
 ## Прокси (обязательно для live SEC data)
 
-### Вариант A — dual Bun SEC proxy (runtime-compatible) ✅ default
+### Вариант A - dual Bun SEC proxy (runtime-compatible) ✅ default
 
 ```bash
 bun install -E && bun serve:proxy
 ```
 
-Команда запускает оба прокси с обязательным SEC `User-Agent`: `www.sec.gov` на `8011` и `data.sec.gov` на `8012`. Для локального UI отдельно выполните `bun serve:app`.
+Команда запускает оба прокси с обязательным SEC `User-Agent`: `www.sec.gov` на `8011` и `data.sec.gov` на `8012`. Для локального UI отдельно выполни `bun serve:app`.
 
 Приложение само **пробивает** кандидатов `http://localhost:{8011,8010,8080,3000,8012}/proxy` (логика как в runtime).
 
-### Вариант B — один современный Bun-прокси (User-Agent + оба хоста)
+### Вариант B - один современный Bun-прокси (User-Agent + оба хоста)
 
 ```bash
 # Терминал 1
@@ -82,11 +82,11 @@ MODE=www  PORT=8011 bun ./scripts/fundamentals-local-proxy.ts &
 MODE=data PORT=8012 bun ./scripts/fundamentals-local-proxy.ts &
 ```
 
-### Вариант C — Cloudflare Worker (hosted GitHub Pages)
+### Вариант C - Cloudflare Worker (hosted GitHub Pages)
 
-См. `scripts/fundamentals-cloudflare-proxy.js` — SEC-релей с CORS + User-Agent.  
+Смотри `scripts/fundamentals-cloudflare-proxy.js` - SEC-релей с CORS + User-Agent.  
 Воркер отдаёт только `company_tickers.json` и `companyfacts/CIK##########.json` и только для origin `https://daggerok.github.io` (форк меняет `ALLOW_ORIGIN`). Локальный Bun-прокси слушает только `127.0.0.1`.  
-В UI (Settings ⚙) укажите base URL воркера; app также умеет unified base.
+В UI (Settings ⚙) укажи base URL воркера; app также умеет unified base.
 
 ---
 
@@ -153,16 +153,16 @@ fundamentals/
 ## Полезные ссылки
 
 - GitHub Pages: https://daggerok.github.io/fundamentals/
-- [fundamentals-runtime](https://github.com/daggerok/fundamentals-runtime) — предыдущая Babel/HTML версия (источник dual-proxy UX)
-- [options-desk](https://github.com/daggerok/options-desk) — архитектурный baseline
+- [fundamentals-runtime](https://github.com/daggerok/fundamentals-runtime) - предыдущая Babel/HTML версия (источник dual-proxy UX)
+- [options-desk](https://github.com/daggerok/options-desk) - архитектурный baseline
 - [SEC EDGAR API](https://www.sec.gov/edgar/sec-api-documentation)
 
 ---
 
 ## Dependency updates (как в csv)
 
-- **CI** job `npm-check-updates` — на каждый push/PR проверяет, что `bunx npm-check-updates -u` + install + build проходят (без коммита).
-- **Ручной апгрейд и push**: Actions → **Dependency Updates** → Run workflow (ветка, commit message). Обновляет `package.json` / `bun.lock`, билдит, коммитит и пушит, затем триггерит GitHub Pages.
+- **CI** job `npm-check-updates` - на каждый push/PR проверяет, что `bunx npm-check-updates -u` + install + build проходят (без коммита).
+- **Ручной апгрейд и push**: Actions -> **Dependency Updates** -> Run workflow (ветка, commit message). Обновляет `package.json` / `bun.lock`, билдит, коммитит и пушит, затем триггерит GitHub Pages.
 
 ---
 
@@ -202,7 +202,7 @@ GitHub Action **Update SEC data** runs this by hand (`workflow_dispatch`, no sch
 
 ## Static CACHE (options-desk pattern)
 
-Pre-fetch SEC companyfacts into `data/fundamentals/{TICKER}.json`, then `postbuild` copies `data/` → `dist/data/` for GitHub Pages.
+Pre-fetch SEC companyfacts into `data/fundamentals/{TICKER}.json`, then `postbuild` copies `data/` -> `dist/data/` for GitHub Pages.
 
 ```bash
 # coverage-first: download MISSING tickers from company_tickers.json (then refresh stale)
@@ -214,7 +214,7 @@ TICKERS="AAPL MSFT NVDA" uv run python scripts/fundamentals-data.py
 # force re-fetch even if "fresh"
 SKIP_FRESH_HOURS=0 MAX_FETCHES=10 TICKERS="AAPL" uv run python scripts/fundamentals-data.py
 
-bun run build   # ncp → dist/data/
+bun run build   # ncp -> dist/data/
 ```
 
 Predecessor CIKs: a ticker that moved to a new CIK in a reorganization (`PREDECESSOR_CIKS` in `scripts/fundamentals-data.py`, today only XOM -> old CIK 34088) also gets the old CIK's companyfacts merged into its cache file: every filing's rows are kept (a filing listed under both CIKs once), so the old 10-Qs keep their own quarters, and the dashboard shows the newest filing of a period like it does for one CIK. LIVE mode still reads only the current CIK.
@@ -222,16 +222,16 @@ Predecessor CIKs: a ticker that moved to a new CIK in a reorganization (`PREDECE
 `MAX_FETCHES` only caps **successful writes this run**. Re-run to continue covering the ~9k SEC ticker map (missing first). Fresh files (`SKIP_FRESH_HOURS`, default 24h) are skipped automatically.
 
 
-In the app **Settings → Data source**:
+In the app **Settings -> Data source**:
 - **CACHE** (default on GitHub Pages): load app-relative `./data/fundamentals/{TICKER}.json`. The browser resolves this to `/fundamentals/data/TSM.json` on this project's Pages deployment and `/data/TSM.json` on localhost.
-- **LIVE** (default on localhost): resolve ticker → CIK with `company_tickers.json`, then fetch SEC companyfacts via the data proxy.
+- **LIVE** (default on localhost): resolve ticker -> CIK with `company_tickers.json`, then fetch SEC companyfacts via the data proxy.
 
 SEC companyfacts payloads are keyed by CIK and do **not** guarantee a `symbol` field. The app keeps the searched ticker from `company_tickers.json`; the pre-fetch script adds `symbol` and `ticker` only to the local cache wrapper.
 
 The report selector supports:
-- **Y** — annual `10-K`, `20-F`, and `40-F` reports.
-- **Q** — quarterly `10-Q` reports with a Q4 column per fiscal year (the Q4 the 10-K reports, else the year minus the nine months to date, both as first filed, marked Δ; balances at the year end; a Q4 EPS only as Q4 net income over Q4 weighted shares), FY columns in the table, and a TTM column (sum of the last 4 quarters) at the newest end. ROE and ROA are TTM net income over the average balance of the year and say `(TTM)`, ROE is `n/m` when equity is <= 0 at either end; margins stay per quarter. Charts draw quarters only.
-- **I** — foreign interim `6-K` reports, labeled from their actual period (`H1`, `9M`, or date range) rather than pretending they are discrete quarters.
+- **Y** - annual `10-K`, `20-F`, and `40-F` reports.
+- **Q** - quarterly `10-Q` reports with a Q4 column per fiscal year (the Q4 the 10-K reports, else the year minus the nine months to date, both as first filed, marked Δ; balances at the year end; a Q4 EPS only as Q4 net income over Q4 weighted shares), FY columns in the table, and a TTM column (sum of the last 4 quarters) at the newest end. ROE and ROA are TTM net income over the average balance of the year and say `(TTM)`, ROE is `n/m` when equity is <= 0 at either end; margins stay per quarter. Charts draw quarters only.
+- **I** - foreign interim `6-K` reports, labeled from their actual period (`H1`, `9M`, or date range) rather than pretending they are discrete quarters.
 
 In **Y** mode ROE and ROA divide by the average of the opening and closing balance and say `(avg)`; the first year stays empty. Beside the statements every section shows the core metrics: revenue and net income YoY and CAGR 3Y and 5Y, EBITDA, interest coverage, SBC, FCF margin, cash conversion, FCF minus SBC, payout / FCF, net debt (after cash and short-term investments), net debt / EBITDA, DSO, DIO, DPO, diluted shares and dilution. Hover a row name for its formula, an `n/m` cell for the reason. For banks, brokers and insurers (net premiums earned of at least half of revenue) the industrial ratios are `n/m`. Valuation, scores and DCF live in Stocks: the Stocks chip of the company header opens them.
 
