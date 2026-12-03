@@ -6,6 +6,8 @@ import { PROXY_COMMAND } from './app/sec-client';
 
 const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
+// the Settings body moved out of main.tsx into its panel (P2-4); its source counts as the App's for these checks
+const settings = readFileSync(new URL('./ui/SettingsPanel.tsx', import.meta.url), 'utf8');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const updateWorkflow = readFileSync(
   new URL('../.github/workflows/update-data.yml', import.meta.url),
@@ -43,10 +45,11 @@ describe('color theme settings', () => {
     expect(main).toContain("type ColorThemeId = 'fundamentals' | 'options-desk'");
     expect(main).toContain("const DEFAULT_COLOR_THEME: ColorThemeId = 'fundamentals'");
     expect(main).toContain("normalizeColorTheme(prefs.colorTheme)");
-    expect(main).toContain("t('settings.colorTheme', lang)");
+    expect(main).toContain('setColorTheme(normalizeColorTheme(id))');
+    expect(settings).toContain("t('settings.colorTheme', lang)");
     expect(main).toContain("'colorTheme.fundamentals': 'Emerald Ledger'");
     expect(main).toContain("'colorTheme.options-desk': 'Indigo Desk'");
-    expect(main).toContain('t(`colorTheme.${colorTheme}`, lang)');
+    expect(settings).toContain('t(`colorTheme.${colorTheme}`, lang)');
     expect(main).toContain("dataset.palette = colorTheme");
     expect(main).toContain("ACCENT[colorTheme]");
     expect(css).toContain("data-palette='options-desk'");

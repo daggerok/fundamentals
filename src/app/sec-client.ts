@@ -5,6 +5,10 @@
 /** the one supported way to start both SEC proxies (package.json serve:proxy), drawn only by ui/ProxyHelp.tsx */
 export const PROXY_COMMAND = 'bun install -E && bun serve:proxy';
 
+/** the proxy bases Settings starts with (package.json serve:proxy:www and serve:proxy:data) */
+export const DEFAULT_WWW_PROXY = 'http://localhost:8011/proxy';
+export const DEFAULT_DATA_PROXY = 'http://localhost:8012/proxy';
+
 /** every proxy base answered with an error or did not answer: the lines go to Debug, the statuses classify the failure */
 export class ProbeFailed extends Error {
   constructor(readonly lines: string[], readonly statuses: number[]) {

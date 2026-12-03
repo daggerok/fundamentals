@@ -25,14 +25,19 @@ import {
 import { latestOnly } from './request-guard';
 import { Banner } from './ui/Banner';
 import { ProxyHelp } from './ui/ProxyHelp';
-import { ProbeFailed, probe } from './app/sec-client';
+import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY, ProbeFailed, probe } from './app/sec-client';
+import { trackKeys } from './app/focus';
+import { DebugBody } from './ui/DebugPanel';
+import { Pill } from './ui/Pill';
+import { SettingsBody } from './ui/SettingsPanel';
+import { SlidePanel } from './ui/SlidePanel';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
 
-type Language = 'en' | 'ru';
-type Mode = 'Y' | 'Q' | 'I';
-type View = 'T' | 'C';
+export type Language = 'en' | 'ru';
+export type Mode = 'Y' | 'Q' | 'I';
+export type View = 'T' | 'C';
 /** CACHE = same-origin ./data/fundamentals/{TICKER}.json (GitHub Pages); LIVE = SEC via proxy */
-type DataSource = 'cache' | 'live';
+export type DataSource = 'cache' | 'live';
 
 /**
  * Shared color palettes across daggerok apps (fundamentals + options-desk).
@@ -44,7 +49,7 @@ type DataSource = 'cache' | 'live';
 type ColorThemeId = 'fundamentals' | 'options-desk';
 const DEFAULT_COLOR_THEME: ColorThemeId = 'fundamentals';
 
-type AccentPalette = {
+export type AccentPalette = {
   btn: string;
   pillActive: string;
   focusBorder: string;
@@ -546,8 +551,6 @@ function defaultDataSource(): DataSource {
   return isGitHubPagesHost() ? 'cache' : 'live';
 }
 
-const DEFAULT_WWW_PROXY = 'http://localhost:8011/proxy';
-const DEFAULT_DATA_PROXY = 'http://localhost:8012/proxy';
 const LS_WWW_PROXY = 'sec-proxy-www';
 const LS_DATA_PROXY = 'sec-proxy-data';
 
@@ -1048,49 +1051,6 @@ const MiniChart = ({
   );
 };
 
-type PillOption = string | { k: string; l: string };
-const Pill = ({
-  value,
-  options,
-  onChange,
-  dark,
-  title,
-  accent,
-}: {
-  value: string;
-  options: PillOption[];
-  onChange: (k: string) => void;
-  dark: boolean;
-  title?: string;
-  accent: AccentPalette;
-}) => (
-  <div
-    title={title}
-    className={`flex-shrink-0 flex items-center rounded-lg p-0.5 border ${dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'}`}
-  >
-    {options.map((opt) => {
-      const k = typeof opt === 'string' ? opt : opt.k;
-      const l = typeof opt === 'string' ? opt : opt.l;
-      return (
-        <button
-          key={k}
-          type="button"
-          onClick={() => onChange(k)}
-          className={`px-2.5 py-1 rounded-md text-sm font-bold leading-none transition-all ${
-            value === k
-              ? accent.pillActive
-              : dark
-                ? 'text-slate-400 hover:text-slate-200'
-                : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          {l}
-        </button>
-      );
-    })}
-  </div>
-);
-
 const REPO_URL = 'https://github.com/daggerok/fundamentals';
 
 /** the words of a failed load (app/load-error.ts kinds); the raw probe lines stay in Debug */
@@ -1116,9 +1076,9 @@ export function App() {
   /** the symbol of the search that failed last: Retry asks for it again (U9) */
   const [failed, setFailed] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
-  // Menus are session UI only: both start closed after a hard refresh.
-  const [showDebug, setShowDebug] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  // The open panel (one at a time, like accounts): session UI only, closed after a reload
+  const [panel, setPanel] = useState<'settings' | 'debug' | null>(null);
+  const togglePanel = (which: 'settings' | 'debug') => setPanel((open) => (open === which ? null : which));
   const [company, setCompany] = useState<any>(cached?.company || null);
   const [tickers, setTickers] = useState<any>(null);
   const [tkL, setTkL] = useState(false);
@@ -1156,8 +1116,6 @@ export function App() {
   const iRef = useRef<HTMLInputElement>(null);
   const loadBtnRef = useRef<HTMLButtonElement>(null);
   const sRef = useRef<HTMLDivElement>(null);
-  const debugRef = useRef<HTMLDivElement>(null);
-  const settingsRef = useRef<HTMLDivElement>(null);
 
   const scale = sliderToScale(scaleSlider);
   // Processed dashboard data is derived, computed once per facts, mode and currency preference.
@@ -1564,196 +1522,24 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className={`sticky top-0 z-50 ${bg} backdrop-blur-md border-b ${bdr}`}>
+      {/* the sticky box holds the toolbar and, under it, the panels; the blur stays on the toolbar alone, so the panels'
+          halo blurs the page and not only the toolbar */}
+      <div className="sticky top-0 z-50">
+        <div className={`${bg} backdrop-blur-md border-b ${bdr}`}>
         <div className="px-4 xl:px-8">
           <div className="flex items-center gap-2 sm:gap-3 py-3">
-            {/* 1. Debug popover — overlay, does not move the app */}
-            <div className="relative flex-shrink-0" ref={debugRef}>
-              <button
-                type="button"
-                onClick={() => setShowDebug((open) => !open)}
-                title={t('tip.proxyToggle', lang)}
-                aria-label={t('tip.proxyToggle', lang)}
-                aria-expanded={showDebug}
-                className={`text-xs px-2 py-1.5 rounded-lg transition-colors ${
-                  showDebug
-                    ? dark
-                      ? a.chipActiveDark
-                      : a.chipActiveLight
-                    : dark
-                      ? 'text-slate-600 hover:text-slate-400 hover:bg-slate-800'
-                      : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                ⌘
-              </button>
-
-              {showDebug && (
-                <div
-                  role="dialog"
-                  aria-label={t('debug.title', lang)}
-                  className={`absolute left-0 top-full mt-2 w-[min(92vw,22rem)] z-[60] ${card} border rounded-xl shadow-xl p-3 space-y-3`}
-                >
-                  <div className={`font-bold text-sm ${t1}`}>⌘ {t('debug.title', lang)}</div>
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide ${mt}`}>
-                    {t('debug.overview', lang)}
-                  </div>
-                  <div className={`rounded-lg border ${bdr} divide-y ${bdr}`}>
-                    <div className="flex items-start justify-between gap-3 px-3 py-2">
-                      <span className={`text-xs ${mt}`}>{t('debug.status', lang)}</span>
-                      <span className={`text-xs font-mono text-right break-words ${error ? 'text-red-500' : loading || tkL ? 'text-amber-500' : a.statusOk}`}>
-                        {debugStatus}
-                      </span>
-                    </div>
-                    <div className="flex items-start justify-between gap-3 px-3 py-2">
-                      <span className={`text-xs ${mt}`}>{t('debug.company', lang)}</span>
-                      <span className={`text-xs font-mono text-right ${t1}`}>
-                        {company?.ticker || (ticker || '').trim().toUpperCase() || '—'}
-                        {company?.cik ? ` · CIK ${company.cik}` : ''}
-                      </span>
-                    </div>
-                    {company?.title && (
-                      <div className={`px-3 py-2 text-xs break-words ${t2}`}>{company.title}</div>
-                    )}
-                    <div className="grid grid-cols-2 divide-x divide-inherit">
-                      <div className="px-3 py-2">
-                        <div className={`text-[10px] ${mt}`}>{t('debug.source', lang)}</div>
-                        <div className={`text-xs font-mono font-semibold ${t1}`}>
-                          {dataSource === 'cache' ? 'CACHE' : 'LIVE'}
-                        </div>
-                      </div>
-                      <div className="px-3 py-2">
-                        <div className={`text-[10px] ${mt}`}>{t('debug.period', lang)}</div>
-                        <div className={`text-xs font-mono font-semibold ${t1}`}>{mode}</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 divide-x divide-inherit">
-                      <div className="px-3 py-2">
-                        <div className={`text-[10px] ${mt}`}>{t('debug.primaryCurrency', lang)}</div>
-                        <div className={`text-xs font-mono font-semibold ${t1}`}>
-                          {pd?.primaryCurrency || '—'}
-                        </div>
-                      </div>
-                      <div className="px-3 py-2">
-                        <div className={`text-[10px] ${mt}`}>{t('debug.preferUsd', lang)}</div>
-                        <div className={`text-xs font-mono font-semibold ${t1}`}>
-                          {preferUsd ? t('on', lang) : t('off', lang)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-                    {t('debug.reporting', lang)}
-                  </div>
-                  <div className={`rounded-lg border ${bdr} divide-y ${bdr}`}>
-                    {[
-                      {
-                        label: `${t('debug.used', lang)} ${t('debug.taxonomies', lang)}`,
-                        value: reporting?.usedTaxonomies.join(', '),
-                      },
-                      {
-                        label: `${t('debug.used', lang)} ${t('debug.reports', lang)}`,
-                        value: reporting?.usedForms.join(', '),
-                      },
-                      {
-                        label: `${t('debug.used', lang)} ${t('debug.currencies', lang)}`,
-                        value: reporting?.usedCurrencies.join(', '),
-                      },
-                      {
-                        label: `${t('debug.available', lang)} ${t('debug.taxonomies', lang)}`,
-                        value: reporting?.availableTaxonomies.join(', '),
-                      },
-                      {
-                        label: `${t('debug.available', lang)} ${t('debug.reports', lang)}`,
-                        value: reporting?.availableForms.join(', '),
-                      },
-                      {
-                        label: `${t('debug.available', lang)} ${t('debug.currencies', lang)}`,
-                        value: reporting?.availableCurrencies.join(', '),
-                      },
-                    ].map((row) => (
-                      <div key={row.label} className="flex items-start justify-between gap-3 px-3 py-2">
-                        <span className={`text-xs ${mt}`}>{row.label}</span>
-                        <span className={`text-xs font-mono text-right break-words ${t1}`}>
-                          {row.value || '—'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className={`text-[10px] ${mt}`}>{t('debug.currencyScope', lang)}</div>
-                  {reporting?.usedTaxonomies.includes('ifrs-full') &&
-                    !reporting.availableTaxonomies.includes('us-gaap') &&
-                    reporting.usedForms.includes('20-F') && (
-                      <div className={`rounded-lg px-3 py-2 text-xs ${dark ? 'bg-amber-500/10 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
-                        IFRS (ifrs-full) · 20-F · not US-GAAP/10-K
-                      </div>
-                    )}
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-                    {t('debug.connection', lang)}
-                  </div>
-                  <div className={`rounded-lg border ${bdr} divide-y ${bdr}`}>
-                    {dataSource === 'live' ? (
-                      <>
-                        <div className="px-3 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`text-xs ${mt}`}>www.sec.gov</span>
-                            <span className={`text-xs font-mono ${proxyStatusCls(wwwOk)}`}>
-                              {proxyStatusLabel(wwwOk)}
-                            </span>
-                          </div>
-                          <div className={`mt-1 text-[10px] font-mono break-all ${t2}`}>
-                            {wwwBase || wwwProxyUrl || DEFAULT_WWW_PROXY}
-                          </div>
-                        </div>
-                        <div className="px-3 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`text-xs ${mt}`}>data.sec.gov</span>
-                            <span className={`text-xs font-mono ${proxyStatusCls(dataOk)}`}>
-                              {proxyStatusLabel(dataOk)}
-                            </span>
-                          </div>
-                          <div className={`mt-1 text-[10px] font-mono break-all ${t2}`}>
-                            {dataBase || dataProxyUrl || DEFAULT_DATA_PROXY}
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="px-3 py-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-xs ${mt}`}>Static cache</span>
-                          <span className={`text-xs font-mono ${dataOk ? a.statusOk : mt}`}>
-                            {dataOk ? '● loaded' : '● waiting'}
-                          </span>
-                        </div>
-                        <div className={`mt-1 text-[10px] font-mono break-all ${t2}`}>
-                          ./data/fundamentals/{company?.ticker || '{TICKER}'}.json
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-                    {t('debug.activity', lang)}
-                  </div>
-                  <div className={`rounded-lg border ${bdr} p-2 max-h-40 overflow-y-auto ${scCls}`}>
-                    {logs.length ? (
-                      <div className="space-y-1">
-                        {logs.slice(-10).map((entry, index) => (
-                          <div key={`${index}-${entry}`} className={`text-[10px] font-mono whitespace-pre-wrap break-words ${entry.startsWith('❌') ? 'text-red-500' : entry.startsWith('✅') ? a.statusOk : t2}`}>
-                            {entry}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className={`text-xs ${mt}`}>{t('debug.none', lang)}</div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* 1. Debug: the panel slides down over the page (SlidePanel below the toolbar) */}
+            <button
+              type="button"
+              onClick={() => togglePanel('debug')}
+              title={t('tip.proxyToggle', lang)}
+              aria-label={t('tip.proxyToggle', lang)}
+              aria-expanded={panel === 'debug'}
+              aria-controls="debug-wrap"
+              className={`tb text-sm ${panel === 'debug' ? 'on' : ''}`}
+            >
+              ⌘
+            </button>
 
             {/* 2. Proxy online indicators — LIVE: green/red health; CACHE: muted/disabled */}
             <div
@@ -1945,272 +1731,113 @@ export function App() {
               />
             </div>
 
-            {/* 9. Settings */}
-            <div className="relative flex-shrink-0" ref={settingsRef}>
-              <button
-                type="button"
-                onClick={() => setShowSettings((open) => !open)}
-                title={t('tip.settings', lang)}
-                aria-label={t('tip.settings', lang)}
-                aria-expanded={showSettings}
-                className={`flex-shrink-0 text-base leading-none px-2 py-1.5 rounded-lg transition-colors ${
-                  showSettings
-                    ? dark
-                      ? a.chipActiveDark
-                      : a.chipActiveLight
-                    : dark
-                      ? 'text-slate-300 hover:bg-slate-800'
-                      : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                ⚙️
-              </button>
-              {showSettings && (
-                <div
-                  className={`absolute right-0 top-full mt-2 w-[min(92vw,22rem)] z-[60] ${card} border rounded-xl shadow-xl p-3 space-y-3`}
-                >
-                  <div className={`font-bold text-sm ${t1}`}>⚙️ {t('settings.title', lang)}</div>
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide ${mt}`}>
-                    {t('settings.display', lang)}
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`}>{t('settings.theme', lang)}</span>
-                    <Pill
-                      value={dark ? 'dark' : 'light'}
-                      options={[
-                        { k: 'light', l: '☀️' },
-                        { k: 'dark', l: '🌙' },
-                      ]}
-                      onChange={(k) => setDark(k === 'dark')}
-                      dark={dark}
-                      accent={a}
-                      title={t('tip.theme', lang)}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`} title={t('settings.colorTheme.hint', lang)}>
-                      {t('settings.colorTheme', lang)}
-                    </span>
-                    <Pill
-                      value={colorTheme}
-                      options={[
-                        { k: 'fundamentals', l: '📗' },
-                        { k: 'options-desk', l: '📘' },
-                      ]}
-                      onChange={(k) => setColorTheme(normalizeColorTheme(k))}
-                      dark={dark}
-                      accent={a}
-                      title={t('settings.colorTheme.hint', lang)}
-                    />
-                  </div>
-                  <div className={`text-[10px] ${mt}`}>
-                    {t(`colorTheme.${colorTheme}`, lang)} — {t('settings.colorTheme.hint', lang)}
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`}>{t('settings.lang', lang)}</span>
-                    <Pill
-                      value={lang}
-                      options={[
-                        { k: 'en', l: '🇺🇸' },
-                        { k: 'ru', l: '🇷🇺' },
-                      ]}
-                      onChange={(k) => setLang(k as Language)}
-                      dark={dark}
-                      accent={a}
-                      title={t('tip.lang', lang)}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`}>{t('settings.view', lang)}</span>
-                    <Pill
-                      value={view}
-                      options={[
-                        { k: 'C', l: '◔' },
-                        { k: 'T', l: '⊞' },
-                      ]}
-                      onChange={(k) => setView(k as View)}
-                      dark={dark}
-                      accent={a}
-                      title={t('tip.view', lang)}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`}>{t('settings.mode', lang)}</span>
-                    <Pill
-                      value={mode}
-                      options={[
-                        { k: 'Y', l: 'Y' },
-                        { k: 'Q', l: 'Q' },
-                        { k: 'I', l: 'I' },
-                      ]}
-                      onChange={(k) => setMode(k as Mode)}
-                      dark={dark}
-                      accent={a}
-                      title={t('tip.mode', lang)}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs ${t2}`} title={t(`source.${dataSource}.hint`, lang)}>
-                      {t('settings.source', lang)}
-                    </span>
-                    <Pill
-                      value={dataSource}
-                      options={[
-                        { k: 'cache', l: 'CACHE' },
-                        { k: 'live', l: 'LIVE' },
-                      ]}
-                      onChange={(k) => setDataSource(k as DataSource)}
-                      dark={dark}
-                      accent={a}
-                      title={t('tip.source', lang)}
-                    />
-                  </div>
-                  <div className={`text-[10px] ${mt}`}>{t(`source.${dataSource}.hint`, lang)}</div>
-                  {showCurrencyPreference && (
-                    <>
-                      <label
-                        className="flex items-center justify-between gap-3 cursor-pointer"
-                        title={t('settings.preferUsd.hint', lang)}
-                      >
-                        <span className={`text-xs ${t2}`}>{t('settings.preferUsd', lang)}</span>
-                        <input
-                          type="checkbox"
-                          checked={preferUsd}
-                          onChange={(event) => setPreferUsd(event.target.checked)}
-                          className={`h-4 w-4 ${a.accentInput} cursor-pointer`}
-                        />
-                      </label>
-                      <div className={`text-[10px] ${mt}`}>
-                        {t('settings.preferUsd.hint', lang)}
-                      </div>
-                    </>
-                  )}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs ${t2}`}>{t('settings.scale', lang)}</span>
-                      <span className={`text-xs font-mono ${mt}`}>{Math.round(scale * 100)}%</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[10px] ${mt}`}>A</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={scaleSlider}
-                        onChange={(e) => setScaleSlider(Number(e.target.value))}
-                        className="scale-slider w-full"
-                        title={`${t('settings.scale', lang)}: ${Math.round(scale * 100)}%`}
-                      />
-                      <span className={`text-xs font-bold ${mt}`}>A</span>
-                    </div>
-                  </div>
-
-                  <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-                    {t('settings.data', lang)}
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className={`text-xs ${t2}`} htmlFor="proxy-www-url">
-                        www
-                      </label>
-                      <span className={`text-xs font-mono ${proxyStatusCls(wwwOk)}`}>
-                        {proxyStatusLabel(wwwOk)}
-                      </span>
-                    </div>
-                    <input
-                      id="proxy-www-url"
-                      type="text"
-                      value={wwwProxyUrl}
-                      onChange={(e) => setWwwProxyUrl(e.target.value.trim())}
-                      spellCheck={false}
-                      title={t('settings.proxyWwwUrl', lang)}
-                      placeholder={DEFAULT_WWW_PROXY}
-                      className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${a.focusBorder}`}
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <label className={`text-xs ${t2}`} htmlFor="proxy-data-url">
-                        data
-                      </label>
-                      <span className={`text-xs font-mono ${proxyStatusCls(dataOk)}`}>
-                        {proxyStatusLabel(dataOk)}
-                      </span>
-                    </div>
-                    <input
-                      id="proxy-data-url"
-                      type="text"
-                      value={dataProxyUrl}
-                      onChange={(e) => setDataProxyUrl(e.target.value.trim())}
-                      spellCheck={false}
-                      title={t('settings.proxyDataUrl', lang)}
-                      placeholder={DEFAULT_DATA_PROXY}
-                      className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${a.focusBorder}`}
-                    />
-                    <div className={`text-[10px] space-y-0.5 font-mono ${mt}`}>
-                      <div>
-                        probed www: {wwwBase || '—'}
-                      </div>
-                      <div>
-                        probed data: {dataBase || '—'}
-                      </div>
-                      {company && (
-                        <div className="pt-1 break-all">
-                          {company.ticker} · {company.title} · CIK {company.cik}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWwwProxyUrl(DEFAULT_WWW_PROXY);
-                        setDataProxyUrl(DEFAULT_DATA_PROXY);
-                      }}
-                      className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-                      title={t('settings.proxyReset', lang)}
-                    >
-                      ↺ {t('settings.proxyReset', lang)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWwwOk(false);
-                        setDataOk(false);
-                        init();
-                      }}
-                      className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-                      title={t('proxy.retry', lang)}
-                    >
-                      {t('proxy.retry', lang)}
-                    </button>
-                  </div>
-                  {local && (
-                    <div className={mt}>
-                      <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? a.monoBlockDark : a.monoBlockLight} />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      searchGuard.cancel();
-                      setLoading(false);
-                      cc();
-                      setCompany(null);
-                      setFactsCache(null);
-                      setDataOk(false);
-                      log('cache cleared');
-                    }}
-                    className={`w-full text-xs font-semibold py-2 rounded-lg border ${bdr} ${hR} ${t1}`}
-                    title={t('settings.clearCache', lang)}
-                  >
-                    🗑️ {t('settings.clearCache', lang)}
-                  </button>
-
-                </div>
-              )}
-            </div>
+            {/* 9. Settings: the panel slides down over the page (SlidePanel below the toolbar) */}
+            <button
+              type="button"
+              onClick={() => togglePanel('settings')}
+              title={t('tip.settings', lang)}
+              aria-label={t('tip.settings', lang)}
+              aria-expanded={panel === 'settings'}
+              aria-controls="settings-wrap"
+              className={`tb ${panel === 'settings' ? 'on' : ''}`}
+            >
+              ⚙️
+            </button>
           </div>
 
         </div>
+        </div>
+        {/* the panels lie over the page under the toolbar, one open at a time; the toolbar's button, ✕ and Escape close
+            them, a press on the page does not (owner 2026-12-03) */}
+        <SlidePanel id="settings-wrap" open={panel === 'settings'} title={t('settings.title', lang)} closeLabel={t('settings.close', lang)} onClose={() => setPanel(null)}>
+          <SettingsBody
+            t={t}
+            lang={lang}
+            setLang={setLang}
+            mt={mt}
+            t1={t1}
+            t2={t2}
+            inp={inp}
+            bdr={bdr}
+            hR={hR}
+            a={a}
+            dark={dark}
+            setDark={setDark}
+            colorTheme={colorTheme}
+            setColorTheme={(id) => setColorTheme(normalizeColorTheme(id))}
+            view={view}
+            setView={setView}
+            mode={mode}
+            setMode={setMode}
+            dataSource={dataSource}
+            setDataSource={setDataSource}
+            showCurrencyPreference={showCurrencyPreference}
+            preferUsd={preferUsd}
+            setPreferUsd={setPreferUsd}
+            scale={scale}
+            scaleSlider={scaleSlider}
+            setScaleSlider={setScaleSlider}
+            proxyStatusCls={proxyStatusCls}
+            proxyStatusLabel={proxyStatusLabel}
+            wwwOk={wwwOk}
+            dataOk={dataOk}
+            wwwProxyUrl={wwwProxyUrl}
+            setWwwProxyUrl={setWwwProxyUrl}
+            dataProxyUrl={dataProxyUrl}
+            setDataProxyUrl={setDataProxyUrl}
+            wwwBase={wwwBase}
+            dataBase={dataBase}
+            company={company}
+            local={local}
+            onProxyRetry={() => {
+              setWwwOk(false);
+              setDataOk(false);
+              init();
+            }}
+            onClearCache={() => {
+              searchGuard.cancel();
+              setLoading(false);
+              cc();
+              setCompany(null);
+              setFactsCache(null);
+              setDataOk(false);
+              log('cache cleared');
+            }}
+          />
+        </SlidePanel>
+        <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('debug.title', lang)} closeLabel={t('settings.close', lang)} onClose={() => setPanel(null)}>
+          <DebugBody
+            t={t}
+            lang={lang}
+            mt={mt}
+            t1={t1}
+            t2={t2}
+            bdr={bdr}
+            scCls={scCls}
+            a={a}
+            dark={dark}
+            error={error}
+            loading={loading}
+            tkL={tkL}
+            debugStatus={debugStatus}
+            company={company}
+            ticker={ticker}
+            dataSource={dataSource}
+            mode={mode}
+            pd={pd}
+            preferUsd={preferUsd}
+            reporting={reporting}
+            proxyStatusCls={proxyStatusCls}
+            proxyStatusLabel={proxyStatusLabel}
+            wwwOk={wwwOk}
+            dataOk={dataOk}
+            wwwBase={wwwBase}
+            dataBase={dataBase}
+            wwwProxyUrl={wwwProxyUrl}
+            dataProxyUrl={dataProxyUrl}
+            logs={logs}
+          />
+        </SlidePanel>
       </div>
 
       <div className="flex-1 px-4 xl:px-8 pt-6">
@@ -2387,6 +2014,8 @@ export function App() {
 }
 
 const root = document.getElementById('root');
+// the focus ring only while the keys walk the page (app/focus.ts); started here, never at import, so tests stay clean
+if (root) trackKeys(document);
 if (root) createRoot(root).render(
   <React.StrictMode>
     <App />

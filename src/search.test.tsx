@@ -94,7 +94,8 @@ test('on a local host a ticker list that needs the proxy shows the one proxy com
   unmount = (await renderApp()).unmount;
   await until(() => !!banner(), 'the error banner');
   expect(banner()!.querySelector('[data-load-error]')!.getAttribute('data-load-error')).toBe('proxy-down');
-  const help = document.querySelectorAll('[data-proxy-help]');
+  // the closed Settings panel holds one too, inert: on screen there is one
+  const help = Array.from(document.querySelectorAll('[data-proxy-help]')).filter((el) => !el.closest('[inert]'));
   expect(help.length).toBe(1);
   expect(help[0]!.querySelector('pre')!.textContent).toBe(PROXY_COMMAND);
   expect(banner()!.textContent).not.toContain('localhost:');
