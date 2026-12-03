@@ -2,7 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 // The chart axes drawn on happy-dom (UI review U21, U23): ticks with their unit from zero up for all-positive values,
-// a zero line inside the chart when the values change sign, 11 px text, horizontal period labels that end at the newest
+// a zero line inside the chart when the values change sign, 11 px text, horizontal period labels that end at the newest;
+// the points by period, the latest value and its change, the name for a screen reader and the hover tip (U22)
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
@@ -80,4 +81,52 @@ test('JPM operating cash flow changes sign: zero is a tick and a line inside the
 test('charts say their unit on the axis, so the section head names no millions', async () => {
   await open('AAPL');
   expect(document.querySelectorAll('[data-section-unit]').length).toBe(0);
+});
+
+const cxs = (el: Element) => Array.from(el.querySelectorAll('svg > circle')).map((c) => Number(c.getAttribute('cx')));
+
+test('JPM share buybacks: the points sit by year, so the four years without a number stay a gap', async () => {
+  await open('JPM');
+  const x = cxs(chart('Share Buybacks'));
+  // 2007 to 2010, then 2015 to 2025: one year is one step, 2010 to 2015 five
+  const year = x[1]! - x[0]!;
+  expect(year).toBeGreaterThan(0);
+  expect((x[4]! - x[3]!) / year).toBeCloseTo(5, 1);
+  expect((x[5]! - x[4]!) / year).toBeCloseTo(1, 1);
+});
+
+test('a chart names itself, shows its latest value and the change against a year before', async () => {
+  await open('AAPL');
+  const revenue = chart('Revenue');
+  const svg = revenue.querySelector('svg')!;
+  expect(svg.getAttribute('role')).toBe('img');
+  expect(svg.getAttribute('aria-label')).toMatch(/^Revenue, \d{4} to 2026, latest \$\d+(\.\d+)?B$/);
+  expect(revenue.querySelector('[data-chart-latest] .num')!.textContent).toMatch(/^\$\d+(\.\d+)?B$/);
+  expect(revenue.querySelector('[data-chart-change]')!.textContent).toMatch(/^[+-]\d+\.\d%$/);
+  expect(revenue.querySelector('[data-chart-change]')!.getAttribute('title')).toBe('Against 2025');
+  // a percent metric changes by points
+  expect(chart('Gross Margin').querySelector('[data-chart-change]')!.textContent).toMatch(/^[+-]\d+\.\d pp$/);
+});
+
+test('a pointer over a chart shows the crosshair and a tip with the period and the value; leaving hides them', async () => {
+  const { act } = await import('react');
+  await open('AAPL');
+  const revenue = chart('Revenue');
+  const svg = revenue.querySelector('svg')!;
+  // happy-dom lays nothing out: the svg starts at 0, so a pointer far right is over the newest point
+  await act(async () => {
+    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
+  });
+  const tip = revenue.querySelector('[data-chart-tip]')!;
+  expect(tip.textContent).toMatch(/^\$\d+(\.\d+)?B 2026$/);
+  expect(revenue.querySelector('[data-crosshair]')).not.toBeNull();
+  await act(async () => {
+    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 0, clientY: 50 }));
+  });
+  expect(revenue.querySelector('[data-chart-tip]')!.textContent).not.toContain('2026');
+  await act(async () => {
+    svg.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }));
+  });
+  expect(revenue.querySelector('[data-chart-tip]')).toBeNull();
+  expect(revenue.querySelector('[data-crosshair]')).toBeNull();
 });

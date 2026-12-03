@@ -1,7 +1,10 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chartScale, niceStep, xLabelIndexes } from './chart-scale';
+import { chartScale, nearestIndex, niceStep, periodPositions, xLabelIndexes } from './chart-scale';
+
+/** `n` points spread evenly over `w` px */
+const even = (n: number, w: number) => Array.from({ length: n }, (_, i) => (n === 1 ? 0 : (i * w) / (n - 1)));
 
 test('nice steps are 1, 2 or 5 times a power of ten, at or above the rough step', () => {
   expect(niceStep(83)).toBe(100);
@@ -57,13 +60,42 @@ test('every tick lies on the step and the top tick covers the largest value by l
 
 test('period labels are counted back from the newest and never touch', () => {
   // 20 annual points over 400 px, labels 30 px wide: one label every 2 points
-  expect(xLabelIndexes(20, 400, 30)).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
+  expect(xLabelIndexes(even(20, 400), 30)).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
   // 80 quarterly points over 400 px, labels 46 px wide: every 11 points, the newest always labelled
-  const q = xLabelIndexes(80, 400, 46);
+  const q = xLabelIndexes(even(80, 400), 46);
   expect(q[q.length - 1]).toBe(79);
   expect(q[1]! - q[0]!).toBe(11);
   // wide enough: every point
-  expect(xLabelIndexes(5, 400, 30)).toEqual([0, 1, 2, 3, 4]);
-  expect(xLabelIndexes(1, 400, 30)).toEqual([0]);
-  expect(xLabelIndexes(0, 400, 30)).toEqual([]);
+  expect(xLabelIndexes(even(5, 400), 30)).toEqual([0, 1, 2, 3, 4]);
+  expect(xLabelIndexes(even(1, 400), 30)).toEqual([0]);
+  expect(xLabelIndexes(even(0, 400), 30)).toEqual([]);
+});
+
+test('points sit by their period: missing years stay a gap, a quarter key and an interim key count by their end', () => {
+  // JPM share buybacks: 2008 to 2010 reported, 2011 to 2013 not, 2014 on again
+  const keys = ['2008-12-31', '2009-12-31', '2010-12-31', '2014-12-31', '2015-12-31', '2016-12-31'];
+  const x = periodPositions(keys);
+  expect(x[0]).toBe(0);
+  expect(x[5]).toBe(1);
+  // the gap of 2011 to 2013 is four times a year wide, not one step like the others
+  expect((x[3]! - x[2]!) / (x[1]! - x[0]!)).toBeCloseTo(4, 1);
+  expect(periodPositions(['2025-06-28|FY', '2026-06-27|FY'])).toEqual([0, 1]);
+  expect(periodPositions(['2025-06-30|2025-01-01', '2026-06-30|2026-01-01'])).toEqual([0, 1]);
+  // no date or one date: by the index
+  expect(periodPositions(['TTM', 'x', 'y'])).toEqual([0, 0.5, 1]);
+  expect(periodPositions(['2026-01-01'])).toEqual([0]);
+});
+
+test('labels on a time axis: a gap of years spreads them out, the newest always labelled', () => {
+  const x = periodPositions(['2008-12-31', '2009-12-31', '2010-12-31', '2014-12-31', '2015-12-31', '2016-12-31']).map((u) => u * 240);
+  // a year is 30 px here, labels 30 px wide plus 8: every other year where they are dense, each one after the gap
+  expect(xLabelIndexes(x, 30)).toEqual([0, 2, 3, 5]);
+});
+
+test('the pointer picks the nearest point by its own x', () => {
+  const x = [0, 30, 60, 180, 210];
+  expect(nearestIndex(x, -5)).toBe(0);
+  expect(nearestIndex(x, 44)).toBe(1);
+  expect(nearestIndex(x, 130)).toBe(3);
+  expect(nearestIndex(x, 999)).toBe(4);
 });

@@ -111,7 +111,7 @@ test('a bank shows n/m with the reason on the industrial ratios (F17)', async ()
   expect(number(row('Revenue YoY').get('2025'))).toBe('2.8');
 });
 
-test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow with a title', async () => {
+test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow; the tip of one says how it was derived', async () => {
   await open('AAPL', 'C');
   const revenue = document.querySelector('[data-chart="Revenue"]')!;
   const periods = Array.from(revenue.querySelectorAll('[data-period]')).map((p) => p.textContent ?? '');
@@ -122,6 +122,11 @@ test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow
   const derived = Array.from(revenue.querySelectorAll('circle[data-derived]'));
   expect(derived.length).toBeGreaterThan(5);
   expect(derived.at(-1)!.getAttribute('fill')).toBe('none');
-  expect(derived.at(-1)!.querySelector('title')!.textContent).toBe('2026 Q4: derived: FY minus 9 months');
+  const { act } = await import('react');
+  // happy-dom lays nothing out: a pointer far right is over the newest point
+  await act(async () => {
+    revenue.querySelector('svg')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
+  });
+  expect(revenue.querySelector('[data-chart-tip]')!.textContent).toEndWith('2026 Q4derived: FY minus 9 months');
   expect(document.querySelector('[data-chart="ROE (TTM)"]')).not.toBeNull();
 });
