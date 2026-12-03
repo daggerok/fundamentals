@@ -15,7 +15,8 @@ export type MetricNm =
   | 'negativeRevenue'
   | 'negativeCost'
   | 'shareScale'
-  | 'bank';
+  | 'bank'
+  | 'insurer';
 
 export type Metric = { value: number | null; nm?: MetricNm };
 
@@ -75,6 +76,17 @@ export function minus(a: unknown, b: unknown): number | null {
   return isNum(a) && isNum(b) ? a - b : null;
 }
 
+/**
+ * Net debt = total debt - cash - short-term investments. The investments are subtracted only when the cash line does
+ * not hold them already (`cashHoldsInvestments`: CashCashEquivalentsAndShortTermInvestments); when they are not tagged
+ * the result is debt minus cash. Null without debt or cash.
+ */
+export function netDebtOf(debt: unknown, cash: unknown, shortTermInvestments: unknown, cashHoldsInvestments: boolean): number | null {
+  const net = minus(debt, cash);
+  if (net == null || cashHoldsInvestments || !isNum(shortTermInvestments)) return net;
+  return net - shortTermInvestments;
+}
+
 /** a plus b, null when either is missing: EBITDA = operating income + D&A */
 export function plus(a: unknown, b: unknown): number | null {
   return isNum(a) && isNum(b) ? a + b : null;
@@ -124,19 +136,54 @@ const ANNUAL = { min: 340, max: 380 };
 /**
  * A bank or a broker by the one signal the cache has (no SIC code in it): a positive NoninterestIncome over a full year.
  * Banks report revenue as net interest income plus noninterest income; IDR (a miner) tags a small negative
- * NoninterestIncome in a few 10-Qs only and stays an industrial company. Insurers have no such signal in the cache.
+ * NoninterestIncome in a few 10-Qs only and stays an industrial company. Insurers: isInsurerFacts.
  */
 export function isBankFacts(facts: any): boolean {
+  return annualRows(facts, 'NoninterestIncome').some((row) => row.val > 0);
+}
+
+/** The positive or negative full-year (52 or 53 weeks) rows of one concept in every taxonomy and unit. */
+function annualRows(facts: any, concept: string): any[] {
+  const out: any[] = [];
   for (const taxonomy of Object.values<any>(facts || {})) {
-    const units = taxonomy?.NoninterestIncome?.units;
+    const units = taxonomy?.[concept]?.units;
     if (!units) continue;
     for (const rows of Object.values<any>(units)) {
       for (const row of Array.isArray(rows) ? rows : []) {
-        if (!isNum(row?.val) || row.val <= 0 || !row.start || !row.end) continue;
+        if (!isNum(row?.val) || !row.start || !row.end) continue;
         const days = (Date.parse(row.end) - Date.parse(row.start)) / 86_400_000;
-        if (days >= ANNUAL.min && days <= ANNUAL.max) return true;
+        if (days >= ANNUAL.min && days <= ANNUAL.max) out.push(row);
       }
     }
   }
-  return false;
+  return out;
+}
+
+/** Net premiums earned of at least this share of the revenue of the same filing and year make an insurer. */
+export const INSURER_PREMIUM_SHARE = 0.25;
+
+/**
+ * An insurer by its net premiums earned (PremiumsEarnedNet, the cache has no SIC code): a full year whose premiums are
+ * at least INSURER_PREMIUM_SHARE of the largest `revenueConcepts` value the same filing tags for the same year (MET,
+ * PRU). A company that books some premiums beside a larger business stays industrial; premiums without any revenue
+ * tag in that filing count as an insurer.
+ */
+export function isInsurerFacts(facts: any, revenueConcepts: string[]): boolean {
+  const premiums = annualRows(facts, 'PremiumsEarnedNet').filter((row) => row.val > 0);
+  if (!premiums.length) return false;
+  const slot = (row: any) => `${row.accn}|${row.start}|${row.end}`;
+  const revenue = new Map<string, number>();
+  for (const concept of revenueConcepts) {
+    for (const row of annualRows(facts, concept)) revenue.set(slot(row), Math.max(revenue.get(slot(row)) ?? -Infinity, row.val));
+  }
+  return premiums.some((row) => {
+    const total = revenue.get(slot(row));
+    return total == null || row.val >= total * INSURER_PREMIUM_SHARE;
+  });
+}
+
+/** Bank (or broker) first, then insurer: the industrial ratios of BANK_NM are n/m for both, the reason says which. */
+export function financialKind(facts: any, revenueConcepts: string[]): 'bank' | 'insurer' | null {
+  if (isBankFacts(facts)) return 'bank';
+  return isInsurerFacts(facts, revenueConcepts) ? 'insurer' : null;
 }

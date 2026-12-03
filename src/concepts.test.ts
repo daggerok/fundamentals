@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractParts, extractRows, perShareCounts } from './concepts';
+import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
 import {
   type DataMode,
   detectPrimaryCurrency,
@@ -211,6 +211,46 @@ describe('cost of revenue: a sub-line of the same filing is not the total (COST_
       }
     });
   }
+});
+
+describe('interest expense aliases only fill a period InterestExpense leaves empty (cache refresh P3-4)', () => {
+  const fact = (accn: string, filed: string, form: string, start: string, end: string, val: number) => ({ accn, filed, form, start, end, val, fy: 2024, fp: form === '10-K' ? 'FY' : 'Q2' });
+  test('Y: FY2023 keeps InterestExpense 3,933, FY2024 takes InterestExpenseNonoperating', () => {
+    const facts = {
+      'us-gaap': {
+        InterestExpense: { units: { USD: [fact('k-23', '2023-11-03', '10-K', '2022-09-25', '2023-09-30', 3933)] } },
+        InterestExpenseNonoperating: {
+          units: { USD: [fact('k-24', '2024-11-01', '10-K', '2022-09-25', '2023-09-30', 3900), fact('k-24', '2024-11-01', '10-K', '2023-10-01', '2024-09-28', 3600)] },
+        },
+      },
+    };
+    const rows = extractExtras(facts, 'Y', {}).interestExpense;
+    expect(rows.map((row) => [row._periodKey, row.val, row._concept])).toEqual([
+      ['2023-09-30', 3933, 'InterestExpense'],
+      ['2024-09-28', 3600, 'InterestExpenseNonoperating'],
+    ]);
+  });
+
+  test('Q: a quarter InterestExpense derives from year-to-date values is not replaced by a reported alias', () => {
+    const facts = {
+      'us-gaap': {
+        InterestExpense: {
+          units: { USD: [fact('q-1', '2024-05-01', '10-Q', '2024-01-01', '2024-03-31', 10), fact('q-2', '2024-08-01', '10-Q', '2024-01-01', '2024-06-30', 25)] },
+        },
+        InterestExpenseNonoperating: { units: { USD: [fact('q-2', '2024-08-01', '10-Q', '2024-04-01', '2024-06-30', 99)] } },
+      },
+    };
+    const q2 = extractExtras(facts, 'Q', {}).interestExpense.find((row) => row._periodKey === '2024-06-30');
+    expect(q2).toMatchObject({ val: 15, _concept: 'InterestExpense', _derived: true });
+  });
+
+  test('every concept the extras read is absent from the current cache rows or ranks after the existing one', () => {
+    const facts = load('AAPL');
+    if (!facts) return;
+    const before = extractMetric(facts, ['InterestExpense'], 'Y');
+    const now = extractExtras(facts, 'Y', {}).interestExpense;
+    for (const row of before) expect(now.find((other) => other._periodKey === row._periodKey)?.val).toBe(row.val);
+  });
 });
 
 describe('D&A takes the widest tag first (F13)', () => {
