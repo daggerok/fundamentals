@@ -28,7 +28,8 @@ import { ProxyHelp } from './ui/ProxyHelp';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY, ProbeFailed, probe } from './app/sec-client';
 import { trackKeys } from './app/focus';
 import { DebugBody } from './ui/DebugPanel';
-import { Pill } from './ui/Pill';
+import { Pill, type PillOption } from './ui/Pill';
+import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
@@ -141,6 +142,10 @@ const translations: Record<Language, Record<string, string>> = {
     'load.other': 'Loading failed: {detail}',
     'load.debug': 'The details are in Debug.',
     'no.data': 'Enter a ticker (AAPL, MSFT, NVDA…)',
+    'empty.no-interim': 'No interim (6-K) reports for this company: its annual and quarterly reports are under Y and Q.',
+    'empty.no-data': 'The company reports none of these metrics in this mode.',
+    'missing': 'No data',
+    'tip.noInterim': 'No interim (6-K) reports for this company',
     'console.toggle': 'Open debug panel',
     'metric': 'Metric',
     'section.income': '📊 Income Statement',
@@ -282,6 +287,10 @@ const translations: Record<Language, Record<string, string>> = {
     'load.other': 'Ошибка загрузки: {detail}',
     'load.debug': 'Подробности в панели отладки.',
     'no.data': 'Введите тикер (AAPL, MSFT, NVDA…)',
+    'empty.no-interim': 'У компании нет промежуточных отчётов (6-K): её годовые и квартальные отчёты в режимах Y и Q.',
+    'empty.no-data': 'Ни одной метрики этого раздела в этом режиме компания не отчитывает.',
+    'missing': 'Нет данных',
+    'tip.noInterim': 'У компании нет промежуточных отчётов (6-K)',
     'console.toggle': 'Открыть панель отладки',
     'metric': 'Метрика',
     'section.income': '📊 Отчёт о прибылях и убытках',
@@ -1177,6 +1186,8 @@ export function App() {
 
   useEffect(() => {
     localStorage.setItem(LS_LANG, lang);
+    // screen readers and the browser's hyphenation and translation read the page language here (U26)
+    document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
@@ -1523,6 +1534,13 @@ export function App() {
   const tblHFs = `${Math.round(11 * scale)}px`;
   const tblCellPy = `${Math.round(10 * scale)}px`;
 
+  /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
+  const interim = hasInterimReports(reporting?.availableForms);
+  const modeOptions: PillOption[] = [
+    { k: 'Y', l: 'Y' },
+    { k: 'Q', l: 'Q' },
+    { k: 'I', l: 'I', disabled: !interim, tip: interim ? undefined : t('tip.noInterim', lang) },
+  ];
   const showCurrencyPreference = Boolean(pd?.primaryCurrency && pd.primaryCurrency !== 'USD');
   const debugStatus = loading || tkL
     ? t('debug.loading', lang)
@@ -1650,11 +1668,7 @@ export function App() {
               <div title={t('tip.mode', lang)} className="flex-shrink-0">
                 <Pill
                   value={mode}
-                  options={[
-                    { k: 'Y', l: 'Y' },
-                    { k: 'Q', l: 'Q' },
-                    { k: 'I', l: 'I' },
-                  ]}
+                  options={modeOptions}
                   onChange={(k) => setMode(k as Mode)}
                   dark={dark}
                   accent={a}
@@ -1803,6 +1817,7 @@ export function App() {
             setView={setView}
             mode={mode}
             setMode={setMode}
+            modeOptions={modeOptions}
             dataSource={dataSource}
             setDataSource={setDataSource}
             showCurrencyPreference={showCurrencyPreference}
@@ -1911,19 +1926,21 @@ export function App() {
           <div className={`space-y-6 animate-fade-in transition-opacity ${loading || error ? 'opacity-50' : ''}`} aria-busy={loading}>
             {SEC.map((section) => {
               const { metricSeries, computedSeries, metricSource, computedSource } = pd;
-              const allM = [
-                ...section.metrics.map((m) => ({
-                  ...m,
-                  series: metricSeries[m.key],
-                  source: metricSource[m.key],
-                })),
-                ...(section.computed || []).map((c) => ({
-                  ...c,
-                  series: computedSeries[c.key],
-                  source: computedSource[c.key],
-                })),
-              ].filter((m) => hd(m.series));
-              if (!allM.length) return null;
+              const { shown: allM, missing } = splitByData(
+                [
+                  ...section.metrics.map((m) => ({
+                    ...m,
+                    series: metricSeries[m.key],
+                    source: metricSource[m.key],
+                  })),
+                  ...(section.computed || []).map((c) => ({
+                    ...c,
+                    series: computedSeries[c.key],
+                    source: computedSource[c.key],
+                  })),
+                ].map((m) => ({ ...m, label: metricLabel(m.key, m.label, lang) })),
+                (m) => hd(m.series),
+              );
               const clr = TC[section.color][dark ? 'dark' : 'light'];
               const header = (
                 <div
@@ -1954,6 +1971,21 @@ export function App() {
                 </div>
               );
 
+              // a section without data keeps its head and says why in one line (U12)
+              if (!allM.length)
+                return (
+                  <div key={section.title} className={`${card} border rounded-xl overflow-hidden shadow-lg`} data-section-empty>
+                    {header}
+                    <p className={`px-4 py-3 text-sm ${mt}`}>{t(`empty.${emptyReason(mode, interim)}`, lang)}</p>
+                  </div>
+                );
+              // the metrics of the section the company does not report, named once under it (U12)
+              const missingLine = missing.length > 0 && (
+                <p className={`px-4 py-2 text-xs ${mt} border-t ${bdr}`} data-missing-metrics>
+                  {t('missing', lang)}: {missing.join(', ')}
+                </p>
+              );
+
               if (view === 'C')
                 return (
                   <div key={section.title} className={`${card} border rounded-xl overflow-hidden shadow-lg`}>
@@ -1965,13 +1997,14 @@ export function App() {
                           data={m.series}
                           color={clr}
                           unit={m.unit}
-                          label={metricTitle(metricLabel(m.key, m.label, lang), m.unit, m.source)}
+                          label={metricTitle(m.label, m.unit, m.source)}
                           source={m.source}
                           dark={dark}
                           scale={scale}
                         />
                       ))}
                     </div>
+                    {missingLine}
                   </div>
                 );
 
@@ -2008,7 +2041,7 @@ export function App() {
                               className={`px-4 font-medium ${t1} sticky left-0 z-10 ${sB} whitespace-nowrap`}
                               style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                             >
-                              {metricLabel(m.key, m.label, lang)}{' '}
+                              {m.label}{' '}
                               <span className={`text-xs ${mt}`}>({displayUnit(m.unit, m.source)})</span>
                             </td>
                             {m.series.map((d: any, j: number) => (
@@ -2028,6 +2061,7 @@ export function App() {
                       </tbody>
                     </table>
                   </TableBox>
+                  {missingLine}
                 </div>
               );
             })}

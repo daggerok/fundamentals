@@ -5,7 +5,7 @@
 import * as React from 'react';
 import type { AccentPalette, DataSource, Language, Mode, View } from '../main';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
-import { Pill } from './Pill';
+import { Pill, type PillOption } from './Pill';
 import { ProxyHelp } from './ProxyHelp';
 
 export type SettingsBodyProps = {
@@ -28,6 +28,8 @@ export type SettingsBodyProps = {
   setView: (view: View) => void;
   mode: Mode;
   setMode: (mode: Mode) => void;
+  /** Y, Q and I, the same options as the toolbar (I switched off without 6-K reports) */
+  modeOptions: PillOption[];
   dataSource: DataSource;
   setDataSource: (source: DataSource) => void;
   showCurrencyPreference: boolean;
@@ -54,7 +56,7 @@ export type SettingsBodyProps = {
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, a, dark, setDark, colorTheme, setColorTheme, view, setView, mode, setMode,
+  const { t, lang, setLang, mt, t1, t2, inp, bdr, hR, a, dark, setDark, colorTheme, setColorTheme, view, setView, mode, setMode, modeOptions,
     dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
     proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
     onProxyRetry, onClearCache } = p;
@@ -130,11 +132,7 @@ export function SettingsBody(p: SettingsBodyProps) {
           <span className={`text-xs ${t2}`}>{t('settings.mode', lang)}</span>
           <Pill
             value={mode}
-            options={[
-              { k: 'Y', l: 'Y' },
-              { k: 'Q', l: 'Q' },
-              { k: 'I', l: 'I' },
-            ]}
+            options={modeOptions}
             onChange={(k) => setMode(k as Mode)}
             dark={dark}
             accent={a}
