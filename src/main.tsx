@@ -30,7 +30,8 @@ import { trackKeys } from './app/focus';
 import { DebugBody } from './ui/DebugPanel';
 import { Pill, type PillOption } from './ui/Pill';
 import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
-import { formatValue, rowUnit, sectionCurrency } from './ui/format';
+import { compact, formatValue, rowUnit, sectionCurrency } from './ui/format';
+import { chartScale, xLabelIndexes } from './app/chart-scale';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
@@ -705,15 +706,6 @@ function metricTitle(label: string, unit: string, source?: MetricSource): string
   }
   return label;
 }
-const fA = (v: any, u: string) => {
-  if (v == null) return '—';
-  if (u === '$M' || u === '#M') return (v / 1e6).toFixed(0);
-  if (u === '$') return Number(v).toFixed(1);
-  if (u === '%') return v.toFixed(1);
-  if (u === 'x') return v.toFixed(1);
-  return String(v);
-};
-
 const sliderToScale = (v: number) => 0.7 + (v / 100) * 0.8;
 const DEFAULT_SCALE_SLIDER = 50;
 
@@ -957,89 +949,67 @@ const MiniChart = ({
       </div>
     );
   }
-  const ANG = 35,
-    RAD = (ANG * Math.PI) / 180;
-  const fs = Math.round(7 * scale),
-    fsL = Math.round(8 * scale),
-    fsT = Math.round(12 * scale);
-  const maxLL = Math.max(...valid.map((d) => String(d.label).length));
-  const charW = fs * 0.72;
-  const angH = Math.sin(RAD) * maxLL * charW + 8;
+  // the value axis and the period labels (app/chart-scale.ts, ui/format.ts compact): ticks on 1, 2, 5 steps from zero,
+  // the unit in every label ($400B, 12.5%, 1.8x), 11 px text in the card's own colour at 0.6 opacity like accounts
+  // LineChart, horizontal period labels counted back from the newest (U21, U23)
+  const FS = 11;
+  const charW = FS * 0.62;
+  const sc = chartScale(valid.map((d) => d.value));
+  const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
+  const yLabels = sc.ticks.map((v) => ({ v, text: compact(v, unit, source?.currency, top) }));
+  const labelW = Math.max(...valid.map((d) => String(d.label).length)) * charW;
   const W = Math.max(280, cW - 24);
-  const PAD = { t: 20, r: 15, b: Math.max(40, angH + 10), l: Math.max(50, 45 * scale) };
-  const H = Math.max(140, Math.min(200, W * 0.4)) + PAD.b - 40;
+  const PAD = {
+    t: 10,
+    r: Math.ceil(labelW / 2) + 2,
+    b: 24,
+    l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length)) * charW) + 8,
+  };
+  const H = Math.max(140, Math.min(200, W * 0.4));
   const cw = W - PAD.l - PAD.r,
     ch = H - PAD.t - PAD.b;
-  const vals = valid.map((d) => d.value);
-  let mn = Math.min(...vals),
-    mx = Math.max(...vals);
-  if (mn === mx) {
-    mn -= 1;
-    mx += 1;
-  }
-  const pd = (mx - mn) * 0.1;
-  mn -= pd;
-  mx += pd;
   const xp = (i: number) => PAD.l + (i / (valid.length - 1)) * cw;
-  const yp = (v: number) => PAD.t + ch - ((v - mn) / (mx - mn)) * ch;
+  const yp = (v: number) => PAD.t + ch - ((v - sc.min) / (sc.max - sc.min)) * ch;
   const pts = valid.map((d, i) => `${xp(i)},${yp(d.value)}`).join(' ');
-  const area = `${PAD.l},${PAD.t + ch} ${pts} ${xp(valid.length - 1)},${PAD.t + ch}`;
-  const yTicks = 4;
-  const yL = Array.from({ length: yTicks + 1 }, (_, i) => {
-    const v = mn + (mx - mn) * (i / yTicks);
-    return { y: yp(v), label: fA(v, unit) };
-  });
-  const gc = dark ? '#334155' : '#e2e8f0',
-    lcc = dark ? '#64748b' : '#94a3b8';
-  const minSp = 22;
-  const step = Math.max(1, Math.ceil((minSp * valid.length) / cw));
+  // the area is filled toward zero, so a loss lies under the zero line instead of looking like a smaller profit
+  const y0 = yp(0);
+  const area = `${xp(0)},${y0} ${pts} ${xp(valid.length - 1)},${y0}`;
+  const xLabels = xLabelIndexes(valid.length, cw, labelW);
   return (
     <div
       ref={cRef}
       className={`rounded-lg p-3 border ${dark ? 'bg-slate-900/50 border-slate-700/30' : 'bg-white/60 border-slate-200'}`}
+      data-chart={label}
     >
       <div
         className={`mb-1 font-medium text-center ${dark ? 'text-slate-400' : 'text-slate-600'}`}
-        style={{ fontSize: fsT }}
+        style={{ fontSize: Math.round(12 * scale) }}
       >
         {label}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        {yL.map((tick, i) => (
-          <g key={i}>
-            <line x1={PAD.l} y1={tick.y} x2={W - PAD.r} y2={tick.y} stroke={gc} strokeWidth="0.5" strokeDasharray="3,3" />
-            <text x={PAD.l - 4} y={tick.y + 3} textAnchor="end" fill={lcc} fontSize={fsL} fontFamily="monospace">
-              {tick.label}
+        {yLabels.map((tick) => (
+          <g key={tick.v}>
+            {tick.v !== 0 && (
+              <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
+            )}
+            <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>
+              {tick.text}
             </text>
           </g>
         ))}
-        <line x1={PAD.l} y1={PAD.t + ch} x2={W - PAD.r} y2={PAD.t + ch} stroke={gc} strokeWidth="0.5" />
         <polygon points={area} fill={color.fill} />
+        {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
+        <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
         <polyline points={pts} fill="none" stroke={color.line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {valid.map((d, i) => (
           <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill={color.line} />
         ))}
-        {valid.map((d, i) => {
-          if (i % step !== 0 && i !== valid.length - 1) return null;
-          const cx = xp(i),
-            ty = PAD.t + ch;
-          return (
-            <g key={`x-${i}`}>
-              <line x1={cx} y1={ty} x2={cx} y2={ty + 4} stroke={lcc} strokeWidth="0.5" />
-              <text
-                x={cx}
-                y={ty + 8}
-                textAnchor="end"
-                fill={lcc}
-                fontSize={fs}
-                fontFamily="monospace"
-                transform={`rotate(-${ANG},${cx},${ty + 8})`}
-              >
-                {d.label}
-              </text>
-            </g>
-          );
-        })}
+        {xLabels.map((i) => (
+          <text key={`x-${i}`} x={xp(i)} y={H - 6} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-period>
+            {valid[i].label}
+          </text>
+        ))}
       </svg>
     </div>
   );
@@ -1920,8 +1890,10 @@ export function App() {
                 (m) => hd(m.series),
               );
               const clr = TC[section.color][dark ? 'dark' : 'light'];
-              // the currency of the money rows, said once in the head instead of in every row (U17)
-              const headCurrency = sectionCurrency(allM.filter((m) => m.unit === '$M').map((m) => m.source?.currency));
+              // the currency of the money rows of a table, said once in the head instead of in every row (U17); a chart says
+              // its unit on its own axis ($400B)
+              const headCurrency =
+                view === 'T' ? sectionCurrency(allM.filter((m) => m.unit === '$M').map((m) => m.source?.currency)) : null;
               const header = (
                 <div
                   className={`px-4 py-2.5 flex items-center justify-between gap-3 bg-gradient-to-r ${

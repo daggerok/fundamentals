@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { DASH, formatValue, money, percent, perShare, ratio, rowUnit, sectionCurrency, shares } from './format';
+import { compact, DASH, formatValue, money, percent, perShare, ratio, rowUnit, sectionCurrency, shares } from './format';
 
 test('money in millions: no decimals from 1,000 M up, one fixed decimal below', () => {
   expect(money(2_894_307_700_000)).toBe('2,894,308');
@@ -71,4 +71,25 @@ test('a row repeats only the unit the cells and the head do not say', () => {
   expect(rowUnit('#M', null, null)).toBe('M');
   expect(rowUnit('%', 'USD', 'USD')).toBe('');
   expect(rowUnit('x', null, null)).toBe('');
+});
+
+test('axis labels are short, with the unit, one suffix for the whole axis', () => {
+  const top = 5e11;
+  expect([0, 1e11, 2e11, 5e11].map((v) => compact(v, '$M', 'USD', top))).toEqual(['0', '$100B', '$200B', '$500B']);
+  expect(compact(1.2e12, '$M', 'USD')).toBe('$1.2T');
+  expect(compact(5e8, '$M', null, 1.5e9)).toBe('$0.5B');
+  expect(compact(-4e10, '$M', 'USD', 1e11)).toBe('-$40B');
+  // another currency: no $, the title names it
+  expect(compact(2e12, '$M', 'TWD', 3e12)).toBe('2T');
+  // share counts have no currency
+  expect(compact(8e8, '#M', 'USD', 1.6e10)).toBe('0.8B');
+  expect(compact(16e9, '#M', null)).toBe('16B');
+  expect(compact(6.5, '$', 'USD')).toBe('$6.5');
+  expect(compact(-0.25, '$', 'USD')).toBe('-$0.25');
+  expect(compact(40, '$', 'TWD')).toBe('40');
+  expect(compact(12.5, '%')).toBe('12.5%');
+  expect(compact(-20, '%')).toBe('-20%');
+  expect(compact(1.8, 'x')).toBe('1.8x');
+  expect(compact(500, '$M', 'USD')).toBe('$500');
+  expect(compact(Number.NaN, '%')).toBe(DASH);
 });
