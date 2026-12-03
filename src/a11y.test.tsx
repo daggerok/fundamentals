@@ -38,10 +38,15 @@ const list = () => document.getElementById(field().getAttribute('aria-controls')
 const options = () => Array.from(list().querySelectorAll<HTMLElement>('[role="option"]'));
 const active = () => field().getAttribute('aria-activedescendant');
 const status = () => document.querySelector('[role="status"]')!;
-// the start gives the focus to the load button 50 ms after the first draw (ui/TickerSearch.tsx): waited for, so it does
-// not take the focus from the field in the middle of a test (a slow CI run did)
+// the start gives the focus to the load button 50 ms after the first draw (ui/TickerSearch.tsx): that timer is let run
+// out first, so it does not take the focus from the field in the middle of a test (a slow CI run did; the button may
+// already hold the focus earlier, given when the ticker list arrived)
 const startFocus = async () => {
   const { byLabel, until } = await kit();
+  const { act } = await import('react');
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 120));
+  });
   await until(() => document.activeElement === byLabel('Load company data'), 'the focus on the load button after the start');
 };
 const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
