@@ -74,3 +74,33 @@ export const rowUnit = (unit: string, currency: string | null | undefined, headC
       return '';
   }
 };
+
+const SUFFIXES: ReadonlyArray<readonly [number, string]> = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+const short = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, signDisplay: 'never' });
+
+/**
+ * a short value for a chart axis, with its unit: $400B, $1.2T, 800M (shares), $6.5, 12.5%, 1.8x; `top` is the largest
+ * tick of the axis, so every label of one axis has the same suffix ($0.5B under $1.5B, never 500M). The $ sign only for
+ * USD; another currency is named in the chart title. Zero is a bare 0; a minus comes first (-$40B)
+ */
+export const compact = (n: number, unit: string, currency?: string | null, top: number = Math.abs(n)): string => {
+  if (!isNum(n)) return DASH;
+  if (n === 0) return '0';
+  const sign = n < 0 ? '-' : '';
+  const dollar = (currency || 'USD') === 'USD' ? '$' : '';
+  switch (unit) {
+    case '$M':
+    case '#M': {
+      const [div, suffix] = SUFFIXES.find(([d]) => Math.abs(top) >= d) ?? [1, ''];
+      return `${sign}${unit === '$M' ? dollar : ''}${short.format(n / div)}${suffix}`;
+    }
+    case '$':
+      return `${sign}${dollar}${short.format(n)}`;
+    case '%':
+      return `${sign}${short.format(n)}%`;
+    case 'x':
+      return `${sign}${short.format(n)}x`;
+    default:
+      return `${sign}${short.format(n)}`;
+  }
+};
