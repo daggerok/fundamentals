@@ -84,6 +84,17 @@ export async function key(k: string, target: EventTarget = document): Promise<vo
   });
 }
 
+/** types into the ticker field the way a person does (React sees an input event) */
+export async function typeTicker(sym: string): Promise<void> {
+  const { act } = await import('react');
+  const input = document.querySelector<HTMLInputElement>('input[type="text"]');
+  if (!input) throw new Error('no ticker field');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, sym);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
 export const byLabel = (label: string): HTMLElement | null => document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 
 /** draws the App into a fresh #root after the ticker list arrived; `unmount` takes it away again */
