@@ -125,7 +125,7 @@ test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow
   const { act } = await import('react');
   // happy-dom lays nothing out: a pointer far right is over the newest point
   await act(async () => {
-    revenue.querySelector('svg')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
+    revenue.querySelector('svg[role="img"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
   });
   expect(revenue.querySelector('[data-chart-tip]')!.textContent).toEndWith('2026 Q4derived: FY minus 9 months');
   expect(document.querySelector('[data-chart="ROE (TTM)"]')).not.toBeNull();

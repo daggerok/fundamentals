@@ -102,3 +102,42 @@ test('typing in the search or opening a panel draws no section card again and pr
   expect(sectionCardDraws()).toBeGreaterThan(before);
   expect(procRuns()).toBe(processed + 1);
 });
+
+test('Charts view: no ⤢ in a section card head, a ⤢ at the end of every chart head (owner 2026-12-03)', async () => {
+  await open({ ticker: 'AAPL', view: 'C', mode: 'Y' });
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
+  expect(cards.length).toBe(4);
+  cards.forEach((c) => expect(c.querySelector('.card-head [data-expand]')).toBeNull());
+  const charts = Array.from(document.querySelectorAll<HTMLElement>('[data-chart]'));
+  expect(charts.length).toBeGreaterThan(10);
+  charts.forEach((c) => {
+    const button = c.querySelector<HTMLElement>('[data-chart-expand]')!;
+    expect(button.getAttribute('title')).toBe('Open big');
+    expect(button.getAttribute('aria-label')).toBe(`Open ${c.getAttribute('data-chart')} big`);
+    // the last thing of the head: after the name and the latest value
+    expect(button.parentElement!.lastElementChild).toBe(button);
+  });
+});
+
+test('a chart ⤢ opens that one chart big with its name, latest value and hover tip; Esc gives the focus back to its ⤢', async () => {
+  const { key } = await kit();
+  const { act } = await import('react');
+  await open({ ticker: 'AAPL', view: 'C', mode: 'Y' });
+  const revenue = document.querySelector<HTMLElement>('[data-chart="Revenue"]')!;
+  const expand = revenue.querySelector<HTMLElement>('[data-chart-expand]')!;
+  expand.focus();
+  await (await kit()).press(expand);
+  const win = dialog()!;
+  expect(win.getAttribute('aria-label')).toBe('Revenue');
+  expect(win.querySelectorAll('[data-chart-big] svg[role="img"]').length).toBe(1);
+  expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toBe(revenue.querySelector('[data-chart-latest]')!.textContent);
+  // the section's other charts stay in the card
+  expect(win.querySelector('[data-chart]')).toBeNull();
+  const svg = win.querySelector<SVGSVGElement>('[data-chart-big] svg')!;
+  await act(async () => { svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 0 })); });
+  expect(win.querySelector('[data-chart-tip]')).not.toBeNull();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
+  await key('Escape');
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(expand);
+});

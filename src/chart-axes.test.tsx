@@ -98,7 +98,7 @@ test('JPM share buybacks: the points sit by year, so the four years without a nu
 test('a chart names itself, shows its latest value and the change against a year before', async () => {
   await open('AAPL');
   const revenue = chart('Revenue');
-  const svg = revenue.querySelector('svg')!;
+  const svg = revenue.querySelector('svg[role="img"]')!;
   expect(svg.getAttribute('role')).toBe('img');
   expect(svg.getAttribute('aria-label')).toMatch(/^Revenue, \d{4} to 2026, latest \$\d+(\.\d+)?B$/);
   expect(revenue.querySelector('[data-chart-latest] .num')!.textContent).toMatch(/^\$\d+(\.\d+)?B$/);
@@ -112,7 +112,7 @@ test('a pointer over a chart shows the crosshair and a tip with the period and t
   const { act } = await import('react');
   await open('AAPL');
   const revenue = chart('Revenue');
-  const svg = revenue.querySelector('svg')!;
+  const svg = revenue.querySelector('svg[role="img"]')!;
   // happy-dom lays nothing out: the svg starts at 0, so a pointer far right is over the newest point
   await act(async () => {
     svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));

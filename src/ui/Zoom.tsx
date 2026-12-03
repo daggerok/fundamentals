@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
-// A card drawn big on top of the page (⤢ of a section card): ✕, a click outside or Esc puts it back. The window grows out
-// of the card it came from and shrinks back into it, the page dims under it; with reduced motion asked by the system it
-// simply appears. `tools` sit next to the title, like on the card. A modal window: the focus moves to ✕, Tab stays
+// A card or one chart drawn big on top of the page (⤢ of a section card or of a chart): ✕, a click outside or Esc puts it
+// back. The window grows out of the card it came from and shrinks back into it, the page dims under it; with reduced
+// motion asked by the system it simply appears. `tools` sit next to the title, like on the card. A modal window: the focus moves to ✕, Tab stays
 // inside, and on close the focus goes back to ⤢
 // copied from accounts src/viewer/ui/Zoom.tsx, pattern cards (without frameKeys: no frames here)
 import * as React from 'react';

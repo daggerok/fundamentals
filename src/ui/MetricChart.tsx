@@ -8,14 +8,22 @@
 // adapted from accounts src/viewer/ui/LineChart.tsx, pattern charts (no morph between periods; the axis and the period
 // labels stay fundamentals' own, accounts labels the lowest, middle and highest values). The viewBox lets a printed page
 // narrower than the screen scale the drawing down instead of cutting it (index.css print view)
+// ⤢ at the far right of the head opens this one chart big in a window over the page (ui/Zoom.tsx, owner 2026-12-03:
+// "we must have it for each individual chart but not for the card"): its name as the title, the latest value and its
+// change next to ✕, the same line with its own crosshair and tip, as tall as the screen allows (app/chart-size.ts).
+// A metric with one value is a number, not a line, and has no ⤢
 import * as React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
 import { chartScale, nearestIndex, periodPositions, xLabelIndexes } from '../app/chart-scale';
+import { bigHeight, bigWidth, tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
 import { compact, formatValue, rowUnit } from './format';
+import { useWidth } from './useWidth';
 import { derivedText } from './words';
+import { Zoom } from './Zoom';
+import { ZoomButton } from './ZoomButton';
 
 /** the section colours (app/statements.ts `color`) of the charts; their values per theme are CSS variables (index.css
  * --chart-*), so a theme switch recolours the charts without drawing them again (U29, U35) */
@@ -35,10 +43,13 @@ export const CHAR_W = FS * 0.62;
 const signed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 type Valid = Point & { value: number };
+type Color = { line: string; fill: string };
+/** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
+type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string };
 
 export function MetricChart({ data, color, unit, label, tip, source, width }: {
   data: Point[];
-  color: { line: string; fill: string };
+  color: Color;
   unit: string;
   label: string;
   /** the formula of the metric, the title of the chart's name */
@@ -47,7 +58,8 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
   /** the inner width of the chart's box: its column of the grid less its border and padding */
   width: number;
 }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const valid = data.filter((d): d is Valid => typeof d.value === 'number');
   if (valid.length === 0) return null;
   if (valid.length === 1) {
@@ -75,14 +87,67 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
       </div>
     );
   }
-  const currency = source?.currency;
+  const line: Line = { valid, unit, currency: source?.currency, color, label };
+  const W = Math.max(200, Math.floor(width));
+  return (
+    <div ref={box} className={`rounded-lg p-3 border ${BOX}`} data-chart={label}>
+      {/* the name on the left, the latest value and its change against a year before on the right (U22), ⤢ at the far
+          right of the title's line; when the name and the value do not fit on one line the value goes below it */}
+      <div className="mb-1 flex items-start gap-2" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <span className={`min-w-0 max-w-full truncate font-medium ${NAME} ${tip ? 'cursor-help' : ''}`} title={tip}>{label}</span>
+          <Latest line={line} className="ml-auto" />
+        </div>
+        <ZoomButton label={t('Open {name} big', { name: label })} title={t('Open big')} onClick={() => setOpen(true)} data-chart-expand />
+      </div>
+      <Plot line={line} width={W} height={tileHeight(W)} />
+      <Zoom open={open} title={label} origin={box} onClose={() => setOpen(false)}
+        tools={<Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} />}>
+        <BigPlot line={line} />
+      </Zoom>
+    </div>
+  );
+}
+
+/** the latest value of a line and its change against a year before: `$416.16B +6.4%` */
+function Latest({ line, className = '', style }: { line: Line; className?: string; style?: React.CSSProperties }) {
+  const { valid, unit, currency, color } = line;
+  const last = valid[valid.length - 1]!;
+  const change = latestChange(valid, unit);
+  const changeFrom = change ? valid.find((d) => d.periodKey === change.from)?.label : undefined;
+  return (
+    <span className={`flex flex-none items-baseline gap-1.5 whitespace-nowrap ${className}`} style={style} title={t('Latest: {period}', { period: last.label })} data-chart-latest>
+      <span className="num font-semibold" style={{ color: color.line }}>{compact(last.value, unit, currency)}</span>
+      {change && (
+        <span className={`num ${MUTED}`} title={changeFrom ? t('Against {period}', { period: changeFrom }) : undefined} data-chart-change>
+          {change.kind === 'pp' ? t('{n} pp', { n: signed.format(change.value) }) : `${signed.format(change.value)}%`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** the line big in the window: as wide as the window, measured once it is there (a first guess from the screen, so it
+ * grows to its size at once), and as tall as the screen allows */
+function BigPlot({ line }: { line: Line }) {
+  const [ref, measured] = useWidth<HTMLDivElement>();
+  const width = Math.max(200, Math.floor(measured || bigWidth(window.innerWidth)));
+  return (
+    <div ref={ref} className="min-w-0" data-chart-big>
+      <Plot line={line} width={width} height={bigHeight(width, window.innerHeight)} />
+    </div>
+  );
+}
+
+/** the drawing of a line: axes, area, points, period labels, the crosshair and the tip under the pointer */
+function Plot({ line, width: W, height: H }: { line: Line; width: number; height: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const { valid, unit, currency, color, label } = line;
   const sc = chartScale(valid.map((d) => d.value));
   const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
   const yLabels = sc.ticks.map((v) => ({ v, text: compact(v, unit, currency, top) }));
   const labelW = Math.max(...valid.map((d) => String(d.label).length)) * CHAR_W;
-  const W = Math.max(200, Math.floor(width));
   const PAD = { t: 10, r: Math.ceil(labelW / 2) + 2, b: 24, l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length)) * CHAR_W) + 8 };
-  const H = Math.round(Math.max(140, Math.min(200, W * 0.4)));
   const cw = W - PAD.l - PAD.r;
   const ch = H - PAD.t - PAD.b;
   // by period, not by index: a gap of years stays a gap
@@ -94,78 +159,61 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
   const area = `${xs[0]},${y0} ${pts} ${xs[xs.length - 1]},${y0}`;
   const xLabels = xLabelIndexes(xs, labelW);
   const last = valid[valid.length - 1]!;
-  const latest = compact(last.value, unit, currency);
-  const change = latestChange(valid, unit);
-  const changeFrom = change ? valid.find((d) => d.periodKey === change.from)?.label : undefined;
-  const name = t('{name}, {from} to {to}, latest {value}', { name: label, from: valid[0]!.label, to: last.label, value: latest });
+  const name = t('{name}, {from} to {to}, latest {value}', { name: label, from: valid[0]!.label, to: last.label, value: compact(last.value, unit, currency) });
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setHover(nearestIndex(xs, e.clientX - r.left));
   };
   const hp = hover === null ? null : valid[hover] ?? null;
   return (
-    <div className={`rounded-lg p-3 border ${BOX}`} data-chart={label}>
-      {/* the name on the left, the latest value and its change against a year before on the right (U22) */}
-      <div className="mb-1 flex items-baseline justify-between gap-2" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>
-        <span className={`min-w-0 truncate font-medium ${NAME} ${tip ? 'cursor-help' : ''}`} title={tip}>{label}</span>
-        <span className="flex flex-none items-baseline gap-1.5 whitespace-nowrap" title={t('Latest: {period}', { period: last.label })} data-chart-latest>
-          <span className="num font-semibold" style={{ color: color.line }}>{latest}</span>
-          {change && (
-            <span className={`num ${MUTED}`} title={changeFrom ? t('Against {period}', { period: changeFrom }) : undefined} data-chart-change>
-              {change.kind === 'pp' ? t('{n} pp', { n: signed.format(change.value) }) : `${signed.format(change.value)}%`}
-            </span>
-          )}
-        </span>
-      </div>
-      <div className="relative">
-        {/* a vertical swipe over the chart scrolls the page on a phone (touch-pan-y, accounts); a sideways finger moves
-            the crosshair, and when the browser takes the swipe for the page it cancels the pointer */}
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="block max-w-full touch-pan-y select-none"
-          onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
-          {yLabels.map((tick) => (
-            <g key={tick.v}>
-              {tick.v !== 0 && (
-                <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
-              )}
-              <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>
-                {tick.text}
-              </text>
-            </g>
-          ))}
-          <polygon points={area} style={{ fill: color.fill }} />
-          {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
-          <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
-          <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-          {/* a derived point (Q4 as the year minus nine months) is hollow; the tip says how it was derived */}
-          {valid.map((d, i) =>
-            d.derived ? (
-              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill="none" style={{ stroke: color.line }} strokeWidth="1.5" data-derived={d.derived} />
-            ) : (
-              <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" style={{ fill: color.line }} />
-            ),
-          )}
-          {xLabels.map((i) => (
-            <text key={`x-${i}`} x={xs[i]} y={H - 6} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-period>
-              {valid[i]!.label}
+    <div className="relative">
+      {/* a vertical swipe over the chart scrolls the page on a phone (touch-pan-y, accounts); a sideways finger moves
+          the crosshair, and when the browser takes the swipe for the page it cancels the pointer */}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="block max-w-full touch-pan-y select-none"
+        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
+        {yLabels.map((tick) => (
+          <g key={tick.v}>
+            {tick.v !== 0 && (
+              <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
+            )}
+            <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>
+              {tick.text}
             </text>
-          ))}
-          {hp && (
-            <g data-crosshair>
-              <line x1={xs[hover!]} x2={xs[hover!]} y1={PAD.t} y2={PAD.t + ch} stroke="currentColor" strokeOpacity="0.35" />
-              <circle cx={xs[hover!]} cy={yp(hp.value)} r="4.5" style={{ fill: color.line }} />
-            </g>
-          )}
-        </svg>
-        {hp && (
-          // one line over the head of the chart, so the line under the pointer stays in sight (accounts)
-          <div className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow dark:border-slate-700 dark:bg-slate-800"
-            style={{ left: Math.max(0, Math.min(xs[hover!]! - 70, W - 160)) }} data-chart-tip>
-            <span className="num font-semibold">{compact(hp.value, unit, currency)}</span>{' '}
-            <span className={MUTED}>{hp.label}</span>
-            {hp.derived && <span className={`block ${MUTED}`}>{derivedText(hp.derived)}</span>}
-          </div>
+          </g>
+        ))}
+        <polygon points={area} style={{ fill: color.fill }} />
+        {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
+        <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
+        <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {/* a derived point (Q4 as the year minus nine months) is hollow; the tip says how it was derived */}
+        {valid.map((d, i) =>
+          d.derived ? (
+            <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill="none" style={{ stroke: color.line }} strokeWidth="1.5" data-derived={d.derived} />
+          ) : (
+            <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" style={{ fill: color.line }} />
+          ),
         )}
-      </div>
+        {xLabels.map((i) => (
+          <text key={`x-${i}`} x={xs[i]} y={H - 6} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-period>
+            {valid[i]!.label}
+          </text>
+        ))}
+        {hp && (
+          <g data-crosshair>
+            <line x1={xs[hover!]} x2={xs[hover!]} y1={PAD.t} y2={PAD.t + ch} stroke="currentColor" strokeOpacity="0.35" />
+            <circle cx={xs[hover!]} cy={yp(hp.value)} r="4.5" style={{ fill: color.line }} />
+          </g>
+        )}
+      </svg>
+      {hp && (
+        // one line over the head of the chart, so the line under the pointer stays in sight (accounts)
+        <div className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow dark:border-slate-700 dark:bg-slate-800"
+          style={{ left: Math.max(0, Math.min(xs[hover!]! - 70, W - 160)) }} data-chart-tip>
+          <span className="num font-semibold">{compact(hp.value, unit, currency)}</span>{' '}
+          <span className={MUTED}>{hp.label}</span>
+          {hp.derived && <span className={`block ${MUTED}`}>{derivedText(hp.derived)}</span>}
+        </div>
+      )}
     </div>
   );
 }
