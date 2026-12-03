@@ -160,6 +160,8 @@ fundamentals/
 
 UI mirrors [fundamentals-runtime](https://github.com/daggerok/fundamentals-runtime) (search bar header, dual proxy dots, console, colored section cards, ⊞/◔, scale slider, full metric set). **Difference:** EN/RU i18n via 🇺🇸/🇷🇺 pill.
 
+A company header above the sections names the company, ticker, CIK, fiscal year end, currency, the data source (CACHE or LIVE) with the cache file's date, and links to its EDGAR filings. Hover any number of a table for its source: concept, period, form, filed date and the filing on sec.gov (derived values say how they are built); a click pins the tooltip, Esc closes it.
+
 
 ---
 

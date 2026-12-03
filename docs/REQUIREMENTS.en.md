@@ -46,6 +46,8 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 | S-05 | Numbers (`src/ui/format.ts`): money in millions, no decimals from 1,000 M up and one fixed decimal below; per share two decimals; percents one; ratios two with `x`; share counts in millions with one; days one; ASCII minus; `--` for unknown; tabular figures; the money unit once in the table's section head (`USD, millions`) |
 | S-06 | Charts (`src/app/chart-scale.ts`): ticks on 1, 2, 5 steps with zero on the axis (no negative tick under positive values), a zero line and fill toward zero when values change sign, labels with their unit (`$400B`, `12.5%`, `1.8x`), 11 px text, horizontal period labels ending at the newest |
 | S-07 | `<html lang>` follows the language switch |
+| S-08 | Company header above the sections (`src/ui/CompanyHeader.tsx`): name (h2), ticker, CIK, fiscal year end (the newest full year of an annual report), currency, data source CACHE or LIVE and the cache file's fetch time (`updated` of the wrapper, LIVE: the load time), a link to the company's EDGAR filings; the page title names the company |
+| S-09 | Provenance of every table cell (`src/app/provenance.ts`, `src/ui/CellTipHost.tsx`): one tooltip element for the page, found by event delegation, so a hover never re-renders the tables; it says the concept, period, form, filed date and accession number with a link to the filing folder on sec.gov (`https://www.sec.gov/Archives/edgar/data/<cik>/<accn without dashes>/`), reported or derived (the Δ and ÷ kinds, the formula of a computed row, the TTM sum, the n/m reason); a click pins it (✕ or Esc closes it) |
 
 ### 2.3 Not in scope today
 
@@ -72,8 +74,8 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 ```
 src/
   main.tsx          the App (still large; split into app/ and ui/ in P4)
-  app/              pure rules with tests: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel
-  ui/               components: Banner, Pill, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
+  app/              pure rules with tests: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel, provenance
+  ui/               components: Banner, Pill, Chip, CompanyHeader, CellTipHost, ProvenanceTip, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
   build/            source scans (imports.test.ts)
   data-utils.ts, concepts.ts, request-guard.ts and their tests
 scripts/            local proxy, Cloudflare Worker, Python fetcher

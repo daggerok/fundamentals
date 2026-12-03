@@ -108,3 +108,26 @@ export const compact = (n: number, unit: string, currency?: string | null, top: 
       return `${sign}${short.format(n)}`;
   }
 };
+
+/** an ISO time as a UTC stamp: 2026-12-03 12:24 UTC; a bare date stays a date (2026-09-26); "--" when it does not parse */
+export const stamp = (iso: string | null | undefined): string => {
+  if (!iso) return DASH;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return DASH;
+  return `${new Date(time).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+};
+
+const MONTHS: Record<'en' | 'ru', string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+};
+
+/** the month and day of a date, the fiscal year end of the company header: Sep 26 (en), 26 сен (ru); "--" without one */
+export const monthDay = (date: string | null | undefined, lang: 'en' | 'ru'): string => {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(date || '');
+  if (!m) return DASH;
+  const month = MONTHS[lang][Number(m[1]) - 1];
+  const day = Number(m[2]);
+  return lang === 'ru' ? `${day} ${month}` : `${month} ${day}`;
+};

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { compact, DASH, days, formatValue, money, percent, perShare, ratio, rowUnit, sectionCurrency, shares } from './format';
+import { compact, DASH, days, formatValue, money, monthDay, percent, perShare, ratio, rowUnit, sectionCurrency, shares, stamp } from './format';
 
 test('money in millions: no decimals from 1,000 M up, one fixed decimal below', () => {
   expect(money(2_894_307_700_000)).toBe('2,894,308');
@@ -96,4 +96,16 @@ test('axis labels are short, with the unit, one suffix for the whole axis', () =
   expect(compact(1.8, 'x')).toBe('1.8x');
   expect(compact(500, '$M', 'USD')).toBe('$500');
   expect(compact(Number.NaN, '%')).toBe(DASH);
+});
+
+test('dates of the company header: a UTC stamp of the cache file time, the month and day of the fiscal year end', () => {
+  expect(stamp('2026-12-03T12:27:04.478801+00:00')).toBe('2026-12-03 12:27 UTC');
+  expect(stamp('2026-12-03T07:27:04-05:00')).toBe('2026-12-03 12:27 UTC');
+  expect(stamp('2026-09-26')).toBe('2026-09-26');
+  expect(stamp('soon')).toBe(DASH);
+  expect(stamp(undefined)).toBe(DASH);
+  expect(monthDay('2026-09-26', 'en')).toBe('Sep 26');
+  expect(monthDay('2026-09-26', 'ru')).toBe('26 сен');
+  expect(monthDay('2025-12-31', 'en')).toBe('Dec 31');
+  expect(monthDay(null, 'en')).toBe(DASH);
 });

@@ -46,6 +46,8 @@
 | S-05 | Числа (`src/ui/format.ts`): деньги в миллионах, без дробной части от 1 000 млн и с одним знаком ниже; на акцию два знака; проценты один; коэффициенты два с `x`; число акций в миллионах с одним знаком; дни с одним знаком; минус ASCII; `--` для неизвестного; табличные цифры; денежная единица один раз в заголовке раздела таблицы (`USD, millions`) |
 | S-06 | Графики (`src/app/chart-scale.ts`): деления с шагом 1, 2, 5 и нулём на оси (никакого отрицательного деления под положительными значениями), линия нуля и заливка к нулю, когда знак меняется, подписи с единицей (`$400B`, `12.5%`, `1.8x`), текст 11 px, горизонтальные подписи периодов, кончающиеся новейшим |
 | S-07 | `<html lang>` следует переключателю языка |
+| S-08 | Заголовок компании над разделами (`src/ui/CompanyHeader.tsx`): название (h2), тикер, CIK, конец финансового года (последний полный год годового отчёта), валюта, источник данных CACHE или LIVE и время загрузки файла кеша (`updated` обёртки, LIVE: время загрузки), ссылка на отчёты компании в EDGAR; заголовок страницы называет компанию |
+| S-09 | Происхождение каждой ячейки таблицы (`src/app/provenance.ts`, `src/ui/CellTipHost.tsx`): одна подсказка на страницу, ячейку находит делегирование событий, поэтому наведение не перерисовывает таблицы; в ней концепт, период, форма, дата подачи и номер отчёта со ссылкой на папку отчёта на sec.gov (`https://www.sec.gov/Archives/edgar/data/<cik>/<accn без дефисов>/`), из отчёта или расчёт (виды Δ и ÷, формула вычисляемой строки, сумма TTM, причина n/m); щелчок закрепляет её (закрывают ✕ или Esc) |
 
 ### 2.3 Сегодня вне рамок
 
@@ -72,8 +74,8 @@
 ```
 src/
   main.tsx          App (пока большой; делится на app/ и ui/ в P4)
-  app/              чистые правила с тестами: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel
-  ui/               компоненты: Banner, Pill, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
+  app/              чистые правила с тестами: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel, provenance
+  ui/               компоненты: Banner, Pill, Chip, CompanyHeader, CellTipHost, ProvenanceTip, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
   build/            проверки исходников (imports.test.ts)
   data-utils.ts, concepts.ts, request-guard.ts и их тесты
 scripts/            локальный прокси, Cloudflare Worker, скрипт загрузки на Python
