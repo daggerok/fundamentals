@@ -11,6 +11,7 @@ import {
   trailingQuarters,
   trailingSum,
   yearEarlier,
+  yearsEarlier,
 } from './quarters';
 
 // AAPL's columns of fiscal 2025 and 2026 in Q mode (52/53-week quarters ending on Saturdays)
@@ -58,6 +59,15 @@ describe('opening balance one fiscal year earlier', () => {
     expect(yearEarlier(YEARS, '2026-09-26|FY')).toBe('2025-09-27|FY');
     expect(yearEarlier([...QUARTERS, ...YEARS], '2026-09-26')).toBe('2025-09-27');
     expect(yearEarlier(QUARTERS, '2025-06-28')).toBeUndefined();
+  });
+
+  test('n fiscal years back (CAGR): 52 and 53 week years drift a few days, a gap year gives none', () => {
+    const years = ['2020-09-26', '2021-09-25', '2022-09-24', '2023-09-30', '2024-09-28', '2025-09-27'];
+    expect(yearsEarlier(years, '2025-09-27', 3)).toBe('2022-09-24');
+    expect(yearsEarlier(years, '2025-09-27', 5)).toBe('2020-09-26');
+    expect(yearsEarlier(years, '2025-09-27', 1)).toBe(yearEarlier(years, '2025-09-27'));
+    expect(yearsEarlier(years.filter((y) => y !== '2022-09-24'), '2025-09-27', 3)).toBeUndefined();
+    expect(yearsEarlier(YEARS, '2026-09-26|FY', 1)).toBe('2025-09-27|FY');
   });
 
   test('the average needs both balances (AAPL equity 65,830 and 107,520)', () => {

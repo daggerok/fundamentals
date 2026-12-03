@@ -43,10 +43,20 @@ export function trailingSum(values: unknown[]): number | null {
  * balance of the year that ends at `key`. Quarters look among quarters, fiscal years among fiscal years.
  */
 export function yearEarlier(keys: string[], key: string): string | undefined {
+  return yearsEarlier(keys, key, 1);
+}
+
+/**
+ * The column `years` fiscal years before `key` (CAGR): its end 365 x years days earlier, 25 days less or 15 more (52 and
+ * 53 week years drift), the nearest one. One year is the window of yearEarlier (340 to 380 days).
+ */
+export function yearsEarlier(keys: string[], key: string, years: number): string | undefined {
   const end = endOf(key);
+  const target = 365 * years;
+  const range = { min: target - (365 - YEAR_GAP.min), max: target + (YEAR_GAP.max - 365) };
   return keys
-    .filter((other) => isYearKey(other) === isYearKey(key) && within(daysBetween(endOf(other), end), YEAR_GAP))
-    .sort((a, b) => Math.abs(daysBetween(endOf(a), end) - 365) - Math.abs(daysBetween(endOf(b), end) - 365))[0];
+    .filter((other) => isYearKey(other) === isYearKey(key) && within(daysBetween(endOf(other), end), range))
+    .sort((a, b) => Math.abs(daysBetween(endOf(a), end) - target) - Math.abs(daysBetween(endOf(b), end) - target))[0];
 }
 
 /** Average of the opening and the closing balance, null when either is missing. */
