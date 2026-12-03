@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chartScale, nearestIndex, niceStep, periodPositions, xLabelIndexes } from './chart-scale';
+import { chartScale, nearestIndex, niceStep, periodPositions, smoothPath, xLabelIndexes } from './chart-scale';
 
 /** `n` points spread evenly over `w` px */
 const even = (n: number, w: number) => Array.from({ length: n }, (_, i) => (n === 1 ? 0 : (i * w) / (n - 1)));
@@ -98,4 +98,34 @@ test('the pointer picks the nearest point by its own x', () => {
   expect(nearestIndex(x, 44)).toBe(1);
   expect(nearestIndex(x, 130)).toBe(3);
   expect(nearestIndex(x, 999)).toBe(4);
+});
+
+/** the numbers of a path: [x, y] pairs in order (M, then the two control points and the end of each C) */
+const pairs = (d: string): number[][] => Array.from(d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)).map((m) => [Number(m[1]), Number(m[2])]);
+
+test('the smooth line goes through every point; two points give a straight line, none an empty path', () => {
+  expect(smoothPath([], [])).toBe('');
+  expect(smoothPath([0, 10], [5, 7])).toBe('M0,5 L10,7');
+  const xs = [0, 10, 20, 30, 40];
+  const ys = [50, 40, 45, 20, 20];
+  const p = pairs(smoothPath(xs, ys));
+  // M, then 3 pairs per segment: its end is every third pair
+  expect([p[0], p[3], p[6], p[9], p[12]]).toEqual(xs.map((x, i) => [x, ys[i]!]));
+});
+
+test('the smooth line never swings past its points: the control points of a segment stay between its ends', () => {
+  const xs = [0, 10, 20, 30, 40, 50];
+  const ys = [100, 90, 20, 18, 60, 60];
+  const p = pairs(smoothPath(xs, ys));
+  for (let i = 0; i < xs.length - 1; i++) {
+    const lo = Math.min(ys[i]!, ys[i + 1]!);
+    const hi = Math.max(ys[i]!, ys[i + 1]!);
+    for (const [, y] of [p[1 + i * 3]!, p[2 + i * 3]!]) {
+      expect(y!).toBeGreaterThanOrEqual(lo - 1e-9);
+      expect(y!).toBeLessThanOrEqual(hi + 1e-9);
+    }
+  }
+  // the flat run from 40 to 50 stays flat
+  expect(p[14]![1]).toBe(60);
+  expect(p[13]![1]).toBe(60);
 });

@@ -125,6 +125,11 @@ export const RU: Record<string, string> = {
   'Against {period}': 'По сравнению с {period}',
   // ui/MetricChart.tsx: ⤢ of one chart, for a screen reader
   'Open {name} big': 'Открыть крупно: {name}',
+  // ui/QLinePills.tsx: the line of the Q mode charts
+  'Quarterly charts': 'Квартальные графики',
+  Quarters: 'Кварталы',
+  'Quarters: each quarter on its own': 'Кварталы: каждый квартал отдельно',
+  'TTM: the last 4 quarters at each quarter': 'TTM: сумма 4 последних кварталов в каждом квартале',
   '{n} pp': '{n} п.п.',
   Derived: 'Расчёт',
   Value: 'Значение',

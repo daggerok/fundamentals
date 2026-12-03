@@ -3,7 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import {
   TTM_KEY,
   averageBalance,
+  chartLine,
   chartPoints,
+  DEFAULT_Q_LINE,
   derivedKind,
   isQuarterKey,
   isYearKey,
@@ -97,5 +99,20 @@ describe('derived marks', () => {
     // a 10-Q quarter as the difference of two year-to-date totals keeps its look
     expect(derivedKind({ _derivedFrom: { ytd: {}, minus: {} } })).toBeUndefined();
     expect(derivedKind(undefined)).toBeUndefined();
+  });
+});
+
+describe('chartLine', () => {
+  const quarters: Array<{ periodKey: string; value?: number | null }> = [{ periodKey: '2026-06-27' }, { periodKey: '2026-09-26|FY' }, { periodKey: '2026-09-26' }, { periodKey: TTM_KEY }];
+  const ttm = [{ periodKey: '2026-06-27', value: null }, { periodKey: '2026-09-26', value: 5 }];
+  test('Q mode draws the TTM line by default choice, and the quarters when asked', () => {
+    expect(chartLine(quarters, ttm, 'Q', 'TTM')).toEqual({ points: ttm, ttm: true });
+    expect(chartLine(quarters, ttm, 'Q', 'Q')).toEqual({ points: [quarters[0]!, quarters[2]!], ttm: false });
+    expect(DEFAULT_Q_LINE).toBe('TTM');
+  });
+  test('a row without a TTM line and the other modes draw the row itself', () => {
+    expect(chartLine(quarters, undefined, 'Q', 'TTM').ttm).toBe(false);
+    expect(chartLine(quarters, [{ periodKey: '2026-09-26', value: null }], 'Q', 'TTM')).toEqual({ points: [quarters[0]!, quarters[2]!], ttm: false });
+    expect(chartLine(quarters, ttm, 'Y', 'TTM')).toEqual({ points: quarters, ttm: false });
   });
 });

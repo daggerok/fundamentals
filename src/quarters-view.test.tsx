@@ -30,9 +30,9 @@ afterEach(async () => {
   (await kit()).removeAppKeys();
 });
 
-const open = async (ticker: string, view: 'T' | 'C', mode: 'Y' | 'Q' = 'Q') => {
+const open = async (ticker: string, view: 'T' | 'C', mode: 'Y' | 'Q' = 'Q', qLine?: 'Q' | 'TTM') => {
   const { loadSaved, renderApp, savePrefs } = await kit();
-  savePrefs({ ticker, dataSource: 'cache', view, mode });
+  savePrefs({ ticker, dataSource: 'cache', view, mode, ...(qLine ? { qLine } : {}) });
   unmount = (await renderApp()).unmount;
   await loadSaved();
 };
@@ -111,8 +111,8 @@ test('a bank shows its own rows instead of the industrial ratios (F17)', async (
   expect(number(row('Revenue YoY').get('2025'))).toBe('2.8');
 });
 
-test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow; the tip of one says how it was derived', async () => {
-  await open('AAPL', 'C');
+test('Q charts with Quarters chosen draw quarters only (no FY point) and the derived Q4 points hollow; the tip of one says how it was derived', async () => {
+  await open('AAPL', 'C', 'Q', 'Q');
   const revenue = document.querySelector('[data-chart="Revenue"]')!;
   const periods = Array.from(revenue.querySelectorAll('[data-period]')).map((p) => p.textContent ?? '');
   expect(periods.length).toBeGreaterThan(1);
@@ -129,4 +129,61 @@ test('Q charts draw quarters only (no FY point) and the derived Q4 points hollow
   });
   expect(revenue.querySelector('[data-chart-tip]')!.textContent).toEndWith('2026 Q4derived: FY minus 9 months');
   expect(document.querySelector('[data-chart="ROE (TTM)"]')).not.toBeNull();
+});
+
+test('Q charts draw the TTM line by default: smooth, no FY point, the head and the tip say the TTM; Quarters | TTM switches every chart and is saved', async () => {
+  const { press } = await kit();
+  await open('AAPL', 'C');
+  const revenue = () => document.querySelector('[data-chart="Revenue"]')!;
+  expect(revenue().querySelector('[data-ttm-line]')!.getAttribute('d')).toStartWith('M');
+  expect(revenue().querySelector('circle[data-derived]')).toBeNull();
+  expect(Array.from(revenue().querySelectorAll('[data-period]')).at(-1)!.textContent).toBe('2026 Q4');
+  // the newest TTM point is the TTM column of the table: fiscal 2026 (Q4 ends with the year) 478.83B
+  expect(revenue().querySelector('[data-chart-latest]')!.textContent).toStartWith('$478.83B');
+  const { act } = await import('react');
+  await act(async () => {
+    revenue().querySelector('svg[role="img"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
+  });
+  expect(revenue().querySelector('[data-chart-tip]')!.textContent).toBe('$478.83B 2026 Q4 TTM');
+  // one Quarters | TTM per Charts card, TTM chosen, one Tab stop
+  const groups = Array.from(document.querySelectorAll('[data-card] .card-head [data-qline]'));
+  expect(groups.length).toBe(4);
+  const radios = Array.from(groups[0]!.querySelectorAll<HTMLElement>('[role="radio"]'));
+  expect(radios.map((r) => [r.textContent, r.getAttribute('aria-checked'), r.tabIndex])).toEqual([['Quarters', 'false', -1], ['TTM', 'true', 0]]);
+  await press(radios[0]!);
+  expect(revenue().querySelector('[data-ttm-line]')).toBeNull();
+  expect(revenue().querySelector('[data-chart-latest]')!.textContent).toStartWith('$114.48B');
+  expect(Array.from(document.querySelectorAll('[data-qline]')).every((g) => g.getAttribute('data-qline') === 'Q')).toBe(true);
+  expect((await kit()).readPrefs().qLine).toBe('Q');
+  // the big view of a chart has the same choice (no Web Animations here, as in dashboard-cards.test.tsx: the window
+  // opens and closes at once)
+  const animate = Element.prototype.animate;
+  (Element.prototype as { animate?: unknown }).animate = undefined;
+  try {
+    await press(revenue().querySelector('[data-chart-expand]'));
+    const win = document.querySelector('[role="dialog"]')!;
+    await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="TTM"]'));
+    expect(win.querySelector('[data-chart-big] [data-ttm-line]')).not.toBeNull();
+    expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toStartWith('$478.83B');
+    await (await kit()).key('Escape');
+  } finally {
+    (Element.prototype as { animate?: unknown }).animate = animate;
+  }
+});
+
+test('the Q table tints its totals (each FY and the TTM), keeps a derived number as plain text in place, and has no scrollbar of its own', async () => {
+  await open('AAPL', 'T');
+  const heads = headers();
+  const totals = heads.filter((th) => th.hasAttribute('data-total')).map((th) => th.textContent);
+  expect(totals.length).toBeGreaterThan(3);
+  totals.forEach((text) => expect(text).toMatch(/^\d{4} FY$|^TTM$/));
+  heads.filter((th) => /Q[1-4]$/.test(th.textContent ?? '')).forEach((th) => expect(th.hasAttribute('data-total')).toBe(false));
+  expect(row('Revenue').get('2026 FY')!.classList.contains('col-total')).toBe(true);
+  expect(row('Revenue').get('TTM')!.classList.contains('col-total')).toBe(true);
+  expect(row('Revenue').get('2026 Q3')!.classList.contains('col-total')).toBe(false);
+  // the derived Q4: the number itself carries the mark, no extra glyph in the cell
+  const q4 = row('Revenue').get('2026 Q4')!;
+  expect(q4.textContent).toBe(q4.querySelector('[data-derived]')!.textContent);
+  expect(q4.textContent).toBe('114,477');
+  expect(document.querySelector('[data-table-box]')!.classList.contains('scrollbar-hidden')).toBe(true);
 });

@@ -75,3 +75,40 @@ export function nearestIndex(xs: readonly number[], x: number): number {
   for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i]! - x) < Math.abs(xs[best]! - x)) best = i;
   return best;
 }
+
+/**
+ * An SVG path through the points as a smooth line that never swings past them (monotone cubic, Fritsch and Carlson): a
+ * rise stays a rise between two points and a flat run stays flat, so the TTM line of a Q mode chart reads smooth without
+ * a made-up peak or dip. Two points give a straight line
+ */
+export function smoothPath(xs: readonly number[], ys: readonly number[]): string {
+  const n = Math.min(xs.length, ys.length);
+  if (n === 0) return '';
+  const r = (v: number) => Math.round(v * 100) / 100;
+  if (n < 3) return xs.slice(0, n).map((x, i) => `${i ? 'L' : 'M'}${r(x)},${r(ys[i]!)}`).join(' ');
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(xs[i + 1]! - xs[i]!);
+    slope.push(dx[i]! === 0 ? 0 : (ys[i + 1]! - ys[i]!) / dx[i]!);
+  }
+  // the tangent at each point: zero at a peak or a dip, else the weighted harmonic mean of the slopes around it
+  const m: number[] = [slope[0]!];
+  for (let i = 1; i < n - 1; i++) {
+    const a = slope[i - 1]!;
+    const b = slope[i]!;
+    if (a * b <= 0) m.push(0);
+    else {
+      const w1 = 2 * dx[i]! + dx[i - 1]!;
+      const w2 = dx[i]! + 2 * dx[i - 1]!;
+      m.push((w1 + w2) / (w1 / a + w2 / b));
+    }
+  }
+  m.push(slope[n - 2]!);
+  let d = `M${r(xs[0]!)},${r(ys[0]!)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i]! / 3;
+    d += ` C${r(xs[i]! + h)},${r(ys[i]! + m[i]! * h)} ${r(xs[i + 1]! - h)},${r(ys[i + 1]! - m[i + 1]! * h)} ${r(xs[i + 1]!)},${r(ys[i + 1]!)}`;
+  }
+  return d;
+}

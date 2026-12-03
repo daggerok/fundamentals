@@ -11,11 +11,13 @@
 // ⤢ at the far right of the head opens this one chart big in a window over the page (ui/Zoom.tsx, owner 2026-12-03:
 // "we must have it for each individual chart but not for the card"): its name as the title, the latest value and its
 // change next to ✕, the same line with its own crosshair and tip, as tall as the screen allows (app/chart-size.ts).
-// A metric with one value is a number, not a line, and has no ⤢
+// A metric with one value is a number, not a line, and has no ⤢. The TTM line of a Q mode chart (`ttm`, owner
+// 2026-12-03: "we have this jumpings I dont like") is drawn smooth (app/chart-scale.ts smoothPath) with a dot only at its
+// newest point, its tip and name say TTM; Quarters | TTM sits in its big view too (`zoomTools`)
 import * as React from 'react';
 import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
-import { chartScale, nearestIndex, periodPositions, xLabelIndexes } from '../app/chart-scale';
+import { chartScale, nearestIndex, periodPositions, smoothPath, xLabelIndexes } from '../app/chart-scale';
 import { bigHeight, bigWidth, tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
@@ -45,10 +47,14 @@ const signed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximu
 type Valid = Point & { value: number };
 type Color = { line: string; fill: string };
 /** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
-type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string };
+type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean };
 
-export function MetricChart({ data, color, unit, label, tip, source, width }: {
+export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools }: {
   data: Point[];
+  /** the points are the TTM line of Q mode: a smooth line, TTM in its tip */
+  ttm?: boolean;
+  /** what the big view shows next to the latest value (Quarters | TTM in Q mode) */
+  zoomTools?: React.ReactNode;
   color: Color;
   unit: string;
   label: string;
@@ -87,7 +93,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
       </div>
     );
   }
-  const line: Line = { valid, unit, currency: source?.currency, color, label };
+  const line: Line = { valid, unit, currency: source?.currency, color, label, ttm };
   const W = Math.max(200, Math.floor(width));
   return (
     <div ref={box} className={`rounded-lg p-3 border ${BOX}`} data-chart={label}>
@@ -102,7 +108,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
       </div>
       <Plot line={line} width={W} height={tileHeight(W)} />
       <Zoom open={open} title={label} origin={box} onClose={() => setOpen(false)}
-        tools={<Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} />}>
+        tools={<>{zoomTools}<Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
         <BigPlot line={line} />
       </Zoom>
     </div>
@@ -142,7 +148,8 @@ function BigPlot({ line }: { line: Line }) {
 /** the drawing of a line: axes, area, points, period labels, the crosshair and the tip under the pointer */
 function Plot({ line, width: W, height: H }: { line: Line; width: number; height: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const { valid, unit, currency, color, label } = line;
+  const { valid, unit, currency, color, label, ttm } = line;
+  const basis = ttm ? t('TTM') : '';
   const sc = chartScale(valid.map((d) => d.value));
   const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
   const yLabels = sc.ticks.map((v) => ({ v, text: compact(v, unit, currency, top) }));
@@ -157,9 +164,12 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
   // the area is filled toward zero, so a loss lies under the zero line instead of looking like a smaller profit
   const y0 = yp(0);
   const area = `${xs[0]},${y0} ${pts} ${xs[xs.length - 1]},${y0}`;
+  // the TTM line: one smooth path, its area under the same curve
+  const curve = ttm ? smoothPath(xs, valid.map((d) => yp(d.value))) : '';
+  const curveArea = ttm ? `${curve} L${xs[xs.length - 1]},${y0} L${xs[0]},${y0} Z` : '';
   const xLabels = xLabelIndexes(xs, labelW);
   const last = valid[valid.length - 1]!;
-  const name = t('{name}, {from} to {to}, latest {value}', { name: label, from: valid[0]!.label, to: last.label, value: compact(last.value, unit, currency) });
+  const name = t('{name}, {from} to {to}, latest {value}', { name: basis ? `${label}, ${basis}` : label, from: valid[0]!.label, to: last.label, value: compact(last.value, unit, currency) });
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setHover(nearestIndex(xs, e.clientX - r.left));
@@ -181,12 +191,18 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
             </text>
           </g>
         ))}
-        <polygon points={area} style={{ fill: color.fill }} />
+        {ttm ? <path d={curveArea} style={{ fill: color.fill }} /> : <polygon points={area} style={{ fill: color.fill }} />}
         {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
         <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
-        <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {ttm ? (
+          <path d={curve} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" data-ttm-line />
+        ) : (
+          <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        )}
+        {/* the smooth TTM line has a dot only at its newest point */}
+        {ttm && <circle cx={xs[xs.length - 1]} cy={yp(last.value)} r="3" style={{ fill: color.line }} />}
         {/* a derived point (Q4 as the year minus nine months) is hollow; the tip says how it was derived */}
-        {valid.map((d, i) =>
+        {!ttm && valid.map((d, i) =>
           d.derived ? (
             <circle key={d.periodKey} cx={xs[i]} cy={yp(d.value)} r="3" fill="none" style={{ stroke: color.line }} strokeWidth="1.5" data-derived={d.derived} />
           ) : (
@@ -210,7 +226,7 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
         <div className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow dark:border-slate-700 dark:bg-slate-800"
           style={{ left: Math.max(0, Math.min(xs[hover!]! - 70, W - 160)) }} data-chart-tip>
           <span className="num font-semibold">{compact(hp.value, unit, currency)}</span>{' '}
-          <span className={MUTED}>{hp.label}</span>
+          <span className={MUTED}>{basis ? `${hp.label} ${basis}` : hp.label}</span>
           {hp.derived && <span className={`block ${MUTED}`}>{derivedText(hp.derived)}</span>}
         </div>
       )}

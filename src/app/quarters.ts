@@ -83,3 +83,20 @@ export function derivedKind(row: { _derivedFrom?: Record<string, unknown> } | un
   if (row?._derivedFrom?.netIncome) return 'perShare';
   return undefined;
 }
+
+/**
+ * What a Q mode chart draws (owner 2026-12-03: "we have this jumpings I dont like"): TTM, the default, the trailing
+ * twelve months at each quarter (Processed.ttmSeries), so a seasonal Q4 no longer jumps; Q each quarter on its own
+ */
+export type QLine = 'Q' | 'TTM';
+export const Q_LINES: readonly QLine[] = ['Q', 'TTM'];
+export const DEFAULT_Q_LINE: QLine = 'TTM';
+
+/**
+ * the points of a chart: the TTM line in Q mode when it is chosen and the row has a value on it, else chartPoints of the
+ * row (an EPS whose Q4 is never reported has no TTM at all: its quarters are drawn instead of an empty chart)
+ */
+export function chartLine<T extends { periodKey: string; value?: unknown }>(series: T[], ttm: T[] | undefined, mode: string, line: QLine): { points: T[]; ttm: boolean } {
+  if (mode === 'Q' && line === 'TTM' && ttm?.some((p) => typeof p.value === 'number')) return { points: chartPoints(ttm, mode), ttm: true };
+  return { points: chartPoints(series, mode), ttm: false };
+}

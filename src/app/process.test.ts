@@ -93,3 +93,35 @@ test('hasValues: a value or an n/m mark counts, an empty row does not', () => {
   expect(hasValues([{ label: '2025', value: 0, periodKey: '2025-12-31' }])).toBe(true);
   expect(hasValues([{ label: '2025', value: null, periodKey: '2025-12-31', nm: 'bank' }])).toBe(true);
 });
+
+describe.if(cached)('the TTM line of Q mode charts (owner 2026-12-03)', () => {
+  const pd = cached ? proc(facts('AAPL'), 'Q', false, 'AAPL') : (null as unknown as Processed);
+  const quarters = cached ? pd.periodKeys.filter((k) => k !== 'TTM' && !k.includes('|')) : [];
+  const at = (key: string, i: number) => pd.ttmSeries[key]!.find((d) => d.periodKey === quarters[i])!.value;
+  const q = (key: string, i: number) => (pd.metricSeries[key] ?? pd.computedSeries[key])!.find((d) => d.periodKey === quarters[i])!.value;
+  const last = () => quarters.length - 1;
+  test('one point per quarter in every row; the newest TTM point of a flow is the TTM column', () => {
+    for (const key of Object.keys(pd.ttmSeries)) expect(pd.ttmSeries[key]!.map((d) => d.periodKey)).toEqual(quarters);
+    const ttmColumn = pd.metricSeries.revenue!.find((d) => d.periodKey === 'TTM')!.value;
+    expect(at('revenue', last())).toBe(ttmColumn);
+    expect(at('revenue', last())).toBe([0, 1, 2, 3].reduce((sum, back) => sum + (q('revenue', last() - back) as number), 0));
+  });
+  test('a margin is the TTM numerator over the TTM revenue; a balance and a YoY row stay as they are', () => {
+    expect(at('grossMargin', last())).toBeCloseTo(((at('grossProfit', last()) as number) / (at('revenue', last()) as number)) * 100, 9);
+    expect(at('netMargin', last())).toBeCloseTo(((at('netIncome', last()) as number) / (at('revenue', last()) as number)) * 100, 9);
+    expect(at('assets', last())).toBe(q('assets', last()));
+    expect(at('revenueGrowth', last())).toBe(q('revenueGrowth', last()));
+    expect(pd.ttmSeries.revenue!.some((d) => d.derived)).toBe(false);
+  });
+  test('EPS TTM is the sum of 4 quarterly EPS only when all 4 have one', () => {
+    quarters.forEach((_, i) => {
+      const four = i < 3 ? [] : [0, 1, 2, 3].map((back) => q('epsDiluted', i - back));
+      const sum = four.length === 4 && four.every((v) => typeof v === 'number') ? (four as number[]).reduce((a, b) => a + b, 0) : null;
+      if (sum === null) expect(at('epsDiluted', i)).toBeNull();
+      else expect(at('epsDiluted', i)).toBeCloseTo(sum, 9);
+    });
+  });
+  test('Y mode has no TTM line', () => {
+    expect(proc(facts('AAPL'), 'Y', false, 'AAPL').ttmSeries).toEqual({});
+  });
+});

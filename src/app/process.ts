@@ -46,7 +46,10 @@ import {
 } from './metrics';
 import { provenanceOf, type Provenance } from './provenance';
 import type { Mode } from './prefs';
-import { ALL_SECTIONS, FLOW_KEYS } from './statements';
+import { ALL_SECTIONS, FLOW_KEYS, TTM_LINE_ROWS } from './statements';
+
+/** the value of a row at a column */
+type Get = (key: string, periodKey: any) => any;
 
 /** the SEC unit and the currency of a row's first fact; computed rows have a currency only where their inputs agree */
 export type MetricSource = { secUnit: string | null; currency: string | null };
@@ -80,6 +83,13 @@ export type Processed = {
   getLabel: (periodKey: string) => string;
   /** the industry whose statements the dashboard shows (app/industry.ts): by the SIC code, else by the tags */
   industry: IndustryKind;
+  /**
+   * Q mode: the line of every row at each quarter over the trailing twelve months, the TTM line of the charts (owner
+   * 2026-12-03): a flow is the sum of the 4 quarters to it (EPS too: only when all 4 have one), a ratio of flows its
+   * formula over those sums (app/statements.ts TTM_LINE_ROWS), a balance and every other row its quarterly value. Empty
+   * in the other modes
+   */
+  ttmSeries: Record<string, Point[]>;
 };
 
 /** a row has something to show: a value or an n/m mark in at least one column */
@@ -136,7 +146,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => !(key in EXTRA_CON) && !(key in INDUSTRY_ROWS) && ttmColumn(key) !== undefined);
   // the TTM column at the newest end holds the flows summed over the last 4 quarters; balances stay empty there
   const pK = hasTtm ? [...periodKeys, TTM_KEY] : periodKeys;
-  const gv = (key: string, periodKey: any) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
+  const gv: Get = (key, periodKey) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
   /** a flow over the twelve months that end at the column: the year itself, or the last 4 quarters */
   const trailing = (key: string, periodKey: string): number | null => {
     const at = periodKey === TTM_KEY ? newest : periodKey;
@@ -227,9 +237,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const metricKeys = new Set<string>();
   ALL_SECTIONS.forEach((section) => section.metrics.forEach((metric) => metricKeys.add(metric.key)));
   // Revenue that cannot be the total hides the revenue-based ratios of its period (F2).
-  const revenueIssue = (periodKey: any) =>
+  const revenueIssue = (periodKey: any, g: Get = gv) =>
     compatible('revenue', 'netIncome', 'grossProfit')
-      ? revenueCheck(gv('revenue', periodKey), gv('netIncome', periodKey), gv('grossProfit', periodKey))
+      ? revenueCheck(g('revenue', periodKey), g('netIncome', periodKey), g('grossProfit', periodKey))
       : null;
   for (const key of metricKeys) {
     ms[key] = pK.map((periodKey) => {
@@ -270,22 +280,23 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     }
   };
 
-  const cs = (key: string) => {
+  /** the cells of a computed row over `keys`, its inputs read by `g` (the columns, or the TTM line of Q mode charts) */
+  const cs = (key: string, keys: string[] = pK, g: Get = gv) => {
     computedSource[key] = {
       secUnit: null,
       currency: computedCurrency(key),
     };
-    return pK.map((periodKey) => {
-      const rev = revenueIssue(periodKey) ? null : gv('revenue', periodKey),
-        gp = gv('grossProfit', periodKey),
-        ni = gv('netIncome', periodKey),
-        oi = gv('operatingIncome', periodKey),
-        ocf = gv('ocf', periodKey),
-        cx = gv('capex', periodKey),
-        eq = gv('equity', periodKey),
-        ast = gv('assets', periodKey),
-        ca = gv('currentAssets', periodKey),
-        cl = gv('currentLiabilities', periodKey),
+    return keys.map((periodKey) => {
+      const rev = revenueIssue(periodKey, g) ? null : g('revenue', periodKey),
+        gp = g('grossProfit', periodKey),
+        ni = g('netIncome', periodKey),
+        oi = g('operatingIncome', periodKey),
+        ocf = g('ocf', periodKey),
+        cx = g('capex', periodKey),
+        eq = g('equity', periodKey),
+        ast = g('assets', periodKey),
+        ca = g('currentAssets', periodKey),
+        cl = g('currentLiabilities', periodKey),
         shares = shareCounts.get(periodKey === TTM_KEY ? newest : periodKey),
         sh = shares?.count;
       let value: any;
@@ -376,10 +387,10 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           use(percentOf(cagrAt('netIncome', periodKey, key === 'netIncomeCagr3' ? 3 : 5)));
           break;
         case 'ebitda':
-          value = compatible('operatingIncome', 'depreciation') ? plus(oi, gv('depreciation', periodKey)) : null;
+          value = compatible('operatingIncome', 'depreciation') ? plus(oi, g('depreciation', periodKey)) : null;
           break;
         case 'interestCoverage':
-          use(compatible('operatingIncome', 'interestExpense') ? over(oi, gv('interestExpense', periodKey), 'noInterest') : none);
+          use(compatible('operatingIncome', 'interestExpense') ? over(oi, g('interestExpense', periodKey), 'noInterest') : none);
           break;
         case 'fcfMargin':
           use(percentOf(compatible('ocf', 'capex', 'revenue') ? over(minus(ocf, cx), rev, 'negativeRevenue') : none));
@@ -388,10 +399,10 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           use(compatible('ocf', 'netIncome') ? over(ocf, ni, 'negativeIncome') : none);
           break;
         case 'fcfAfterSbc':
-          value = compatible('ocf', 'capex', 'sbc') ? minus(minus(ocf, cx), gv('sbc', periodKey)) : null;
+          value = compatible('ocf', 'capex', 'sbc') ? minus(minus(ocf, cx), g('sbc', periodKey)) : null;
           break;
         case 'payoutFcf': {
-          const paid = shareholderReturn(gv('dividendsPaid', periodKey), gv('shareRepurchase', periodKey));
+          const paid = shareholderReturn(g('dividendsPaid', periodKey), g('shareRepurchase', periodKey));
           use(percentOf(compatible('ocf', 'capex', 'dividendsPaid', 'shareRepurchase') ? over(paid, minus(ocf, cx), 'negativeFcf') : none));
           break;
         }
@@ -422,20 +433,20 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           break;
         // the industry statements (F17, app/statements.ts INDUSTRY_SECTIONS)
         case 'efficiencyRatio':
-          use(percentOf(compatible('noninterestExpense', 'revenue') ? over(gv('noninterestExpense', periodKey), rev, 'negativeRevenue') : none));
+          use(percentOf(compatible('noninterestExpense', 'revenue') ? over(g('noninterestExpense', periodKey), rev, 'negativeRevenue') : none));
           break;
         case 'loansToDeposits':
-          use(percentOf(compatible('loans', 'deposits') ? over(gv('loans', periodKey), gv('deposits', periodKey), 'noDeposits') : none));
+          use(percentOf(compatible('loans', 'deposits') ? over(g('loans', periodKey), g('deposits', periodKey), 'noDeposits') : none));
           break;
         case 'lossRatio':
-          use(percentOf(compatible('benefitsAndClaims', 'premiumsEarned') ? over(gv('benefitsAndClaims', periodKey), gv('premiumsEarned', periodKey), 'noPremiums') : none));
+          use(percentOf(compatible('benefitsAndClaims', 'premiumsEarned') ? over(g('benefitsAndClaims', periodKey), g('premiumsEarned', periodKey), 'noPremiums') : none));
           break;
         // D&A of the income statement (real estate depreciation and the amortization of lease intangibles, what the
         // reported FFO adds back: O FY2024 2,396), else the Schedule III depreciation of real estate (annual only: 1,508)
         case 'ffo':
         case 'ffoPerShare': {
-          const dna = gv('depreciation', periodKey) ?? (compatible('netIncome', 'realEstateDepreciation') ? gv('realEstateDepreciation', periodKey) : null);
-          const ffo = compatible('netIncome', 'depreciation', 'gainOnSaleOfRealEstate') ? ffoOf(ni, dna, gv('gainOnSaleOfRealEstate', periodKey)) : null;
+          const dna = g('depreciation', periodKey) ?? (compatible('netIncome', 'realEstateDepreciation') ? g('realEstateDepreciation', periodKey) : null);
+          const ffo = compatible('netIncome', 'depreciation', 'gainOnSaleOfRealEstate') ? ffoOf(ni, dna, g('gainOnSaleOfRealEstate', periodKey)) : null;
           if (key === 'ffo') value = ffo;
           else {
             value = ffo != null && sh ? ffo / sh : null;
@@ -456,6 +467,16 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
       if (!(computed.key in cS)) cS[computed.key] = cs(computed.key);
     }),
   );
+  // the TTM line of Q mode charts: the flows summed over the 4 quarters to each quarter (none where one is missing), the
+  // balances as they are; a TTM_LINE_ROWS row computed again from those
+  const ttmSeries: Record<string, Point[]> = {};
+  if (mode === 'Q') {
+    const ttmGet: Get = (key, periodKey) => (FLOW_KEYS.has(key) ? ttmAt(key, periodKey) : raw(key, periodKey));
+    for (const key of metricKeys) ttmSeries[key] = quarterKeys.map((periodKey) => ({ label: gl(periodKey), value: ttmGet(key, periodKey) ?? null, periodKey }));
+    for (const key of Object.keys(cS)) {
+      ttmSeries[key] = TTM_LINE_ROWS.has(key) ? cs(key, quarterKeys, ttmGet) : cS[key].filter((point: Point) => isQuarterKey(point.periodKey));
+    }
+  }
   return {
     metricSeries: ms,
     computedSeries: cS,
@@ -467,5 +488,6 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     periodKeys: pK,
     getLabel: gl,
     industry,
+    ttmSeries,
   };
 }
