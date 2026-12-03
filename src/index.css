@@ -1,5 +1,12 @@
 @import "tailwindcss" source("./");
-@custom-variant dark (&:where(.dark, .dark *));
+/* dark only on a screen: paper is always printed in the light colours (the print view below) */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
 /* a focus drawn only for the keys (app/focus.ts trackKeys): keys-focus on the control, peer-keys-focus on the drawn box of a hidden one */
 @custom-variant keys-focus (html[data-keys] &:focus-visible);
 @custom-variant peer-keys-focus (html[data-keys] .peer:focus-visible ~ &);
@@ -17,15 +24,15 @@ html, body { margin: 0; }
    soft and ink = an active field or choice; line = the border of a done box; strong = the ticker text and the focus
    border of a field (3:1 or more on the field in both themes); white text on every btn reads 4.5:1 or more */
 :root { --brand: #368727; --brand-ring: #10b981; --brand-btn: #047857; --brand-btn-hover: #065f46; --brand-soft: #ecfdf5; --brand-ink: #064e3b; --brand-line: #a7f3d0; --brand-strong: #047857; }
-:root.dark { --brand: #6abf4b; --brand-soft: #022c22; --brand-ink: #d1fae5; --brand-line: #065f46; --brand-strong: #6ee7b7; }
+@media screen { :root.dark { --brand: #6abf4b; --brand-soft: #022c22; --brand-ink: #d1fae5; --brand-line: #065f46; --brand-strong: #6ee7b7; } }
 html[data-palette='indigo'] { --brand: #4f46e5; --brand-ring: #6366f1; --brand-btn: #4f46e5; --brand-btn-hover: #4338ca; --brand-soft: #eef2ff; --brand-ink: #312e81; --brand-line: #c7d2fe; --brand-strong: #4338ca; }
-html.dark[data-palette='indigo'] { --brand: #818cf8; --brand-soft: #1e1b4b; --brand-ink: #e0e7ff; --brand-line: #3730a3; --brand-strong: #a5b4fc; }
+@media screen { html.dark[data-palette='indigo'] { --brand: #818cf8; --brand-soft: #1e1b4b; --brand-ink: #e0e7ff; --brand-line: #3730a3; --brand-strong: #a5b4fc; } }
 html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn: #2563eb; --brand-btn-hover: #1d4ed8; --brand-soft: #eff6ff; --brand-ink: #1e3a8a; --brand-line: #bfdbfe; --brand-strong: #1d4ed8; }
-html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --brand-ink: #dbeafe; --brand-line: #1e40af; --brand-strong: #93c5fd; }
+@media screen { html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --brand-ink: #dbeafe; --brand-line: #1e40af; --brand-strong: #93c5fd; } }
 
 /* the section colours of the charts (ui/MetricChart.tsx chartColor): a line and its fill per theme; no palette changes them */
 :root { --chart-emerald: #059669; --chart-emerald-fill: rgba(5,150,105,.12); --chart-blue: #2563eb; --chart-blue-fill: rgba(37,99,235,.12); --chart-purple: #7c3aed; --chart-purple-fill: rgba(124,58,237,.12); --chart-amber: #d97706; --chart-amber-fill: rgba(217,119,6,.12); }
-:root.dark { --chart-emerald: #34d399; --chart-emerald-fill: rgba(52,211,153,.15); --chart-blue: #60a5fa; --chart-blue-fill: rgba(96,165,250,.15); --chart-purple: #c084fc; --chart-purple-fill: rgba(192,132,252,.15); --chart-amber: #fbbf24; --chart-amber-fill: rgba(251,191,36,.15); }
+@media screen { :root.dark { --chart-emerald: #34d399; --chart-emerald-fill: rgba(52,211,153,.15); --chart-blue: #60a5fa; --chart-blue-fill: rgba(96,165,250,.15); --chart-purple: #c084fc; --chart-purple-fill: rgba(192,132,252,.15); --chart-amber: #fbbf24; --chart-amber-fill: rgba(251,191,36,.15); } }
 
 /* toolbar icon buttons and slide-down panels, copied from accounts src/viewer/index.css (pattern slide-down-panels): the
    same look as daggerok/accounts, twitter and youtube */
@@ -94,7 +101,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 /* the text size of Settings (app/prefs.ts applyTextScale): the tables and charts multiply their font sizes by it */
 :root { --scale: 1; }
 :root { --scroll-thumb: #cbd5e1; color-scheme: light; }
-:root.dark { --scroll-thumb: #475569; color-scheme: dark; }
+@media screen { :root.dark { --scroll-thumb: #475569; color-scheme: dark; } }
 * { scrollbar-color: transparent transparent; }
 .is-scrolling { scrollbar-color: var(--scroll-thumb) transparent; }
 
@@ -107,9 +114,19 @@ td[data-tip-on]{background-color:rgba(148,163,184,.18)}
   .hit::after { content: ''; position: absolute; inset: calc(-1 * var(--hit-y, 8px)) calc(-1 * var(--hit-x, 2px)); }
 }
 
+/* text buttons (⬇ Export of a section card), copied from accounts src/viewer/index.css (.btn, .btn.sm, .btn.active); the
+   active state takes the palette's tokens instead of a fixed green */
+.btn{display:inline-flex;align-items:center;gap:.4rem;min-height:2.375rem;padding:.5rem .875rem;border-radius:.5rem;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:.875rem;line-height:1.25rem;font-weight:500;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.btn:hover{background:#f8fafc;border-color:#cbd5e1}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:1.875rem;padding:.25rem .625rem;font-size:.75rem}
+.dark .btn{background:#1e293b;border-color:#475569;color:#e2e8f0}
+.dark .btn:hover{background:#334155;border-color:#64748b}
+.btn.active,.dark .btn.active{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-ink)}
+
 /* the dashboard cards (accounts index.css, pattern cards): one border, corner and padding for the company and every section */
 .card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem 1.5rem;min-width:0}
-.dark .card{border-color:#334155;background:#0f172a}
+@media screen { .dark .card{border-color:#334155;background:#0f172a} }
 /* a card's head on a phone (accounts index.css): the chips may share the title's line and wrap from there, every line of
    chips ends at the right edge; with a corner button (⤢) the button comes first, on the title's line at the far right,
    and the chips start on the next line (owner 2026-11-27 in accounts) */
@@ -134,4 +151,33 @@ table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
 @media (pointer:coarse){
   [data-table-box][data-fitted]{scroll-snap-type:x mandatory}
   [data-table-box][data-fitted] thead th+th{scroll-snap-align:start}
+}
+
+/* the print view (UI review step 3): the browser's Print gives the company and its sections, nothing of the app around
+   them: no navbar, panels, footer, buttons or tooltip; the one-screen shell and the table boxes grow to their content,
+   the sticky heads and names lie flat, the colours are the light ones (the dark: variant and the dark tokens are screen
+   only, above); every statement section starts a page, a table row never splits, the period row repeats on each page.
+   Only the newest twelve periods of a table are printed (app/print.ts), the line under it says so */
+@page { size: landscape; margin: 10mm; }
+@media print {
+  html, body { background: #fff !important; color: #0f172a; }
+  [data-navbar], [data-overlay], footer, #provenance-tip, main button, [data-menu] { display: none !important; }
+  [data-shell] { height: auto !important; display: block !important; }
+  [data-scroll] { overflow: visible !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
+  [data-scroll] > div { padding-top: 0 !important; gap: 8mm !important; }
+  .card { border-color: #cbd5e1; padding: 4mm 5mm; box-shadow: none; }
+  .animate-fade-in { animation: none; }
+  [data-card^="section."] ~ [data-card^="section."] { break-before: page; }
+  [data-table-box] { max-height: none !important; overflow: visible !important; }
+  [data-table-box] table { width: 100% !important; table-layout: auto !important; font-size: 7.5pt !important; }
+  [data-table-box] col { width: auto !important; }
+  [data-table-box] th, [data-table-box] td { padding: 1.2mm 1.5mm !important; font-size: 7.5pt !important; }
+  /* the pinned names and the head lie flat; a cell keeps its own box for its Δ and ⚠ marks */
+  [data-table-box] th { position: static !important; }
+  [data-table-box] th span { font-size: inherit !important; }
+  [data-table-box] thead { position: static !important; display: table-header-group; }
+  [data-table-box] tr { break-inside: avoid; }
+  [data-print-old] { display: none !important; }
+  [data-chart] { break-inside: avoid; }
+  [data-chart] svg { max-width: 100%; height: auto; }
 }

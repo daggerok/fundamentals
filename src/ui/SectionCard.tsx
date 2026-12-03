@@ -3,7 +3,8 @@
 // after it in a table, ⤢ to open it big (ui/Card.tsx, ui/Zoom.tsx); the body is the charts or the table of its rows and
 // the line of the rows the company does not report. A section without data keeps its head and ⤢ and says why (U12).
 // memo: typing in the search, a log line or an open panel draws no section again; only its own inputs do. `lang` is one
-// of them because the words come from t()
+// of them because the words come from t(). ⬇ Export in the head gives the section's table as CSV (ui/SectionExport.tsx),
+// switched off on a card with nothing to export
 import * as React from 'react';
 import { memo } from 'react';
 import { t, type Lang } from '../app/i18n';
@@ -16,6 +17,7 @@ import { ChartGrid } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
 import { rowLabel, rowTip, type ShownMetric } from './rows';
+import { SectionExport } from './SectionExport';
 import { emptyText, sectionTitle } from './words';
 
 const MUTED = 'text-slate-500 dark:text-slate-400';
@@ -43,11 +45,12 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
     (m) => hasValues(m.series),
   );
   const title = sectionTitle(section.titleKey) ?? section.title;
+  const exportTool = <SectionExport sectionKey={section.titleKey} metrics={shown} pd={pd} ticker={ticker} mode={mode} />;
 
   // a section without data keeps its head and its ⤢ (controls always shown) and says why in one line (U12)
   if (!shown.length) {
     const why = <p className={`text-sm ${MUTED}`} data-section-empty>{emptyText(emptyReason(mode, interim))}</p>;
-    return <Card id={section.titleKey} title={title} expand={why}>{why}</Card>;
+    return <Card id={section.titleKey} title={title} tools={exportTool} expand={why}>{why}</Card>;
   }
 
   // the currency of the money rows of a table, said once in the head instead of in every row (U17); a chart says its
@@ -80,7 +83,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
     </>
   );
   return (
-    <Card id={section.titleKey} title={title} lead={lead || undefined} expand={body}>
+    <Card id={section.titleKey} title={title} lead={lead || undefined} tools={exportTool} expand={body}>
       {body}
     </Card>
   );

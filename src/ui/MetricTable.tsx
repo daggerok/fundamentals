@@ -6,11 +6,13 @@
 // size step and once the font arrived. The period row stays in view while the rows scroll under it (U16): the box is
 // as tall as the page's scrolling part allows (ui/TableBox.tsx) and the head sticks to its top, the corner cell to both
 // edges. Table semantics (U19): the periods are column headers, the metric names row headers, the caption (read, not
-// shown) names the section, the company and the unit
+// shown) names the section, the company and the unit. On paper the newest PRINT_COLUMNS periods are printed, the older
+// columns are marked `data-print-old` (hidden by index.css in print) and a line under the table says so (app/print.ts)
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../app/i18n';
 import { textScale } from '../app/prefs';
+import { printFrom } from '../app/print';
 import type { MetricSource, Processed } from '../app/process';
 import { TTM_KEY } from '../app/quarters';
 import { endScrollLeft } from '../app/scroll-end';
@@ -97,6 +99,9 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
   caption: string;
 }) {
   const pks = pd.periodKeys;
+  // the first column printed on paper; the older ones carry data-print-old
+  const from = printFrom(pks.length);
+  const old = (j: number) => (j < from ? '' : undefined);
   const table = useRef<HTMLTableElement>(null);
   const refit = useCallback(() => {
     if (table.current) fitTable(table.current);
@@ -126,7 +131,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
         <caption className="sr-only">{caption}</caption>
         <colgroup>
           <col />
-          {pks.map((pk) => <col key={pk} />)}
+          {pks.map((pk, j) => <col key={pk} data-print-old={old(j)} />)}
         </colgroup>
         {/* sticky to the top of the box (accounts .pos-table thead), above the pinned names; every cell has its own
             background, so the rows scroll under it unseen */}
@@ -147,6 +152,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
                 style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
                 title={pk === TTM_KEY ? t('Trailing twelve months: the sum of the last 4 quarters') : undefined}
                 data-ttm={pk === TTM_KEY ? '' : undefined}
+                data-print-old={old(j)}
               >
                 {pk === TTM_KEY ? t('TTM') : pd.getLabel(pk)}
               </th>
@@ -179,6 +185,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
                   // the provenance tooltip finds the cell by these (F16)
                   data-cell={d.value != null || d.nm ? m.key : undefined}
                   data-col={d.value != null || d.nm ? j : undefined}
+                  data-print-old={old(j)}
                 >
                   {d.nm ? <NotMeaningfulMark reason={d.nm} /> : formatValue(d.value, m.unit)}
                   {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} />}
@@ -189,6 +196,11 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
           ))}
         </tbody>
       </table>
+      {from > 0 && (
+        <p className="hidden pt-2 text-xs print:block" data-print-note>
+          {t('Printed: the newest {n} of {total} periods; the CSV export has all of them', { n: pks.length - from, total: pks.length })}
+        </p>
+      )}
     </TableBox>
   );
 }

@@ -530,7 +530,7 @@ export function App() {
   return (
     // the page is exactly one screen tall, like accounts (owner 2026-11-23 there: the footer must always be visible): the
     // navbar on top, the footer in the bottom gutter, and only the part between them scrolls
-    <div className="flex h-dvh flex-col font-sans">
+    <div className="flex h-dvh flex-col font-sans" data-shell>
       <div className="relative z-40 shrink-0 px-4 pt-4 lg:px-6 lg:pt-6" data-navbar>
         {/* the navbar of the sibling apps (UI review U31, accounts ui/App.tsx): the logo left, the icon buttons right
             (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
