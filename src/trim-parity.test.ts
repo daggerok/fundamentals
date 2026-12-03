@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { CON } from './concepts';
 import { type DataMode, detectPrimaryCurrency, extractMetric, normalizeFacts } from './data-utils';
 import { withTestDir } from './test-dir';
 
@@ -11,24 +12,6 @@ import { withTestDir } from './test-dir';
 // everything the dashboard computes from the facts (proc() in main.tsx) is unchanged.
 
 const script = fileURLToPath(new URL('../scripts/fundamentals-data.py', import.meta.url));
-
-/** Metric key -> concept list, parsed from `const CON` in main.tsx (the list proc() reads). */
-function dashboardConcepts(): Record<string, string[]> {
-  const ts = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
-  const start = ts.indexOf('const CON: Record<string, string[]> = {');
-  const block = ts.slice(start, ts.indexOf('\n};', start));
-  const con: Record<string, string[]> = {};
-  let key = '';
-  for (const line of block.split('\n').slice(1)) {
-    const header = line.match(/^ {2}(\w+): \[/);
-    if (header) {
-      key = header[1];
-      con[key] = [];
-    }
-    for (const match of line.matchAll(/'([A-Z][A-Za-z]+)'/g)) con[key].push(match[1]);
-  }
-  return con;
-}
 
 /** Run the Python trim_facts on a cached file (python3 is preinstalled on the CI runner). */
 function trimWithPython(file: string): any {
@@ -52,7 +35,7 @@ function dashboardNumbers(facts: any, mode: DataMode, preferUsd: boolean, con: R
   return { primaryCurrency, metrics };
 }
 
-const con = dashboardConcepts();
+const con = CON;
 // AAPL: plain us-gaap 10-K/10-Q; JPM: bank (no revenue/COGS concepts); VICI: REIT with CAD units; TTE: IFRS 20-F
 const TICKERS = ['AAPL', 'JPM', 'VICI', 'TTE'];
 

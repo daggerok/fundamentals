@@ -12,6 +12,8 @@ export type ExtractedFact = Record<string, any> & {
   _concept: string;
   _secUnit: string;
   _currency: string | null;
+  /** Other `maxOf` aliases of the same filing and period that are clearly larger than `val`. */
+  _otherTags?: Array<{ concept: string; val: number }>;
 };
 
 export type ReportingInfo = {
@@ -32,11 +34,25 @@ export type CurrencyPreference = {
 
 export type ExtractOptions = {
   /**
-   * Concepts that are subsets of one another (revenue): for a period the newest filing that
-   * reports any of them wins and its largest value is taken. They rank before the other keys.
+   * Concepts that may be subsets of one another (revenue): for a period the newest filing that
+   * reports any of them wins, then its `totalFirst` concept, else its largest value is taken.
+   * They rank before the other keys.
    */
   maxOf?: string[];
+  /**
+   * Concepts of `maxOf` that are the filing's reported total when it tags them with a value of
+   * at least half of its largest alias, even when that alias is larger: MA tags gross revenue
+   * before rebates as RevenueFromContractWithCustomerExcludingAssessedTax and the reported net
+   * revenue as Revenues. Below half it is a part or a scale error (PG FY2012 Revenues 28,400 next
+   * to SalesRevenueNet 82,006; FINV tags Revenues in thousands), and the largest alias wins.
+   */
+  totalFirst?: string[];
 };
+
+/** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
+const OTHER_TAG_SPREAD = 0.05;
+/** A `totalFirst` value below this share of the filing's largest alias is not the total. */
+const TOTAL_FIRST_MIN_SHARE = 0.5;
 
 /**
  * Return the taxonomy map from either a raw SEC companyfacts response or the
@@ -533,12 +549,29 @@ export function extractMetric(
   }
 
   // Reported values beat derived ones. Then the first concept of `keys` that reports the
-  // period wins (aliases are ordered by meaning: NetIncomeLoss before ProfitLoss, basic EPS
-  // before diluted), and within it the newest filing (restated values).
-  // Concepts in `maxOf` come first and compete differently: the newest filing wins and the
-  // largest of its values is taken. Revenue aliases are subsets of one another (ALLY tags fee
-  // revenue as RevenueFromContractWithCustomerExcludingAssessedTax and the total as Revenues).
+  // period wins (aliases are ordered by meaning: NetIncomeLoss before ProfitLoss), and within
+  // it the newest filing (restated values).
+  // Concepts in `maxOf` come first and compete differently: the newest filing wins, then its
+  // nonzero `totalFirst` concept (Revenues), else the largest of its values. A filing may tag
+  // a subset as an alias (ALLY: fee revenue under the contract tag, the total under Revenues)
+  // or a gross amount (MA: revenue before rebates under the contract tag).
   const maxOf = new Set(options.maxOf || []);
+  const totalFirst = new Set(options.totalFirst || []);
+  const filingPeriod = (entry: { row: any; info: PeriodInfo }) => `${filingId(entry.row)}|${entry.info.key}`;
+  const largest = new Map<string, number>();
+  for (const entry of entries) {
+    if (!maxOf.has(entry.candidate.concept)) continue;
+    const key = filingPeriod(entry);
+    largest.set(key, Math.max(largest.get(key) ?? -Infinity, Number(entry.row.val)));
+  }
+  const isTotal = (entry: { row: any; info: PeriodInfo; candidate: UnitCandidate }) => {
+    const val = Number(entry.row.val);
+    return (
+      totalFirst.has(entry.candidate.concept) &&
+      val > 0 &&
+      val >= (largest.get(filingPeriod(entry)) ?? 0) * TOTAL_FIRST_MIN_SHARE
+    );
+  };
   const priority = (concept: string) => keys.indexOf(concept);
   entries.sort((a, b) => {
     if (a.derived !== b.derived) return Number(a.derived) - Number(b.derived);
@@ -554,6 +587,8 @@ export function extractMetric(
     if (aMax) {
       const filing = filingId(a.row).localeCompare(filingId(b.row));
       if (filing) return filing;
+      const total = Number(isTotal(b)) - Number(isTotal(a));
+      if (total) return total;
       const value = Number(b.row.val) - Number(a.row.val);
       if (value) return value;
     }
@@ -563,7 +598,26 @@ export function extractMetric(
   const byPeriod = new Map<string, ExtractedFact>();
   const scales = shareScales(facts);
   for (const { row, info, candidate, derived } of entries) {
-    if (byPeriod.has(info.key)) continue;
+    const chosen = byPeriod.get(info.key);
+    if (chosen) {
+      // Another `maxOf` alias of the same filing and period that is clearly larger than the
+      // chosen value: the choice between a net and a gross total is worth a warning (MA, BLK).
+      const val = Number(row.val);
+      if (
+        !derived &&
+        !chosen._derived &&
+        maxOf.has(candidate.concept) &&
+        maxOf.has(chosen._concept) &&
+        candidate.concept !== chosen._concept &&
+        filingId(row) === filingId(chosen) &&
+        val > Number(chosen.val) * (1 + OTHER_TAG_SPREAD) &&
+        val > 0 &&
+        !chosen._otherTags?.some((other: { concept: string }) => other.concept === candidate.concept)
+      ) {
+        chosen._otherTags = [...(chosen._otherTags || []), { concept: candidate.concept, val }];
+      }
+      continue;
+    }
     byPeriod.set(info.key, {
       ...splitAdjusted(row, candidate.unit, scales),
       _periodKey: info.key,
@@ -698,6 +752,22 @@ export function withGrossProfitFallback(
     ];
   });
   return [...grossProfit, ...fallback];
+}
+
+/** Why a period's revenue-based ratios are not meaningful, or null when they are. */
+export type RevenueCheck = 'belowNetIncome' | 'belowGrossProfit' | null;
+
+/**
+ * Revenue below a positive gross profit is a part of the total. Revenue below a positive net
+ * income is a part of the total too (TBBK, HBAN, RF tag only fee revenue under the contract tag)
+ * or the year holds a one-time gain (CME FY2017 tax reform). Either way the caller hides the
+ * revenue-based ratios of that period instead of showing a margin above 100%; no number is made up.
+ */
+export function revenueCheck(revenue: unknown, netIncome: unknown, grossProfit: unknown): RevenueCheck {
+  if (typeof revenue !== 'number') return null;
+  if (typeof netIncome === 'number' && netIncome > 0 && revenue < netIncome) return 'belowNetIncome';
+  if (typeof grossProfit === 'number' && grossProfit > 0 && revenue < grossProfit) return 'belowGrossProfit';
+  return null;
 }
 
 /**
