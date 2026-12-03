@@ -379,12 +379,15 @@ describe('period keys come from the fact dates, not the filing fy/fp (real SEC r
     const rows = extractMetric(aaplRevenue, ['RevenueFromContractWithCustomerExcludingAssessedTax'], 'Q');
     expect(byKey(rows)).toEqual({
       '2025-09-27|FY': 416161000000,
+      // Q4: the year minus the nine months to date with the same start (deriveQ4, F10)
+      '2025-09-27': 416161000000 - 313695000000,
       '2024-12-28': 124300000000,
       '2025-12-27': 143756000000,
       '2025-06-28': 94036000000,
       '2026-06-27': 109417000000,
     });
     const labels = periodLabels(rows, 'Q');
+    expect(labels.get('2025-09-27')).toBe('2025 Q4');
     expect(labels.get('2025-12-27')).toBe('2026 Q1');
     expect(labels.get('2024-12-28')).toBe('2025 Q1');
     expect(labels.get('2026-06-27')).toBe('2026 Q3');

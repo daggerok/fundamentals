@@ -218,7 +218,7 @@ SEC companyfacts payloads are keyed by CIK and do **not** guarantee a `symbol` f
 
 The report selector supports:
 - **Y** — annual `10-K`, `20-F`, and `40-F` reports.
-- **Q** — quarterly `10-Q` reports, plus annual FY reference points.
+- **Q** — quarterly `10-Q` reports with a Q4 column per fiscal year (the Q4 the 10-K reports, else the year minus the nine months to date, both as first filed, marked Δ; balances at the year end; a Q4 EPS only as Q4 net income over Q4 weighted shares), FY columns in the table, and a TTM column (sum of the last 4 quarters) at the newest end. ROE and ROA are TTM net income over the average balance of the year and say `(TTM)`; margins stay per quarter. Charts draw quarters only.
 - **I** — foreign interim `6-K` reports, labeled from their actual period (`H1`, `9M`, or date range) rather than pretending they are discrete quarters.
 
 Metric extraction searches every returned taxonomy, including `us-gaap`, `ifrs-full`, and custom taxonomies. **Prefer USD currency** in Settings is off by default: the app uses the detected issuer currency, while enabling it selects SEC-provided USD units for each recognized metric when that same metric has USD data. No FX conversion is performed. Non-USD chart names show the selected currency, such as `Revenue (TWD)` or `Revenue (non-USD)`; USD titles remain unchanged. Only unavailable metrics are omitted.

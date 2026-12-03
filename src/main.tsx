@@ -32,6 +32,18 @@ import { Pill, type PillOption } from './ui/Pill';
 import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
 import { compact, formatValue, rowUnit, sectionCurrency } from './ui/format';
 import { chartScale, xLabelIndexes } from './app/chart-scale';
+import {
+  TTM_KEY,
+  averageBalance,
+  chartPoints,
+  derivedKind,
+  isQuarterKey,
+  isYearKey,
+  newestQuarter,
+  trailingQuarters,
+  trailingSum,
+  yearEarlier,
+} from './app/quarters';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
@@ -243,6 +255,11 @@ const translations: Record<Language, Record<string, string>> = {
     'nm': 'n/m',
     'nm.negativeEquity': 'Not meaningful: equity is zero or negative',
     'nm.shareCount': 'Not meaningful: the tagged share count does not match net income / EPS (a scale error or another share basis)',
+    'derived.fyMinus9m': 'derived: FY minus 9 months',
+    'derived.perShare': 'derived: Q4 net income / Q4 weighted shares',
+    'ttm': 'TTM',
+    'ttm.tip': 'Trailing twelve months: the sum of the last 4 quarters',
+    'ttm.ratio': 'Net income of the last 4 quarters over the average of the opening and closing balance',
     'm.grossMargin': 'Gross Margin',
     'm.netMargin': 'Net Margin',
     'm.opMargin': 'Operating Margin',
@@ -389,6 +406,11 @@ const translations: Record<Language, Record<string, string>> = {
     'nm': 'н/з',
     'nm.negativeEquity': 'Не имеет смысла: капитал нулевой или отрицательный',
     'nm.shareCount': 'Не имеет смысла: число акций в отчёте не сходится с чистой прибылью / EPS (ошибка масштаба или другая база акций)',
+    'derived.fyMinus9m': 'расчёт: год минус 9 месяцев',
+    'derived.perShare': 'расчёт: чистая прибыль Q4 / средневзвешенное число акций Q4',
+    'ttm': 'TTM',
+    'ttm.tip': 'Последние двенадцать месяцев: сумма 4 последних кварталов',
+    'ttm.ratio': 'Чистая прибыль 4 последних кварталов к среднему балансу на начало и конец периода',
     'm.grossMargin': 'Валовая маржа',
     'm.netMargin': 'Чистая маржа',
     'm.opMargin': 'Операционная маржа',
@@ -438,6 +460,8 @@ type SectionDef = {
   color: string;
   hc: string;
   hcL: string;
+  /** Amounts over a period (income statement, cash flow): Q mode sums the last 4 quarters of them in the TTM column. */
+  flow?: boolean;
   metrics: MetricDef[];
   computed?: MetricDef[];
 };
@@ -449,6 +473,7 @@ const SEC: SectionDef[] = [
     color: 'emerald',
     hc: 'from-emerald-900/30 to-teal-900/20',
     hcL: 'from-emerald-50 to-teal-50',
+    flow: true,
     metrics: [
       { key: 'revenue', label: 'Revenue', unit: '$M' },
       { key: 'costOfRevenue', label: 'Cost of Revenue', unit: '$M' },
@@ -472,6 +497,7 @@ const SEC: SectionDef[] = [
     color: 'blue',
     hc: 'from-blue-900/30 to-cyan-900/20',
     hcL: 'from-blue-50 to-cyan-50',
+    flow: true,
     metrics: [
       { key: 'ocf', label: 'Operating CF', unit: '$M' },
       { key: 'capex', label: 'CapEx', unit: '$M' },
@@ -523,6 +549,11 @@ const SEC: SectionDef[] = [
     ],
   },
 ];
+
+/** Rows of the flow sections: the TTM column sums them. */
+const FLOW_KEYS = new Set(SEC.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
+/** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
+const TTM_RATIOS = new Set(['roe', 'roa']);
 
 const TC: Record<
   string,
@@ -709,7 +740,7 @@ function metricTitle(label: string, unit: string, source?: MetricSource): string
 const sliderToScale = (v: number) => 0.7 + (v / 100) * 0.8;
 const DEFAULT_SCALE_SLIDER = 50;
 
-function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
+export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
   const primaryCurrency = detectPrimaryCurrency(facts, mode);
   const preference = { preferUsd, preferredCurrency: primaryCurrency };
   const ex: Record<string, any[]> = extractRows(facts, mode, preference, ticker);
@@ -728,13 +759,41 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
   }
 
   // Keys are period end dates (`${end}|FY` for annual columns in Q mode, `${end}|${start}` in
-  // I mode), so a plain string sort is chronological.
-  const pK = [...new Set(allE.map((row) => row._periodKey).filter(Boolean))].sort();
+  // I mode), so a plain string sort is chronological: a Q4 column comes right before its fiscal year.
+  const periodKeys = [...new Set(allE.map((row) => row._periodKey).filter(Boolean))].sort();
 
   const labelByKey = periodLabels(allE, mode);
-  const gv = (key: string, periodKey: any) =>
-    ex[key]?.find((row: any) => row._periodKey === periodKey)?.val;
-  const gl = (periodKey: any) => labelByKey.get(String(periodKey)) || String(periodKey);
+  const rowAt = (key: string, periodKey: any) => ex[key]?.find((row: any) => row._periodKey === periodKey);
+  const raw = (key: string, periodKey: any) => rowAt(key, periodKey)?.val;
+  // Q mode: the trailing twelve months of a flow at a quarter column, its opening balance one year earlier (app/quarters.ts)
+  const quarterKeys = mode === 'Q' ? periodKeys.filter(isQuarterKey) : [];
+  const yearKeys = mode === 'Q' ? periodKeys.filter(isYearKey) : [];
+  const newest = mode === 'Q' ? newestQuarter(periodKeys) : undefined;
+  const ttmAt = (key: string, quarterKey: string) => {
+    const four = trailingQuarters(quarterKeys, quarterKey);
+    return four ? trailingSum(four.map((q) => raw(key, q))) : null;
+  };
+  const ttmColumn = (key: string) => (FLOW_KEYS.has(key) && newest ? ttmAt(key, newest) ?? undefined : undefined);
+  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => ttmColumn(key) !== undefined);
+  // the TTM column at the newest end holds the flows summed over the last 4 quarters; balances stay empty there
+  const pK = hasTtm ? [...periodKeys, TTM_KEY] : periodKeys;
+  const gv = (key: string, periodKey: any) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
+  /** a flow over the twelve months that end at the column: the year itself, or the last 4 quarters */
+  const trailing = (key: string, periodKey: string): number | null => {
+    const at = periodKey === TTM_KEY ? newest : periodKey;
+    if (!at) return null;
+    if (isYearKey(at)) return raw(key, at) ?? null;
+    return ttmAt(key, at);
+  };
+  /** the average of a balance at the column and one fiscal year before it */
+  const averageAt = (key: string, periodKey: string): number | null => {
+    const close = periodKey === TTM_KEY ? newest : periodKey;
+    if (!close) return null;
+    const open = yearEarlier(isYearKey(close) ? yearKeys : quarterKeys, close);
+    return open ? averageBalance(raw(key, open), raw(key, close)) : null;
+  };
+  const gl = (periodKey: any) =>
+    periodKey === TTM_KEY ? TTM_KEY : labelByKey.get(String(periodKey)) || String(periodKey);
   const currency = (key: string) => source[key]?.currency || null;
   const compatible = (...keys: string[]) => {
     const currencies = keys.map(currency).filter(Boolean);
@@ -752,8 +811,10 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
   for (const key of metricKeys) {
     ms[key] = pK.map((periodKey) => {
       const point: any = { label: gl(periodKey), value: gv(key, periodKey), periodKey };
+      const derived = derivedKind(rowAt(key, periodKey));
+      if (derived) point.derived = derived;
       if (key === 'revenue') {
-        const row = ex.revenue.find((item: any) => item._periodKey === periodKey);
+        const row = rowAt('revenue', periodKey);
         point.warn = { check: revenueIssue(periodKey), otherTags: row?._otherTags || [] };
         if (!point.warn.check && !point.warn.otherTags.length) delete point.warn;
       }
@@ -790,7 +851,7 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
         ast = gv('assets', periodKey),
         ca = gv('currentAssets', periodKey),
         cl = gv('currentLiabilities', periodKey),
-        shares = shareCounts.get(periodKey),
+        shares = shareCounts.get(periodKey === TTM_KEY ? newest : periodKey),
         sh = shares?.count;
       let value: any;
       // Why a ratio has no number although its inputs are tagged: the cell shows n/m (F4, F11).
@@ -811,15 +872,19 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
         case 'fcf':
           value = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
           break;
+        // Q mode: net income of the trailing twelve months over the average balance of the year (F6), the label says TTM
         case 'roe': {
-          const roe = compatible('netIncome', 'equity') ? equityRatio(ni, eq) : { value: null };
+          const [income, base] = mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('equity', periodKey)] : [ni, eq];
+          const roe = compatible('netIncome', 'equity') ? equityRatio(income, base) : { value: null };
           value = roe.value == null ? null : roe.value * 100;
           nm = roe.nm;
           break;
         }
-        case 'roa':
-          value = compatible('netIncome', 'assets') && ni != null && ast ? (ni / ast) * 100 : null;
+        case 'roa': {
+          const [income, base] = mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('assets', periodKey)] : [ni, ast];
+          value = compatible('netIncome', 'assets') && income != null && base ? (income / base) * 100 : null;
           break;
+        }
         case 'debtToEquity': {
           const currenciesMatch = compatible('longTermDebt', 'shortTermDebt', 'equity');
           const debt = debtAt(debtParts, periodKey, currency('equity'), ticker);
@@ -877,6 +942,16 @@ function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language })
   );
 }
 
+/** Mark of a cell no filing reports for its own period (a Q4 as the year minus nine months, a Q4 EPS); the tooltip says how. */
+function DerivedMark({ kind, lang }: { kind: string; lang: Language }) {
+  const how = t(`derived.${kind}`, lang);
+  return (
+    <span className="absolute left-0.5 top-0 cursor-help text-[10px] opacity-60" title={how} aria-label={how} data-derived={kind}>
+      {kind === 'perShare' ? '÷' : 'Δ'}
+    </span>
+  );
+}
+
 /** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
 function RevenueWarn({ warn, unit, source, lang }: { warn: any; unit: string; source?: MetricSource; lang: Language }) {
   const lines = [
@@ -902,6 +977,7 @@ const MiniChart = ({
   source,
   dark,
   scale,
+  lang,
 }: {
   data: any[];
   color: { line: string; fill: string };
@@ -910,6 +986,7 @@ const MiniChart = ({
   source?: MetricSource;
   dark: boolean;
   scale: number;
+  lang: Language;
 }) => {
   const valid = data.filter((d) => d.value != null);
   const cRef = useRef<HTMLDivElement>(null);
@@ -1002,9 +1079,16 @@ const MiniChart = ({
         {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
         <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
         <polyline points={pts} fill="none" stroke={color.line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {valid.map((d, i) => (
-          <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill={color.line} />
-        ))}
+        {/* a derived point (Q4 as the year minus nine months) is hollow and says so on hover */}
+        {valid.map((d, i) =>
+          d.derived ? (
+            <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill="none" pointerEvents="all" stroke={color.line} strokeWidth="1.5" data-derived={d.derived}>
+              <title>{`${d.label}: ${t(`derived.${d.derived}`, lang)}`}</title>
+            </circle>
+          ) : (
+            <circle key={i} cx={xp(i)} cy={yp(d.value)} r="3" fill={color.line} />
+          ),
+        )}
         {xLabels.map((i) => (
           <text key={`x-${i}`} x={xp(i)} y={H - 6} textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-period>
             {valid[i].label}
@@ -1886,7 +1970,12 @@ export function App() {
                     series: computedSeries[c.key],
                     source: computedSource[c.key],
                   })),
-                ].map((m) => ({ ...m, label: metricLabel(m.key, m.label, lang) })),
+                ].map((m) => ({
+                  ...m,
+                  // Q mode return ratios are on the trailing twelve months (F6): the name says so
+                  label: `${metricLabel(m.key, m.label, lang)}${mode === 'Q' && TTM_RATIOS.has(m.key) ? ` (${t('ttm', lang)})` : ''}`,
+                  ttmRatio: mode === 'Q' && TTM_RATIOS.has(m.key),
+                })),
                 (m) => hd(m.series),
               );
               const clr = TC[section.color][dark ? 'dark' : 'light'];
@@ -1953,13 +2042,14 @@ export function App() {
                       {allM.map((m) => (
                         <MiniChart
                           key={m.key}
-                          data={m.series}
+                          data={chartPoints(m.series, mode)}
                           color={clr}
                           unit={m.unit}
                           label={metricTitle(m.label, m.unit, m.source)}
                           source={m.source}
                           dark={dark}
                           scale={scale}
+                          lang={lang}
                         />
                       ))}
                     </div>
@@ -1985,10 +2075,12 @@ export function App() {
                           {pks.map((pk: any, j: number) => (
                             <th
                               key={j}
-                              className={`text-right px-3 font-bold uppercase tracking-wide ${mt} whitespace-nowrap`}
+                              className={`text-right px-3 font-bold uppercase tracking-wide ${mt} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
                               style={{ fontSize: tblHFs, paddingTop: tblCellPy, paddingBottom: tblCellPy }}
+                              title={pk === TTM_KEY ? t('ttm.tip', lang) : undefined}
+                              data-ttm={pk === TTM_KEY ? '' : undefined}
                             >
-                              {pd.getLabel(pk)}
+                              {pk === TTM_KEY ? t('ttm', lang) : pd.getLabel(pk)}
                             </th>
                           ))}
                         </tr>
@@ -1999,6 +2091,7 @@ export function App() {
                             <td
                               className={`px-4 font-medium ${t1} sticky left-0 z-10 ${sB} whitespace-nowrap`}
                               style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
+                              title={m.ttmRatio ? t('ttm.ratio', lang) : undefined}
                             >
                               {m.label}
                               {rowUnit(m.unit, m.source?.currency, headCurrency) && (
@@ -2008,13 +2101,14 @@ export function App() {
                             {m.series.map((d: any, j: number) => (
                               <td
                                 key={j}
-                                className={`px-3 text-right num whitespace-nowrap ${d.warn ? 'relative' : ''} ${
+                                className={`px-3 text-right num whitespace-nowrap ${d.warn || d.derived ? 'relative' : ''} ${
                                   d.value != null && d.value < 0 ? nc : t1
                                 }`}
                                 style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                               >
                                 {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : formatValue(d.value, m.unit)}
                                 {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
+                                {d.derived && d.value != null && <DerivedMark kind={d.derived} lang={lang} />}
                               </td>
                             ))}
                           </tr>
