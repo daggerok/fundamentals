@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// A failed search keeps the company on screen and Retry asks for what failed again (UI review U8, U9), drawn on happy-dom
+// A failed search keeps the company on screen and Retry asks for what failed again (UI review U8, U9); on a local host
+// the proxy command shows once (U10), drawn on happy-dom
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
@@ -84,4 +85,17 @@ test('when the ticker list failed, Retry asks for the list again', async () => {
   await press(retryButton());
   await until(() => count(calls, '/data/fundamentals/company_tickers.json') === 2 && !banner(), 'the ticker list');
   expect((document.querySelector('input[type="text"]') as HTMLInputElement).disabled).toBe(false);
+});
+
+test('on a local host a ticker list that needs the proxy shows the one proxy command, the probe lines stay in Debug', async () => {
+  const { renderApp, stubFetch, until } = await kit();
+  const { PROXY_COMMAND } = await import('./app/sec-client');
+  stubFetch((url) => (url.endsWith('/data/fundamentals/company_tickers.json') ? new Response('down', { status: 503 }) : null));
+  unmount = (await renderApp()).unmount;
+  await until(() => !!banner(), 'the error banner');
+  expect(banner()!.querySelector('[data-load-error]')!.getAttribute('data-load-error')).toBe('proxy-down');
+  const help = document.querySelectorAll('[data-proxy-help]');
+  expect(help.length).toBe(1);
+  expect(help[0]!.querySelector('pre')!.textContent).toBe(PROXY_COMMAND);
+  expect(banner()!.textContent).not.toContain('localhost:');
 });

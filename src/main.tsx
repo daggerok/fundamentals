@@ -24,6 +24,9 @@ import {
 } from './data-utils';
 import { latestOnly } from './request-guard';
 import { Banner } from './ui/Banner';
+import { ProxyHelp } from './ui/ProxyHelp';
+import { ProbeFailed, probe } from './app/sec-client';
+import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
 
 type Language = 'en' | 'ru';
 type Mode = 'Y' | 'Q' | 'I';
@@ -113,16 +116,22 @@ const LS_P = 'sec-dash-prefs';
 const LS_C = 'sec-dash-cache';
 const LS_LANG = 'sec-lang';
 
-const PROXY_COMMAND = 'bun install -E && bun serve:proxy';
-
 const translations: Record<Language, Record<string, string>> = {
   en: {
     'search.placeholder': 'Ticker or company name…',
     'search.load': 'Load data',
-    'proxy.title': 'LIVE data needs the local SEC proxies.',
     'proxy.retry': '↻ Retry',
-    'proxy.orBun': 'Run from the repository root:',
     'error.retry': 'Retry',
+    'load.unknown-ticker': '{sym} is not in the SEC list of companies.',
+    'load.not-cached': '{sym} is not in the published cache of this site.',
+    'load.edgar': 'Its filings on SEC EDGAR',
+    'load.cacheMiss': '{sym} is not in the static cache.',
+    'load.proxy-down': 'The SEC proxy is not reachable.',
+    'load.sec-refused': 'SEC refused the request (403 or 429). Wait a minute and retry.',
+    'load.no-facts': 'SEC has no usable financial data for {sym}.',
+    'load.no-list': 'The list of tickers could not be loaded.',
+    'load.other': 'Loading failed: {detail}',
+    'load.debug': 'The details are in Debug.',
     'no.data': 'Enter a ticker (AAPL, MSFT, NVDA…)',
     'console.toggle': 'Open debug panel',
     'metric': 'Metric',
@@ -250,10 +259,18 @@ const translations: Record<Language, Record<string, string>> = {
   ru: {
     'search.placeholder': 'Тикер или название компании…',
     'search.load': 'Загрузить',
-    'proxy.title': 'Для LIVE-данных нужны локальные SEC-прокси.',
     'proxy.retry': '↻ Повтор',
-    'proxy.orBun': 'Запустите из корня репозитория:',
     'error.retry': 'Повтор',
+    'load.unknown-ticker': '{sym} нет в списке компаний SEC.',
+    'load.not-cached': '{sym} нет в опубликованном кэше этого сайта.',
+    'load.edgar': 'Отчёты компании на SEC EDGAR',
+    'load.cacheMiss': '{sym} нет в статическом кэше.',
+    'load.proxy-down': 'SEC-прокси недоступен.',
+    'load.sec-refused': 'SEC отклонил запрос (403 или 429). Подождите минуту и повторите.',
+    'load.no-facts': 'У SEC нет пригодных финансовых данных для {sym}.',
+    'load.no-list': 'Не удалось загрузить список тикеров.',
+    'load.other': 'Ошибка загрузки: {detail}',
+    'load.debug': 'Подробности в панели отладки.',
     'no.data': 'Введите тикер (AAPL, MSFT, NVDA…)',
     'console.toggle': 'Открыть панель отладки',
     'metric': 'Метрика',
@@ -604,20 +621,6 @@ function cc() {
   try {
     localStorage.removeItem(LS_C);
   } catch {}
-}
-
-async function probe(cands: string[], path: string): Promise<{ base: string; res: Response }> {
-  const e: string[] = [];
-  for (const b of cands) {
-    try {
-      const r = await fetch(b + path);
-      if (r.ok) return { base: b, res: r };
-      e.push(`${b}${path}→${r.status}`);
-    } catch (x: any) {
-      e.push(`${b}${path}→${x?.message || x}`);
-    }
-  }
-  throw new Error('Proxy not reachable:\n' + e.join('\n'));
 }
 
 /** options-desk-style static file: data/{TICKER}.json → { symbol, cik, title, facts } */
@@ -1090,6 +1093,16 @@ const Pill = ({
 
 const REPO_URL = 'https://github.com/daggerok/fundamentals';
 
+/** the words of a failed load (app/load-error.ts kinds); the raw probe lines stay in Debug */
+function loadErrorText(f: LoadFailure, lang: Language): string {
+  const fill = (key: string) =>
+    t(key, lang)
+      .replace('{sym}', f.sym ?? '')
+      .replace('{detail}', f.detail.split('\n')[0] ?? '');
+  if (f.kind === 'proxy-down' && f.cacheMiss && f.sym) return `${fill('load.cacheMiss')} ${fill('load.proxy-down')}`;
+  return fill(`load.${f.kind}`);
+}
+
 export function App() {
   const prefs = useMemo(() => lp(), []);
   const cached = useMemo(() => lc(), []);
@@ -1099,7 +1112,7 @@ export function App() {
   );
   const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadFailure | null>(null);
   /** the symbol of the search that failed last: Retry asks for it again (U9) */
   const [failed, setFailed] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
@@ -1118,6 +1131,10 @@ export function App() {
   const [dataProxyUrl, setDataProxyUrl] = useState(
     () => localStorage.getItem(LS_DATA_PROXY) || DEFAULT_DATA_PROXY,
   );
+  /** the visitor set a proxy URL of their own: a hosted page in CACHE mode may then ask it too (U10) */
+  const proxyUrlSet = wwwProxyUrl !== DEFAULT_WWW_PROXY || dataProxyUrl !== DEFAULT_DATA_PROXY;
+  /** only a local host can run the proxies, so only there the proxy command is shown */
+  const local = isLocalHost(window.location.hostname);
   // Last successfully probed bases (may equal configured, or a fallback candidate)
   const [wwwBase, setWwwBase] = useState<string | null>(null);
   const [dataBase, setDataBase] = useState<string | null>(null);
@@ -1239,6 +1256,7 @@ export function App() {
     setError(null);
     setLogs([]);
     log('Probing www.sec.gov proxy…');
+    let probed = false;
     try {
       // Prefer static tickers on GitHub Pages
       let data: any = null;
@@ -1258,11 +1276,16 @@ export function App() {
         }
       } catch {}
 
+      // a hosted page in CACHE mode does not ask the local proxies (U10)
+      if (!shouldProbeLocal(window.location.hostname, dataSource, proxyUrlSet)) {
+        throw new Error(`static ${staticDataUrl('company_tickers.json', document.baseURI)} not available`);
+      }
       const cands = [
         ...new Set(
           [wwwProxyUrl, ...WWW_CANDIDATES, ...UNIFIED].filter(Boolean) as string[],
         ),
       ];
+      probed = true;
       const { base, res } = await probe(cands, '/files/company_tickers.json');
       setWwwOk(true);
       setWwwBase(base);
@@ -1272,7 +1295,14 @@ export function App() {
       log(`✅ ${Object.keys(data).length} tickers`);
     } catch (e: any) {
       log(`❌ ${e.message}`);
-      setError(e.message);
+      const statuses = e instanceof ProbeFailed ? e.statuses : [];
+      setError({
+        kind: loadErrorKind({ list: true, listed: false, cacheMiss: true, probed, statuses }),
+        sym: null,
+        cik: null,
+        cacheMiss: true,
+        detail: e.message,
+      });
       setWwwOk(false);
     } finally {
       setTkL(false);
@@ -1312,6 +1342,12 @@ export function App() {
     // Allow refresh even while tickers still loading if we already know CIK from company/cache
     setLoading(true);
     setLogs([]);
+    // what happened, for the words of the Banner (app/load-error.ts)
+    let listed = true;
+    let cacheMiss = false;
+    let probed = false;
+    let empty = false;
+    let cik: string | null = null;
     try {
       let co: any = null;
       if (tickers) {
@@ -1343,10 +1379,12 @@ export function App() {
             log('✅ Done');
             return;
           }
+          cacheMiss = true;
         }
+        listed = false;
         throw new Error(`"${sym}" not found`);
       }
-      const cik = String(co.cik_str ?? co.cik).padStart(10, '0');
+      cik = String(co.cik_str ?? co.cik).padStart(10, '0');
       log(`${sym} → CIK ${cik}`);
 
       // --- CACHE mode: same-origin ./data/fundamentals/{TICKER}.json (options-desk pattern) ---
@@ -1363,7 +1401,11 @@ export function App() {
           log('✅ Done');
           return;
         }
-        // fall through to LIVE if static miss (and log)
+        cacheMiss = true;
+        // a hosted page stops here (U10); a local one falls through to the proxy
+        if (!shouldProbeLocal(window.location.hostname, dataSource, proxyUrlSet)) {
+          throw new Error(`CACHE miss ./data/fundamentals/${sym}.json`);
+        }
         log(`CACHE miss ./data/fundamentals/${sym}.json — trying LIVE proxy`);
       }
 
@@ -1375,6 +1417,7 @@ export function App() {
           ) as string[],
         ),
       ];
+      probed = true;
       const { base, res } = await probe(
         dataCands,
         `/api/xbrl/companyfacts/CIK${cik}.json`,
@@ -1387,7 +1430,10 @@ export function App() {
       const raw = await res.json();
       if (!current()) return;
       const facts = normalizeFacts(raw);
-      if (!hasUsableFacts(facts)) throw new Error('No usable fact taxonomies in companyfacts');
+      if (!hasUsableFacts(facts)) {
+        empty = true;
+        throw new Error('No usable fact taxonomies in companyfacts');
+      }
       setFactsCache(facts);
       const comp = { title: co.title || raw?.entityName, cik, ticker: sym };
       setCompany(comp);
@@ -1396,7 +1442,8 @@ export function App() {
     } catch (e: any) {
       if (!current()) return;
       log(`❌ ${e.message}`);
-      setError(e.message);
+      const statuses = e instanceof ProbeFailed ? e.statuses : [];
+      setError({ kind: loadErrorKind({ listed, cacheMiss, probed, statuses, empty }), sym, cik, cacheMiss, detail: e.message });
       // the saved company is the one still on screen: a typo must not wipe it
       setFailed(sym);
     } finally {
@@ -1510,7 +1557,7 @@ export function App() {
   const debugStatus = loading || tkL
     ? t('debug.loading', lang)
     : error
-      ? `Error: ${error.split('\n')[0]}`
+      ? `Error: ${error.detail.split('\n')[0]}`
       : company && dataOk
         ? t('debug.ready', lang)
         : t('debug.idle', lang);
@@ -2136,12 +2183,11 @@ export function App() {
                       {t('proxy.retry', lang)}
                     </button>
                   </div>
-                  <div className="space-y-1">
-                    <div className={`text-[10px] ${mt}`}>{t('proxy.actual', lang)}</div>
-                    <pre
-                      className={`${dark ? a.monoBlockDark : a.monoBlockLight} p-2 rounded text-[11px] font-mono overflow-x-auto`}
-                    >{PROXY_COMMAND}</pre>
-                  </div>
+                  {local && (
+                    <div className={mt}>
+                      <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? a.monoBlockDark : a.monoBlockLight} />
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -2168,30 +2214,27 @@ export function App() {
       </div>
 
       <div className="flex-1 px-4 xl:px-8 pt-6">
-        {!tickers && !tkL && (
-          <div className={`${card} border rounded-xl p-5 mb-6 last:mb-0 text-sm max-w-3xl mx-auto`}>
-            <p className={`font-bold mb-1 ${t1}`}>{t('proxy.title', lang)}</p>
-            <p className={`text-xs mb-3 ${mt}`}>{t('proxy.orBun', lang)}</p>
-            <pre
-              className={`${dark ? a.monoBlockDark : a.monoBlockLight} p-3 rounded text-xs font-mono overflow-x-auto`}
-            >{PROXY_COMMAND}</pre>
-            <button onClick={init} className={`mt-3 ${a.statusOk} text-xs hover:underline`}>
-              {t('proxy.retry', lang)}
-            </button>
-          </div>
-        )}
-
         {error && (
           <Banner>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-start gap-2 whitespace-pre-wrap">
-                <span className="flex-shrink-0 mt-0.5">✕</span>
-                <span className="flex-1 min-w-0 break-words font-mono text-xs">{error}</span>
+            <div className="flex flex-col gap-2" data-load-error={error.kind}>
+              <div className="flex items-start gap-2">
+                <span className="flex-shrink-0">✕</span>
+                <span className="flex-1 min-w-0 break-words">
+                  {loadErrorText(error, lang)}{' '}
+                  {error.kind === 'not-cached' && error.cik && (
+                    <a href={edgarUrl(error.cik)} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                      {t('load.edgar', lang)}
+                    </a>
+                  )}
+                  {error.kind !== 'not-cached' && error.kind !== 'unknown-ticker' && (
+                    <span className="opacity-70">{t('load.debug', lang)}</span>
+                  )}
+                </span>
               </div>
-              {error.includes('Proxy not reachable') && (
-                <pre
-                  className={`${dark ? a.monoBlockDark : 'bg-red-50 text-red-700'} ml-5 p-2 rounded text-[11px] font-mono overflow-x-auto`}
-                >{PROXY_COMMAND}</pre>
+              {error.kind === 'proxy-down' && local && (
+                <div className="pl-5">
+                  <ProxyHelp label={t('proxy.actual', lang)} codeClass={dark ? a.monoBlockDark : 'bg-rose-100 text-rose-800'} />
+                </div>
               )}
               <div className="pl-5">
                 <button type="button" onClick={retry} className="text-xs hover:underline font-semibold">
