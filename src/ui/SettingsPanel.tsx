@@ -1,19 +1,30 @@
 /// <reference lib="esnext" />
-// The body of the Settings panel: display, data source and the proxies (UI review U2, U3: moved unchanged out of the
-// toolbar popover into a SlidePanel). Its theme classes come as props (accounts playbook, section 4), the folding
-// sections come with P4-7
+// The body of the Settings panel in folding sections (UI review U27, accounts ui/SettingsPanel.tsx): User preferences
+// (theme and language, palette, text size) and Data (the source, Prefer USD, the proxies). Each section folds by its
+// header and the fold is remembered in this browser (app/sections.ts). The resets live in the panel's head
+// (ui/SettingsResets.tsx); the period and the view are the navbar's own
+// adapted from accounts src/viewer/ui/SettingsPanel.tsx, pattern settings sections (no Get started, logins, Export or
+// Import here)
 import * as React from 'react';
+import { useState } from 'react';
 import { t } from '../app/i18n';
-import type { DataSource, Mode, View } from '../app/prefs';
+import type { DataSource } from '../app/prefs';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
-import { PeriodPills } from './PeriodPills';
-import { Toggle } from './Toggle';
-import { ViewToggle } from './ViewToggle';
+import { readSections, saveSection, sectionOpen } from '../app/sections';
+import type { ThemeMode } from '../shared/theme';
 import { BRAND } from './brand';
-import { LangButton } from './IconButtons';
+import { Check } from './Check';
+import { ThemeLanguageSetting, TextSizeSetting } from './LookSettings';
 import { PalettePicker } from './PalettePicker';
 import { ProxyHelp } from './ProxyHelp';
+import { Section } from './Section';
+import { SettingRow } from './SettingRow';
+import { Toggle } from './Toggle';
 import { sourceHint } from './words';
+
+const storage = (): Storage | undefined => {
+  try { return globalThis.localStorage; } catch { return undefined; }
+};
 
 export type SettingsBodyProps = {
   /** class strings of the theme in use */
@@ -23,22 +34,13 @@ export type SettingsBodyProps = {
   inp: string;
   bdr: string;
   hR: string;
-  /** the theme button of the toolbar (ui/IconButtons.tsx), the same component here */
-  themeButton: React.ReactNode;
-  view: View;
-  setView: (view: View) => void;
-  mode: Mode;
-  setMode: (mode: Mode) => void;
-  /** the company has 6-K reports: Interim can be chosen */
-  interim: boolean;
+  /** App's useTheme, the one owner of the theme: the navbar's theme button is drawn here too */
+  theme: { mode: ThemeMode; systemDark: boolean; cycle: () => void };
   dataSource: DataSource;
   setDataSource: (source: DataSource) => void;
   showCurrencyPreference: boolean;
   preferUsd: boolean;
   setPreferUsd: (on: boolean) => void;
-  scale: number;
-  scaleSlider: number;
-  setScaleSlider: (value: number) => void;
   proxyStatusCls: (ok: boolean) => string;
   proxyStatusLabel: (ok: boolean) => string;
   wwwOk: boolean;
@@ -53,181 +55,108 @@ export type SettingsBodyProps = {
   /** a local host can run the proxies: only there the command shows */
   local: boolean;
   onProxyRetry: () => void;
-  onClearCache: () => void;
 };
 
 export function SettingsBody(p: SettingsBodyProps) {
-  const { mt, t1, t2, inp, bdr, hR, themeButton, view, setView, mode, setMode, interim,
-    dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd, scale, scaleSlider, setScaleSlider, proxyStatusCls,
-    proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase, dataBase, company, local,
-    onProxyRetry, onClearCache } = p;
+  const { mt, t1, t2, inp, bdr, hR, theme, dataSource, setDataSource, showCurrencyPreference, preferUsd, setPreferUsd,
+    proxyStatusCls, proxyStatusLabel, wwwOk, dataOk, wwwProxyUrl, setWwwProxyUrl, dataProxyUrl, setDataProxyUrl, wwwBase,
+    dataBase, company, local, onProxyRetry } = p;
+  // folded or not is the reader's choice, kept in this browser; both start open
+  const [choices, setChoices] = useState(() => readSections(storage()));
+  const [prefsOpen, setPrefsOpen] = useState(() => sectionOpen(choices, 'preferences', true));
+  const [dataOpen, setDataOpen] = useState(() => sectionOpen(choices, 'data', true));
+  const fold = (id: string, open: boolean, set: (v: boolean) => void) => { set(open); setChoices(saveSection(storage(), id, open)); };
+  const button = `text-[11px] font-semibold px-3 py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`;
+
   return (
-    // two columns from lg up, so the rows keep the width they were made for (the old popover was 22rem)
-    <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2">
-      <div className="min-w-0 space-y-3">
-        <div className={`text-[10px] font-bold uppercase tracking-wide ${mt}`}>
-          {t('Display')}
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('Theme')}</span>
-          {themeButton}
-        </div>
-        <div className="space-y-1.5">
-          <span className={`text-xs ${t2}`}>{t('Color palette')}</span>
+    <div className="flex flex-col gap-6 text-sm">
+      <Section id="preferences" title={`🎛️ ${t('User preferences')}`} open={prefsOpen} onToggle={() => fold('preferences', !prefsOpen, setPrefsOpen)}>
+        <div className="flex flex-col gap-4">
+          <ThemeLanguageSetting theme={theme} />
           <PalettePicker />
+          <TextSizeSetting />
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('Language')}</span>
-          <LangButton />
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('View')}</span>
-          <ViewToggle view={view} setView={setView} />
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`}>{t('Period')}</span>
-          <PeriodPills mode={mode} setMode={setMode} interim={interim} short={false} />
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs ${t2}`} title={sourceHint(dataSource)}>
-            {t('Data source')}
-          </span>
-          <Toggle
-            value={dataSource}
-            a={{ value: 'cache', text: 'CACHE', title: t('Use the published cache') }}
-            b={{ value: 'live', text: 'LIVE', title: t('Ask SEC live through the proxy') }}
-            label={t('CACHE (static) / LIVE (proxy)')}
-            onChange={setDataSource}
-          />
-        </div>
-        <div className={`text-[10px] ${mt}`}>{sourceHint(dataSource)}</div>
-        {showCurrencyPreference && (
-          <>
-            <label
-              className="flex items-center justify-between gap-3 cursor-pointer"
-              title={t('Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.')}
-            >
-              <span className={`text-xs ${t2}`}>{t('Prefer USD currency')}</span>
-              <input
-                type="checkbox"
-                checked={preferUsd}
-                onChange={(event) => setPreferUsd(event.target.checked)}
-                className={`h-4 w-4 ${BRAND.check} cursor-pointer`}
-              />
-            </label>
-            <div className={`text-[10px] ${mt}`}>
-              {t('Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.')}
-            </div>
-          </>
-        )}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className={`text-xs ${t2}`}>{t('Text scale')}</span>
-            <span className={`text-xs font-mono ${mt}`}>{Math.round(scale * 100)}%</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className={`text-[10px] ${mt}`}>A</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={scaleSlider}
-              onChange={(e) => setScaleSlider(Number(e.target.value))}
-              className="scale-slider w-full"
-              title={`${t('Text scale')}: ${Math.round(scale * 100)}%`}
+      </Section>
+      <Section id="data" title={`🗄️ ${t('Data')}`} note={dataSource === 'live' ? 'LIVE' : 'CACHE'} open={dataOpen} onToggle={() => fold('data', !dataOpen, setDataOpen)}>
+        <div className="flex flex-col gap-4">
+          <SettingRow control={
+            <Toggle
+              value={dataSource}
+              a={{ value: 'cache', text: 'CACHE', title: t('Use the published cache') }}
+              b={{ value: 'live', text: 'LIVE', title: t('Ask SEC live through the proxy') }}
+              label={t('CACHE (static) / LIVE (proxy)')}
+              onChange={setDataSource}
             />
-            <span className={`text-xs font-bold ${mt}`}>A</span>
-          </div>
-        </div>
-      </div>
-      <div className="min-w-0 space-y-3">
-        <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
-          {t('Data & proxy')}
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label className={`text-xs ${t2}`} htmlFor="proxy-www-url">
-              www
-            </label>
-            <span className={`text-xs font-mono ${proxyStatusCls(wwwOk)}`}>
-              {proxyStatusLabel(wwwOk)}
-            </span>
-          </div>
-          <input
-            id="proxy-www-url"
-            type="text"
-            value={wwwProxyUrl}
-            onChange={(e) => setWwwProxyUrl(e.target.value.trim())}
-            spellCheck={false}
-            title={t('www proxy base URL')}
-            placeholder={DEFAULT_WWW_PROXY}
-            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <label className={`text-xs ${t2}`} htmlFor="proxy-data-url">
-              data
-            </label>
-            <span className={`text-xs font-mono ${proxyStatusCls(dataOk)}`}>
-              {proxyStatusLabel(dataOk)}
-            </span>
-          </div>
-          <input
-            id="proxy-data-url"
-            type="text"
-            value={dataProxyUrl}
-            onChange={(e) => setDataProxyUrl(e.target.value.trim())}
-            spellCheck={false}
-            title={t('data proxy base URL')}
-            placeholder={DEFAULT_DATA_PROXY}
-            className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
-          />
-          <div className={`text-[10px] space-y-0.5 font-mono ${mt}`}>
-            <div>
-              {t('probed www: {base}', { base: wwwBase || '-' })}
-            </div>
-            <div>
-              {t('probed data: {base}', { base: dataBase || '-' })}
-            </div>
-            {company && (
-              <div className="pt-1 break-all">
-                {company.ticker} · {company.title} · CIK {company.cik}
+          }><span className="[overflow-wrap:anywhere]">{sourceHint(dataSource)}</span></SettingRow>
+          {showCurrencyPreference && (
+            <SettingRow control={<Check checked={preferUsd} label={t('Prefer USD currency')} onChange={() => setPreferUsd(!preferUsd)} />}>
+              <span className="font-medium">{t('Prefer USD currency')}</span>
+              <span className={`block text-[11px] ${mt}`}>{t('Use SEC-provided USD for each metric when available; otherwise use the issuer currency. No FX conversion.')}</span>
+            </SettingRow>
+          )}
+          {/* the proxies of LIVE mode: two columns from lg up, so the fields keep a readable width */}
+          <div className="grid gap-x-6 gap-y-2 lg:grid-cols-2">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className={`text-xs ${t2}`} htmlFor="proxy-www-url">www</label>
+                <span className={`text-xs font-mono ${proxyStatusCls(wwwOk)}`}>{proxyStatusLabel(wwwOk)}</span>
               </div>
-            )}
+              <input
+                id="proxy-www-url"
+                type="text"
+                value={wwwProxyUrl}
+                onChange={(e) => setWwwProxyUrl(e.target.value.trim())}
+                spellCheck={false}
+                title={t('www proxy base URL')}
+                placeholder={DEFAULT_WWW_PROXY}
+                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className={`text-xs ${t2}`} htmlFor="proxy-data-url">data</label>
+                <span className={`text-xs font-mono ${proxyStatusCls(dataOk)}`}>{proxyStatusLabel(dataOk)}</span>
+              </div>
+              <input
+                id="proxy-data-url"
+                type="text"
+                value={dataProxyUrl}
+                onChange={(e) => setDataProxyUrl(e.target.value.trim())}
+                spellCheck={false}
+                title={t('data proxy base URL')}
+                placeholder={DEFAULT_DATA_PROXY}
+                className={`w-full ${inp} border rounded-lg px-2 py-1.5 font-mono text-[11px] focus:outline-none ${BRAND.focusBorder}`}
+              />
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setWwwProxyUrl(DEFAULT_WWW_PROXY);
-              setDataProxyUrl(DEFAULT_DATA_PROXY);
-            }}
-            className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-            title={t('Reset proxy URLs to defaults')}
-          >
-            ↺ {t('Reset proxy URLs to defaults')}
-          </button>
-          <button
-            type="button"
-            onClick={onProxyRetry}
-            className={`w-full text-[11px] font-semibold py-1.5 rounded-lg border ${bdr} ${hR} ${t1}`}
-            title={t('↻ Retry')}
-          >
-            {t('↻ Retry')}
-          </button>
+          <div className={`text-[10px] space-y-0.5 font-mono ${mt}`}>
+            <div>{t('probed www: {base}', { base: wwwBase || '-' })}</div>
+            <div>{t('probed data: {base}', { base: dataBase || '-' })}</div>
+            {company && <div className="pt-1 break-all">{company.ticker} · {company.title} · CIK {company.cik}</div>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setWwwProxyUrl(DEFAULT_WWW_PROXY);
+                setDataProxyUrl(DEFAULT_DATA_PROXY);
+              }}
+              className={button}
+              title={t('Reset proxy URLs to defaults')}
+            >
+              ↺ {t('Reset proxy URLs to defaults')}
+            </button>
+            <button type="button" onClick={onProxyRetry} className={button} title={t('↻ Retry')}>
+              {t('↻ Retry')}
+            </button>
+          </div>
+          {local && (
+            <div className={mt}>
+              <ProxyHelp codeClass={BRAND.mono} />
+            </div>
+          )}
         </div>
-        {local && (
-          <div className={mt}>
-            <ProxyHelp codeClass={BRAND.mono} />
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onClearCache}
-          className={`w-full text-xs font-semibold py-2 rounded-lg border ${bdr} ${hR} ${t1}`}
-          title={t('Clear cached company')}
-        >
-          🗑️ {t('Clear cached company')}
-        </button>
-      </div>
+      </Section>
     </div>
   );
 }

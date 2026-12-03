@@ -119,8 +119,7 @@ test('Debug shows the reporting, the data connection and the recent activity', a
   expect(text).toContain('static tickers');
 });
 
-const preferUsdBox = () =>
-  Array.from(document.querySelectorAll('label')).find((l) => l.textContent?.includes('Prefer USD currency'))?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
+const preferUsdBox = () => document.querySelector<HTMLInputElement>('#settings-wrap input[type="checkbox"][aria-label="Prefer USD currency"]');
 
 test('a non-USD filer shows its own currency and offers a Prefer USD checkbox that is saved', async () => {
   const { loadSaved, press, readPrefs, savePrefs } = await kit();
@@ -233,4 +232,52 @@ test('one screen tall: the navbar, a scrolling middle with the content and the f
   expect(footer.tagName).toBe('FOOTER');
   expect(footer.className).toContain('min-h-4');
   expect(footer.className).toContain('lg:min-h-6');
+});
+
+const section = (id: string) => panelOf('settings-wrap').querySelector<HTMLElement>(`[data-section="${id}"]`)!;
+
+test('Settings in two folding sections: a folded one stays folded after a reload, the other stays open', async () => {
+  const { press } = await kit();
+  await draw();
+  await press(gear());
+  expect(Array.from(panelOf('settings-wrap').querySelectorAll('[data-section]')).map((s) => s.getAttribute('data-section'))).toEqual(['preferences', 'data']);
+  expect(section('data').getAttribute('data-open')).toBe('yes');
+  const head = section('data').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+  await press(head);
+  expect(section('data').getAttribute('data-open')).toBe('no');
+  expect(head.getAttribute('aria-expanded')).toBe('false');
+  // a folded section is inert: its fields leave the Tab order
+  expect(section('data').querySelector('.slide-wrap')!.hasAttribute('inert')).toBe(true);
+  expect(JSON.parse(localStorage.getItem('fundamentals-settings-sections')!)).toEqual({ data: false });
+  await unmount!();
+  await draw();
+  await press(gear());
+  expect(section('data').getAttribute('data-open')).toBe('no');
+  expect(section('preferences').getAttribute('data-open')).toBe('yes');
+  // the period and the view are the navbar's, the resets are in the panel's head
+  expect(panelOf('settings-wrap').querySelector('[data-pills], [data-toggle="C"], [data-toggle="T"]')).toBeNull();
+  expect(panelOf('settings-wrap').querySelector('.panel-head [data-resets]')).not.toBeNull();
+});
+
+test('the text size goes in steps in Settings only, 100% by default; a step sets --scale and is saved', async () => {
+  const { loadSaved, press, readPrefs, savePrefs } = await kit();
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
+  await draw();
+  await loadSaved();
+  // no slider in the section heads any more (UI review U27)
+  expect(document.querySelectorAll('input[type="range"]').length).toBe(0);
+  await press(gear());
+  const size = () => panelOf('settings-wrap').querySelector<HTMLElement>('[data-text-size]')!;
+  expect(size().getAttribute('data-text-size')).toBe('1');
+  expect(document.documentElement.style.getPropertyValue('--scale')).toBe('1');
+  await press(size().querySelector('[aria-label="Larger text"]'));
+  await press(size().querySelector('[aria-label="Larger text"]'));
+  expect(size().getAttribute('data-text-size')).toBe('1.25');
+  expect(size().textContent).toContain('125%');
+  expect(document.documentElement.style.getPropertyValue('--scale')).toBe('1.25');
+  expect(readPrefs().scale).toBe(1.25);
+  expect(readPrefs().ticker).toBe('AAPL');
+  await press(size().querySelector('[aria-label="Text size back to 100%"]'));
+  expect(readPrefs().scale).toBe(1);
+  expect(document.documentElement.style.getPropertyValue('--scale')).toBe('1');
 });
