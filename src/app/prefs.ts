@@ -4,6 +4,7 @@
 // language and the proxy URLs keep their own keys. Every key starts with the app's name: daggerok.github.io is one origin
 // for all the owner's apps (rules/shared-origin-storage.md); the earlier sec-* names are moved once by app/migrate.ts
 // adapted from accounts src/viewer/app/prefs.ts, pattern namespaced browser storage
+import { THEME_KEY } from '../shared/theme';
 import { defaultDataSource, type PageLocation } from './source';
 
 /** Y annual, Q quarterly (with a TTM column), I interim periods of a 6-K filer */
@@ -14,7 +15,6 @@ export type View = 'T' | 'C';
 export type DataSource = 'cache' | 'live';
 
 export const PREFS_KEY = 'fundamentals.prefs';
-export const THEME_KEY = 'fundamentals-theme';
 export const PALETTE_KEY = 'fundamentals-palette';
 export const LANG_KEY = 'fundamentals.lang';
 /** the proxy URLs typed in Settings: setup, not view (Reset view keeps them, Full reset removes them) */

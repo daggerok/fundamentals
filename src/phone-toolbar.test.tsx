@@ -58,8 +58,8 @@ test('on a phone the icon buttons are folded and inert until ☰; the theme butt
   expect(burger().getAttribute('aria-expanded')).toBe('true');
   expect(burger().getAttribute('aria-label')).toBe('Hide the buttons');
   expect(traveler()).toBe('away');
-  // the theme button is drawn once, by the traveler
-  expect(document.querySelectorAll('[aria-label="Theme: light / dark"]').length).toBe(1);
+  // the theme button is drawn once in the toolbar, by the traveler (Settings draws the same component in its panel)
+  expect(Array.from(document.querySelectorAll('[data-theme-button]')).filter((b) => !b.closest('#settings-wrap')).length).toBe(1);
   await press(burger());
   expect(fold().hasAttribute('inert')).toBe(true);
   expect(traveler()).toBe('home');
@@ -71,7 +71,7 @@ test('from sm up nothing is folded: the buttons are never inert and the theme bu
     unmount = (await (await kit()).renderApp()).unmount;
     expect(fold().hasAttribute('inert')).toBe(false);
     expect(traveler()).toBeNull();
-    expect(fold().querySelector('[aria-label="Theme: light / dark"]')).not.toBeNull();
+    expect(fold().querySelector('[data-theme-button]')).not.toBeNull();
   } finally {
     await resize(390);
   }

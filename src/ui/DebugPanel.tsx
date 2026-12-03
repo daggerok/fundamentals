@@ -16,7 +16,6 @@ export type DebugBodyProps = {
   t1: string;
   t2: string;
   bdr: string;
-  scCls: string;
   a: AccentPalette;
   dark: boolean;
   error: LoadFailure | null;
@@ -42,7 +41,7 @@ export type DebugBodyProps = {
 };
 
 export function DebugBody(p: DebugBodyProps) {
-  const { t, lang, mt, t1, t2, bdr, scCls, a, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
+  const { t, lang, mt, t1, t2, bdr, a, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
     reporting, proxyStatusCls, proxyStatusLabel, wwwOk, dataOk, wwwBase, dataBase, wwwProxyUrl, dataProxyUrl, logs } = p;
   return (
     // two columns from lg up, so the rows keep the width they were made for (the old popover was 22rem)
@@ -191,7 +190,7 @@ export function DebugBody(p: DebugBodyProps) {
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
           {t('debug.activity', lang)}
         </div>
-        <div className={`rounded-lg border ${bdr} p-2 max-h-40 overflow-y-auto ${scCls}`}>
+        <div className={`rounded-lg border ${bdr} p-2 max-h-40 overflow-y-auto`}>
           {logs.length ? (
             <div className="space-y-1">
               {logs.slice(-10).map((entry, index) => (

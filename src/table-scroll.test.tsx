@@ -60,7 +60,7 @@ test('a new mode brings its columns to the right end again; a scroll of the read
   const first = boxes()[0]!;
   first.scrollLeft = 0;
   // the theme changes no column: the reader's place stays
-  await press(document.querySelector('[aria-label="Theme: light / dark"]'));
+  await press(document.querySelector('[data-theme-button]'));
   expect(boxes()[0]!.scrollLeft).toBe(0);
   const annual = columns(boxes()[0]!);
   await press(pill('Q'));
