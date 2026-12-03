@@ -771,6 +771,15 @@ export function revenueCheck(revenue: unknown, netIncome: unknown, grossProfit: 
 }
 
 /**
+ * Two tagged amounts that are the same number. Exact, because real short-term borrowings can sit
+ * close to the current maturities: AAPL 2021 Q3 commercial paper 8,000 next to 8,039 term debt,
+ * WMT 2017 Q2 3,262 next to 3,254.
+ */
+function sameAmount(a: number | undefined, b: number | undefined): boolean {
+  return a !== undefined && b !== undefined && a !== 0 && a === b;
+}
+
+/**
  * Total debt of one period from the individual debt concepts (value or undefined per concept).
  * LongTermDebt includes the current maturities and DebtCurrent includes the short-term
  * borrowings, so the parts are combined without counting either twice:
@@ -779,21 +788,120 @@ export function revenueCheck(revenue: unknown, netIncome: unknown, grossProfit: 
  * - LongTermDebt + short-term borrowings
  * - otherwise whatever single long-term part exists + short-term borrowings
  * Short-term borrowings: ShortTermBorrowings, else CommercialPaper, else IFRS ShorttermBorrowings.
+ * They are left out when they equal LongTermDebtCurrent to the dollar: the filer tagged one line
+ * twice (AMD FY2025 874 and 874, ICE FY2025 1,035 and 1,035).
+ * Without any long-term part the total is unknown, not the current part alone: CVX FY2024 tags
+ * only DebtCurrent and JPM only ShortTermBorrowings, which gave Debt/Equity 0.08x and 0.18x.
  */
 export function totalDebt(part: (concept: string) => number | undefined): number | null {
-  const borrowings = part('ShortTermBorrowings') ?? part('CommercialPaper') ?? part('ShorttermBorrowings') ?? 0;
+  const currentMaturities = part('LongTermDebtCurrent');
+  let borrowings = part('ShortTermBorrowings') ?? part('CommercialPaper') ?? part('ShorttermBorrowings') ?? 0;
+  if (sameAmount(borrowings, currentMaturities)) borrowings = 0;
   const noncurrent = part('LongTermDebtNoncurrent');
   const current = part('DebtCurrent');
-  const currentMaturities = part('LongTermDebtCurrent');
   const total = part('LongTermDebt');
+  const borrowingsIfrs = part('LongtermBorrowings');
   let debt: number;
   if (noncurrent !== undefined && current !== undefined) debt = noncurrent + current;
   else if (noncurrent !== undefined && currentMaturities !== undefined) debt = noncurrent + currentMaturities + borrowings;
   else if (total !== undefined) debt = total + borrowings;
   else if (noncurrent !== undefined) debt = noncurrent + borrowings;
-  else if (part('LongtermBorrowings') !== undefined) debt = part('LongtermBorrowings')! + borrowings;
-  else debt = current ?? (currentMaturities ?? 0) + borrowings;
+  else if (borrowingsIfrs !== undefined) debt = borrowingsIfrs + borrowings;
+  else return null;
   return debt || null;
+}
+
+/** Why a ratio has no number although its inputs are tagged. */
+export type NotMeaningful = 'negativeEquity';
+
+export type Ratio = { value: number | null; nm?: NotMeaningful };
+
+/**
+ * A ratio over equity (ROE, Debt/Equity). Equity at or below zero makes it meaningless, not
+ * negative: MCD FY2025 ROE 8,563 / -1,791 = -478% for a profitable company, LOW FY2025
+ * Debt/Equity -4.02x. The value stays null and `nm` says why.
+ */
+export function equityRatio(numerator: number | null | undefined, equity: number | null | undefined): Ratio {
+  if (typeof numerator !== 'number' || typeof equity !== 'number') return { value: null };
+  if (equity <= 0) return { value: null, nm: 'negativeEquity' };
+  return { value: numerator / equity };
+}
+
+/** A tagged share count of one period: the value and its concept. */
+export type ShareCount = { val: number; concept: string };
+
+/** Why a share count is not used for per-share values. */
+export type ShareCountIssue = 'scale' | 'basis';
+
+export type PerShareCount = { count: number | null; concept?: string; issue?: ShareCountIssue };
+
+/** Net income divided by one EPS of the same period: the share count that EPS was computed on. */
+export type ShareCheck = { implied: number; eps: number };
+
+/** The share count implied by net income and EPS of one period (null when they cannot tell). */
+export function impliedShares(netIncome: unknown, eps: unknown): ShareCheck | null {
+  if (typeof netIncome !== 'number' || typeof eps !== 'number' || !netIncome || !eps) return null;
+  if (Math.sign(netIncome) !== Math.sign(eps)) return null; // EPS of continuing operations, preferred dividends
+  return { implied: netIncome / eps, eps };
+}
+
+const inBand = (ratio: number, [low, high]: [number, number]) => ratio >= low && ratio <= high;
+/** A count within this band of the implied shares is consistent (weighted vs period end, preferred dividends). */
+export const SHARES_CONSISTENT: [number, number] = [0.5, 2];
+/** Another tagged count this close to the implied shares replaces a count outside the band. */
+const SHARES_AGREE: [number, number] = [0.9, 1.1];
+/** Beyond this band a count may be on another share basis (one class of two, before a reverse split). */
+const SHARES_OTHER_BASIS: [number, number] = [0.1, 10];
+/** EPS below this (in currency units) is rounded too coarsely to judge a share count by. */
+const SHARES_MIN_EPS = 0.1;
+/** Thousands or millions typed as units, or the other way round. */
+const SCALE_ERRORS = [1e-6, 1e-3, 1e3, 1e6];
+
+/** True when a count is consistent with any of the period's EPS checks within the band. */
+export function sharesAgree(count: number, checks: ShareCheck[], band: [number, number] = SHARES_CONSISTENT): boolean {
+  return count > 0 && checks.some((check) => inBand(count / check.implied, band));
+}
+
+/**
+ * The share count to divide by for per-share values of one period, checked against net income
+ * divided by diluted and basic EPS (`checks`; consistent with either is enough, ICE 2015 Q2
+ * tags diluted EPS 22,400,000):
+ * - consistent within 0.5 to 2, or nothing to check against: the shown count (unchanged)
+ * - else another tagged count of the period within 10% of the implied shares: that count, when
+ *   the shown one is broken (zero, negative, a power of 1000 off) or EPS is at least 0.10 (HEI
+ *   FY2020: CommonStockSharesOutstanding 54.2M is one class of two, diluted weighted 137.3M;
+ *   CRWD 2020 Q2 EPS -0.035 next to a wrong 866.8M count is not evidence)
+ * - else a power of 1000 off: not used (MCD FY2025 716.4 shares typed for 716.4 million; EVER,
+ *   COP thousands; PAGS 1000 times too many), unless a neighbouring period's consistent count
+ *   matches it, then EPS is the error (WIX FY2020 EPS -3,070)
+ * - else 10 times off or more with EPS of at least 0.10, while another tagged count of the period
+ *   is consistent: two share bases in one period, not used (SIRI FY2022: 3,891M before the 2024
+ *   exchange, EPS restated after it next to a weighted 368M)
+ * - anything else (preferred dividends, participating securities before an IPO, net income
+ *   tagged in another scale than EPS): unchanged
+ */
+export function perShareCount(
+  shown: ShareCount | undefined,
+  others: ShareCount[],
+  checks: ShareCheck[],
+  neighbours: number[] = [],
+): PerShareCount {
+  if (!shown) return { count: null };
+  const unchanged = { count: shown.val > 0 ? shown.val : null, concept: shown.concept };
+  if (!checks.length || sharesAgree(shown.val, checks)) return unchanged;
+  const ratios = checks.map((check) => shown.val / check.implied);
+  const scaleError = ratios.some((ratio) => SCALE_ERRORS.some((factor) => inBand(ratio / factor, [0.9, 1.1])));
+  const reliable = checks.some((check) => Math.abs(check.eps) >= SHARES_MIN_EPS);
+  const agreeing = others.find((other) => sharesAgree(other.val, checks, SHARES_AGREE));
+  if (agreeing && (shown.val <= 0 || scaleError || reliable)) return { count: agreeing.val, concept: agreeing.concept };
+  if (shown.val <= 0) return { count: null };
+  if (scaleError) {
+    const confirmed = neighbours.some((count) => inBand(shown.val / count, SHARES_CONSISTENT));
+    return confirmed ? unchanged : { count: null, issue: 'scale' };
+  }
+  const otherBasis = ratios.every((ratio) => !inBand(ratio, SHARES_OTHER_BASIS));
+  if (reliable && otherBasis && others.some((other) => sharesAgree(other.val, checks))) return { count: null, issue: 'basis' };
+  return unchanged;
 }
 
 function sorted(values: Set<string>): string[] {

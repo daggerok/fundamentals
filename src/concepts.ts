@@ -7,6 +7,12 @@ import {
   type ExtractedFact,
   type ExtractOptions,
   extractMetric,
+  impliedShares,
+  type PerShareCount,
+  perShareCount,
+  type ShareCheck,
+  sharesAgree,
+  totalDebt,
   withGrossProfitFallback,
 } from './data-utils';
 
@@ -195,4 +201,68 @@ export function extractRows(
   }
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
   return rows;
+}
+
+/** Debt concepts read one by one: totalDebt() combines them without double counting. */
+export const DEBT_PARTS = [...CON.longTermDebt, ...CON.shortTermDebt];
+
+/** Each concept extracted on its own (no fallback between them), keyed by concept. */
+export function extractParts(
+  facts: any,
+  concepts: string[],
+  mode: DataMode,
+  preference: CurrencyPreference,
+): Record<string, ExtractedFact[]> {
+  const parts: Record<string, ExtractedFact[]> = {};
+  for (const concept of concepts) parts[concept] = extractMetric(facts, [concept], mode, preference);
+  return parts;
+}
+
+/** Total debt of one period in the given currency (parts in another currency do not count). */
+export function debtAt(parts: Record<string, ExtractedFact[]>, periodKey: string, currency: string | null): number | null {
+  return totalDebt((concept) => {
+    const row = parts[concept]?.find((part) => part._periodKey === periodKey);
+    return typeof row?.val === 'number' && row._currency === currency ? row.val : undefined;
+  });
+}
+
+/**
+ * The share count each period's per-share values divide by (perShareCount): the shown
+ * Shares Outstanding when net income / EPS agrees with it, another tagged count of the period
+ * that agrees, or none. `shareParts` holds every CON.sharesOut concept on its own.
+ */
+export function perShareCounts(
+  rows: Record<string, ExtractedFact[]>,
+  shareParts: Record<string, ExtractedFact[]>,
+): Map<string, PerShareCount> {
+  const byKey = (list: ExtractedFact[] | undefined) => new Map((list || []).map((row) => [row._periodKey, row]));
+  const netIncome = byKey(rows.netIncome);
+  const diluted = byKey(rows.epsDiluted);
+  const basic = byKey(rows.epsBasic);
+  const parts = CON.sharesOut.map((concept) => byKey(shareParts[concept]));
+  const shares = [...(rows.sharesOut || [])].sort((a, b) => a._periodKey.localeCompare(b._periodKey));
+
+  const checksOf = (periodKey: string): ShareCheck[] => {
+    const ni = netIncome.get(periodKey);
+    return [diluted.get(periodKey), basic.get(periodKey)]
+      .filter((eps) => ni && eps && eps._currency === ni._currency)
+      .map((eps) => impliedShares(ni!.val, eps!.val))
+      .filter((check): check is ShareCheck => check !== null);
+  };
+  const consistent = (row: ExtractedFact | undefined) =>
+    row && typeof row.val === 'number' && sharesAgree(row.val, checksOf(row._periodKey)) ? row.val : undefined;
+
+  const counts = new Map<string, PerShareCount>();
+  shares.forEach((row, index) => {
+    if (typeof row.val !== 'number') return;
+    const others = parts
+      .map((part) => part.get(row._periodKey))
+      .filter((other): other is ExtractedFact => typeof other?.val === 'number' && other._concept !== row._concept)
+      .map((other) => ({ val: other.val as number, concept: other._concept }));
+    const neighbours = [consistent(shares[index - 1]), consistent(shares[index + 1])].filter(
+      (count): count is number => count !== undefined,
+    );
+    counts.set(row._periodKey, perShareCount({ val: row.val, concept: row._concept }, others, checksOf(row._periodKey), neighbours));
+  });
+  return counts;
 }

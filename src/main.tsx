@@ -9,17 +9,17 @@ import React, {
   useCallback,
 } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CON, extractRows } from './concepts';
+import { CON, DEBT_PARTS, debtAt, extractParts, extractRows, perShareCounts } from './concepts';
 import {
   detectPrimaryCurrency,
-  extractMetric,
+  equityRatio,
   hasUsableFacts,
   inspectReporting,
   normalizeFacts,
   periodLabels,
   revenueCheck,
   staticDataUrl,
-  totalDebt,
+  type NotMeaningful,
   type ReportingInfo,
 } from './data-utils';
 import { latestOnly } from './request-guard';
@@ -212,6 +212,9 @@ const translations: Record<Language, Record<string, string>> = {
     'warn.otherTag': 'Another revenue tag of the same filing',
     'warn.belowNetIncome': 'Revenue is below net income: it may be a part of the total (fee revenue of a bank) or net income holds a one-time gain. Margins and revenue per share are hidden',
     'warn.belowGrossProfit': 'Revenue is below gross profit, so it is a part of the total. Margins and revenue per share are hidden',
+    'nm': 'n/m',
+    'nm.negativeEquity': 'Not meaningful: equity is zero or negative',
+    'nm.shareCount': 'Not meaningful: the tagged share count does not match net income / EPS (a scale error or another share basis)',
     'm.grossMargin': 'Gross Margin',
     'm.netMargin': 'Net Margin',
     'm.opMargin': 'Operating Margin',
@@ -340,6 +343,9 @@ const translations: Record<Language, Record<string, string>> = {
     'warn.otherTag': 'Другой тег выручки в том же отчёте',
     'warn.belowNetIncome': 'Выручка меньше чистой прибыли: это может быть часть итога (комиссионная выручка банка) или в прибыли разовый доход. Маржи и выручка на акцию скрыты',
     'warn.belowGrossProfit': 'Выручка меньше валовой прибыли, значит это часть итога. Маржи и выручка на акцию скрыты',
+    'nm': 'н/з',
+    'nm.negativeEquity': 'Не имеет смысла: капитал нулевой или отрицательный',
+    'nm.shareCount': 'Не имеет смысла: число акций в отчёте не сходится с чистой прибылью / EPS (ошибка масштаба или другая база акций)',
     'm.grossMargin': 'Валовая маржа',
     'm.netMargin': 'Чистая маржа',
     'm.opMargin': 'Операционная маржа',
@@ -665,8 +671,6 @@ async function loadStaticManifest(): Promise<{
   }
 }
 
-const exM = extractMetric;
-
 type MetricSource = { secUnit: string | null; currency: string | null };
 
 const fV = (v: any, u: string, source?: MetricSource) => {
@@ -714,12 +718,12 @@ const DEFAULT_SCALE_SLIDER = 50;
 
 function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
   const primaryCurrency = detectPrimaryCurrency(facts, mode);
-  const ex: Record<string, any[]> = extractRows(facts, mode, { preferUsd, preferredCurrency: primaryCurrency }, ticker);
-  // Every debt concept on its own: totalDebt combines them without double counting.
-  const debtParts: Record<string, any[]> = {};
-  for (const concept of [...CON.longTermDebt, ...CON.shortTermDebt]) {
-    debtParts[concept] = exM(facts, [concept], mode, { preferUsd, preferredCurrency: primaryCurrency });
-  }
+  const preference = { preferUsd, preferredCurrency: primaryCurrency };
+  const ex: Record<string, any[]> = extractRows(facts, mode, preference, ticker);
+  // Every debt and share count concept on its own: totalDebt combines the debt parts without
+  // double counting, perShareCounts checks the share count against net income / EPS.
+  const debtParts = extractParts(facts, DEBT_PARTS, mode, preference);
+  const shareCounts = perShareCounts(ex, extractParts(facts, CON.sharesOut, mode, preference));
   const allE = Object.values(ex).flat() as any[];
   const source: Record<string, MetricSource> = {};
   for (const [key, rows] of Object.entries(ex)) {
@@ -793,8 +797,14 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
         ast = gv('assets', periodKey),
         ca = gv('currentAssets', periodKey),
         cl = gv('currentLiabilities', periodKey),
-        sh = gv('sharesOut', periodKey);
+        shares = shareCounts.get(periodKey),
+        sh = shares?.count;
       let value: any;
+      // Why a ratio has no number although its inputs are tagged: the cell shows n/m (F4, F11).
+      let nm: NotMeaningful | 'shareCount' | undefined;
+      const shareCountIssue = () => {
+        if (shares?.issue) nm = 'shareCount';
+      };
       switch (key) {
         case 'grossMargin':
           value = compatible('grossProfit', 'revenue') && gp != null && rev ? (gp / rev) * 100 : null;
@@ -808,19 +818,21 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
         case 'fcf':
           value = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
           break;
-        case 'roe':
-          value = compatible('netIncome', 'equity') && ni != null && eq ? (ni / eq) * 100 : null;
+        case 'roe': {
+          const roe = compatible('netIncome', 'equity') ? equityRatio(ni, eq) : { value: null };
+          value = roe.value == null ? null : roe.value * 100;
+          nm = roe.nm;
           break;
+        }
         case 'roa':
           value = compatible('netIncome', 'assets') && ni != null && ast ? (ni / ast) * 100 : null;
           break;
         case 'debtToEquity': {
           const currenciesMatch = compatible('longTermDebt', 'shortTermDebt', 'equity');
-          const debt = totalDebt((concept) => {
-            const row = debtParts[concept]?.find((part) => part._periodKey === periodKey);
-            return typeof row?.val === 'number' && row._currency === currency('equity') ? row.val : undefined;
-          });
-          value = currenciesMatch && debt && eq ? debt / eq : null;
+          const debt = debtAt(debtParts, periodKey, currency('equity'));
+          const ratio = currenciesMatch && debt ? equityRatio(debt, eq) : { value: null };
+          value = ratio.value;
+          nm = ratio.nm;
           break;
         }
         case 'currentRatio':
@@ -828,16 +840,18 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
           break;
         case 'revenuePerShare':
           value = rev != null && sh ? rev / sh : null;
+          if (rev != null) shareCountIssue();
           break;
         case 'fcfPerShare': {
           const fcf = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
           value = fcf != null && sh ? fcf / sh : null;
+          if (fcf != null) shareCountIssue();
           break;
         }
         default:
           value = null;
       }
-      return { label: gl(periodKey), value, periodKey };
+      return nm ? { label: gl(periodKey), value, periodKey, nm } : { label: gl(periodKey), value, periodKey };
     });
   };
 
@@ -858,6 +872,16 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
     periodKeys: pK,
     getLabel: gl,
   };
+}
+
+/** Text of a ratio cell that has no number because the ratio is not meaningful there; the tooltip says why. */
+function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language }) {
+  const why = t(`nm.${reason}`, lang);
+  return (
+    <span className="cursor-help underline decoration-dotted" title={why} aria-label={why}>
+      {t('nm', lang)}
+    </span>
+  );
 }
 
 /** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
@@ -1378,7 +1402,7 @@ function App() {
     }
   };
 
-  const hd = (s: any) => s && s.some((d: any) => d.value != null);
+  const hd = (s: any) => s && s.some((d: any) => d.value != null || d.nm);
 
   const hIC = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
@@ -2280,7 +2304,7 @@ function App() {
                                 }`}
                                 style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                               >
-                                {fV(d.value, m.unit, m.source)}
+                                {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : fV(d.value, m.unit, m.source)}
                                 {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
                               </td>
                             ))}
