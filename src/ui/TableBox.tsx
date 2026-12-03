@@ -1,15 +1,27 @@
 /// <reference lib="esnext" />
 // The sideways scrolling box of a statement table. It opens at its right end, where the newest periods are (UI review
 // U15), and goes there again when its columns change (another company, mode or currency); a scroll by the reader stays
-// until then. The columns keep the oldest first order. It is also bounded in height (U16): at most what the page's
-// scrolling part shows (`--main-h`, ui/App.tsx) less the room of a card's head, so the period row, sticky at its top
-// (ui/MetricTable.tsx), stays in view while the rows scroll; in the big view of ⤢ (outside that part) the window's height
+// until then. The columns keep the oldest first order. It is also bounded in height (U16): its card fits what the
+// page's scrolling part shows (`--main-h`, ui/App.tsx) with one gutter above it, the rest of the card measured
+// (app/box-max.ts), so the period row, sticky at its top (ui/MetricTable.tsx), stays in view while the rows scroll; in
+// the big view of ⤢ (outside that part) the window's height less 7 rem
 import * as React from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { BOX_MAX, boxMax } from '../app/box-max';
 import { endScrollLeft } from '../app/scroll-end';
 
-/** the tallest a table box gets: the scrolling part less a card's head and padding (7 rem), never under 16 rem */
-export const BOX_MAX = 'max(16rem, calc(var(--main-h, 100dvh) - 7rem))';
+/** the box's max-height for the card around it, measured; nothing in the big view of ⤢ (no scrolling part around it) */
+function fitHeight(el: HTMLElement): void {
+  const scroll = el.closest<HTMLElement>('[data-scroll]');
+  const card = el.closest<HTMLElement>('[data-card]');
+  if (!scroll || !card || !scroll.contains(card)) return;
+  const rest = card.getBoundingClientRect().height - el.getBoundingClientRect().height;
+  // the gutter above the first card: the top padding of the scrolling part's column (16 px, 24 px from lg)
+  const column = scroll.firstElementChild;
+  const gutter = column ? parseFloat(getComputedStyle(column).paddingTop) : 0;
+  const next = boxMax(rest, gutter);
+  if (el.style.maxHeight !== next) el.style.maxHeight = next;
+}
 
 export function TableBox({ columns, className, children }: { columns: string; className?: string; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -18,6 +30,19 @@ export function TableBox({ columns, className, children }: { columns: string; cl
     const el = box.current;
     if (el) el.scrollLeft = endScrollLeft(el.scrollWidth, el.clientWidth);
   }, [columns]);
+  // after every draw (the language changes the head and the "No data" line) and whenever the card changes size (a
+  // narrower window wraps its head); a new max-height changes only the box, so the measure settles at once
+  useLayoutEffect(() => {
+    if (box.current) fitHeight(box.current);
+  });
+  useEffect(() => {
+    const el = box.current;
+    const card = el?.closest<HTMLElement>('[data-card]');
+    if (!el || !card || typeof ResizeObserver === 'undefined') return undefined;
+    const seen = new ResizeObserver(() => fitHeight(el));
+    seen.observe(card);
+    return () => seen.disconnect();
+  }, []);
   return (
     <div ref={box} className={`overflow-auto ${className ?? ''}`} style={{ maxHeight: BOX_MAX }} data-table-box>
       {children}

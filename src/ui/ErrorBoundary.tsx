@@ -5,7 +5,8 @@
 // (SettingsResets, the same buttons). It clears when `resetKey` changes (another company, period, view or currency
 // choice): the children get their data as props on every mount and keep none of their own across it
 // (lessons-learned 2026-10-24-error-boundary-remount-state). `DrawFailed` is the same notice for a failure before the
-// drawing, while the company's facts are processed (ui/App.tsx)
+// drawing, while the company's facts are processed (ui/App.tsx). `onFail` tells the App when the notice replaces the
+// dashboard and when it is gone, so the status line does not say the company is on screen meanwhile (app/status.ts)
 // copied from accounts src/viewer/ui/ErrorBoundary.tsx, pattern error-handling (the notice split out as DrawFailed)
 import * as React from 'react';
 import { Component } from 'react';
@@ -13,7 +14,7 @@ import { t } from '../app/i18n';
 import { Banner } from './Banner';
 import { SettingsResets } from './SettingsResets';
 
-interface Props { resetKey: string; children: React.ReactNode }
+interface Props { resetKey: string; children: React.ReactNode; onFail?: (failed: boolean) => void }
 interface State { error: Error | null }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -25,10 +26,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown): void {
     console.error('fundamentals: the dashboard failed to draw', error);
+    this.props.onFail?.(true);
   }
 
   componentDidUpdate(prev: Props): void {
-    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });
+    if (this.state.error && prev.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+      this.props.onFail?.(false);
+    }
+  }
+
+  componentWillUnmount(): void {
+    if (this.state.error) this.props.onFail?.(false);
   }
 
   render(): React.ReactNode {
