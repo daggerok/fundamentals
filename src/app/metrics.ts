@@ -159,8 +159,12 @@ function annualRows(facts: any, concept: string): any[] {
   return out;
 }
 
-/** Net premiums earned of at least this share of the revenue of the same filing and year make an insurer. */
-export const INSURER_PREMIUM_SHARE = 0.25;
+/**
+ * Net premiums earned of at least this share of the revenue of the same filing and year make an insurer: MET 49% to 71%,
+ * PRU 42% to 77%, UNH 77% to 91%, KNSL and PLMR above 84% in the refreshed cache; CVS (at most 34%, a pharmacy and a
+ * PBM beside its insurer) and AMP (at most 19%) stay industrial.
+ */
+export const INSURER_PREMIUM_SHARE = 0.5;
 
 /**
  * An insurer by its net premiums earned (PremiumsEarnedNet, the cache has no SIC code): a full year whose premiums are

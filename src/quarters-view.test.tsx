@@ -97,7 +97,7 @@ test('the new rows carry their formula as the tooltip of their name (F15)', asyn
   await open('AAPL', 'T', 'Y');
   const tip = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('tbody td[data-tip]')).find((td) => td.textContent?.startsWith(label))?.title;
   expect(tip('EBITDA')).toBe('EBITDA = operating income + D&A');
-  expect(tip('Net Debt (cash only)')).toContain('Short-term investments are not in the data');
+  expect(tip('Net Debt')).toContain('short-term investments (ShortTermInvestments');
   expect(tip('DSO, days')).toContain('receivables / revenue x 365');
   expect(number(row('EBITDA').get('2026'))).toBe('171,486');
   expect(number(row('Revenue YoY').get('2026'))).toBe('15.1');

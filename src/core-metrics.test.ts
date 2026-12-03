@@ -60,11 +60,11 @@ describe.skipIf(!cached('AAPL'))('AAPL (September year end)', () => {
     expect(value(y('payoutFcf', '2026'))).toBeCloseTo(((15721 + 86390) / (145097 - 9041)) * 100, 6);
   });
 
-  test('net debt (cash only), net debt / EBITDA, working capital days and dilution of FY2026', () => {
+  test('net debt, net debt / EBITDA, working capital days and dilution of FY2026', () => {
     const y = company('AAPL', 'Y');
-    // total debt 80,111 - cash 36,305
-    expect(value(y('netDebt', '2026'))! / 1e6).toBeCloseTo(43806, 0);
-    expect(value(y('netDebtToEbitda', '2026'))).toBeCloseTo(43806 / 171486, 4);
+    // total debt 80,111 - cash 36,305 - current marketable securities 20,417 (43,806 before the refresh of P3-4)
+    expect(value(y('netDebt', '2026'))! / 1e6).toBeCloseTo(23389, 0);
+    expect(value(y('netDebtToEbitda', '2026'))).toBeCloseTo(23389 / 171486, 4);
     expect(value(y('dso', '2026'))).toBeCloseTo((43817 / 478834) * 365, 6);
     expect(value(y('dio', '2026'))).toBeCloseTo((14541 / 245232) * 365, 6);
     expect(value(y('dpo', '2026'))).toBeCloseTo((82252 / 245232) * 365, 6);
@@ -89,12 +89,15 @@ describe.skipIf(!cached('AAPL'))('AAPL (September year end)', () => {
 });
 
 describe.skipIf(!cached('MSFT'))('MSFT (June year end)', () => {
-  test('FY2026 and the interest coverage of FY2024 (the last year it tags interest expense)', () => {
+  test('FY2026, and the interest coverage of FY2024 (InterestExpense) and FY2025 and FY2026 (InterestExpenseNonoperating)', () => {
     const y = company('MSFT', 'Y');
     expect(value(y('revenueGrowth', '2026'))).toBeCloseTo((331839 / 281724 - 1) * 100, 6);
     expect(value(y('ebitda', '2026'))! / 1e6).toBeCloseTo(155237 + 39000, 0);
     expect(value(y('interestCoverage', '2024'))).toBeCloseTo(109433 / 2935, 2);
-    expect(y('interestCoverage', '2026')).toEqual({ value: null });
+    expect(value(y('interestCoverage', '2025'))).toBeCloseTo(128528 / 2385, 2);
+    expect(value(y('interestCoverage', '2026'))).toBeCloseTo(155237 / 3051, 2);
+    // cash 20,935 and short-term investments 55,908 are more than the debt
+    expect(value(y('netDebt', '2026'))! / 1e6).toBeCloseTo(-36549, 0);
     expect(value(y('dpo', '2026'))).toBeCloseTo((42416 / 106374) * 365, 6);
     // 343,479 to 442,387
     expect(value(y('roe', '2026'))).toBeCloseTo((133749 / ((343479 + 442387) / 2)) * 100, 6);
@@ -151,5 +154,38 @@ describe('n/m and empty cells', () => {
 
   test.skipIf(!cached('IDR'))('IDR (a miner with a negative NoninterestIncome in a few 10-Qs) is no bank', () => {
     expect(company('IDR', 'Y')('ebitda', '2025').nm).toBeUndefined();
+  });
+});
+
+describe('the second refresh (P3-4): short-term investments, interest expense aliases, insurers', () => {
+  test.skipIf(!cached('AAPL'))('AAPL tags no interest expense alias after FY2023, so its coverage stays empty there', () => {
+    const y = company('AAPL', 'Y');
+    expect(value(y('interestCoverage', '2023'))).toBeCloseTo(114301 / 3933, 2);
+    expect(y('interestCoverage', '2026')).toEqual({ value: null });
+  });
+
+  const INDUSTRIAL = ['ebitda', 'interestCoverage', 'fcfMargin', 'cashConversion', 'fcfAfterSbc', 'payoutFcf', 'netDebt', 'netDebtToEbitda', 'dso', 'dio', 'dpo'];
+  for (const ticker of ['MET', 'PRU', 'UNH', 'KNSL', 'PLMR']) {
+    test.skipIf(!cached(ticker))(`${ticker}: net premiums earned make an insurer, the industrial ratios are n/m in Y and Q mode, TTM included`, () => {
+      for (const [mode, label] of [['Y', '2025'], ['Q', 'TTM']] as const) {
+        const c = company(ticker, mode);
+        for (const key of INDUSTRIAL) {
+          const cell = c(key, label);
+          expect(cell.nm === 'insurer' || (cell.value == null && !cell.nm)).toBe(true);
+        }
+        expect(c('ebitda', label).nm ?? c('dso', label).nm).toBe('insurer');
+      }
+    });
+  }
+
+  test.skipIf(!cached('MET') || !cached('PRU'))('MET and PRU keep ROE (avg): 12.1% and 12.6% (TTM)', () => {
+    expect(value(company('MET', 'Y')('roe', '2025'))).toBeCloseTo(12.1, 1);
+    expect(value(company('PRU', 'Q')('roe', 'TTM'))).toBeCloseTo(12.58, 2);
+  });
+
+  test.skipIf(!cached('CVS'))('CVS (premiums at most 34% of revenue, a pharmacy and a PBM beside its insurer) stays industrial', () => {
+    const y = company('CVS', 'Y');
+    expect(value(y('ebitda', '2025'))! / 1e6).toBeCloseTo(9266, 0);
+    expect(value(y('dio', '2025'))).toBeCloseTo(31.76, 2);
   });
 });

@@ -253,6 +253,19 @@ describe('interest expense aliases only fill a period InterestExpense leaves emp
   });
 });
 
+describe('a fact that ends after its filing does not move the period of that filing (P3-4 refresh)', () => {
+  test('PTC 2023 Q2, LMT 2010 Q2 and FDS 2012 Q3 keep their balance sheet columns', () => {
+    const ptc = rows('PTC', 'Q');
+    const lmt = rows('LMT', 'Q');
+    const fds = rows('FDS', 'Q');
+    if (!ptc || !lmt || !fds) return;
+    // PTC's 10-Q of March 2023 (filed 2023-05-03) also tags InterestExpenseDebt for April to June 2023
+    expect(at(ptc.assets, '2023-03-31')?.val).toBe(6299620000);
+    expect(at(lmt.assets, '2010-06-27')?.val).toBe(36239000000);
+    expect(at(fds.assets, '2012-05-31')?.val).toBe(694519000);
+  });
+});
+
 describe('D&A takes the widest tag first (F13)', () => {
   test('IDR FY2025 and SCHW FY2017 include amortization', () => {
     const idr = rows('IDR');
