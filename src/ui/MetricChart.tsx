@@ -6,7 +6,8 @@
 // sit by their period on a time axis, so missing years stay a gap (JPM share buybacks), the value axis runs from zero
 // on 1, 2, 5 steps and a series that changes sign gets a zero line with the area filled toward it (app/chart-scale.ts)
 // adapted from accounts src/viewer/ui/LineChart.tsx, pattern charts (no morph between periods; the axis and the period
-// labels stay fundamentals' own, accounts labels the lowest, middle and highest values)
+// labels stay fundamentals' own, accounts labels the lowest, middle and highest values). The viewBox lets a printed page
+// narrower than the screen scale the drawing down instead of cutting it (index.css print view)
 import * as React from 'react';
 import { useState } from 'react';
 import { latestChange } from '../app/chart-head';
@@ -118,7 +119,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width }: {
       <div className="relative">
         {/* a vertical swipe over the chart scrolls the page on a phone (touch-pan-y, accounts); a sideways finger moves
             the crosshair, and when the browser takes the swipe for the page it cancels the pointer */}
-        <svg width={W} height={H} role="img" aria-label={name} className="block max-w-full touch-pan-y select-none"
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="block max-w-full touch-pan-y select-none"
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
           {yLabels.map((tick) => (
             <g key={tick.v}>

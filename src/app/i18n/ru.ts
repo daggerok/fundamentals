@@ -274,4 +274,18 @@ export const RU: Record<string, string> = {
   'Dark theme. Click: system theme': 'Тёмная тема. Нажми: системная тема',
   'System theme, now dark. Click: light theme': 'Системная тема, сейчас тёмная. Нажми: светлая тема',
   'System theme, now light. Click: light theme': 'Системная тема, сейчас светлая. Нажми: светлая тема',
+  // ui/SectionExport.tsx, ui/MetricTable.tsx (CSV export and the print view)
+  'Period end': 'Конец периода',
+  Notes: 'Примечания',
+  '{cur} per share': '{cur} на акцию',
+  millions: 'млн',
+  days: 'дни',
+  Copied: 'Скопировано',
+  'Not copied': 'Не скопировано',
+  Export: 'Экспорт',
+  'The table of this section as CSV, in the clipboard or as a file': 'Таблица этого раздела в CSV: в буфер обмена или файлом',
+  'Copy CSV to the clipboard': 'Скопировать CSV в буфер обмена',
+  'One line per period, to paste into a spreadsheet': 'Строка на период, чтобы вставить в таблицу',
+  'Save as a CSV file': 'Сохранить файлом CSV',
+  'Printed: the newest {n} of {total} periods; the CSV export has all of them': 'Напечатаны последние {n} из {total} периодов; в экспорте CSV есть все',
 };
