@@ -53,6 +53,12 @@ export type ExtractOptions = {
    * PAGS tag capital expenditure as a negative payment, and FCF = OCF - CapEx then added it.
    */
   absolute?: boolean;
+  /**
+   * Concepts of `keys` that only fill a period the other concepts leave empty, reported or derived.
+   * Without it a reported fact of a later alias beats a derived quarter of an earlier one: TXN
+   * 2021 Q2 CapEx was PaymentsToAcquireProductiveAssets 900 (a fab purchase) instead of 386.
+   */
+  fallbackOnly?: string[];
 };
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
@@ -518,6 +524,16 @@ export function extractMetric(
   preference: CurrencyPreference = {},
   options: ExtractOptions = {},
 ): ExtractedFact[] {
+  const fallbackOnly = (options.fallbackOnly || []).filter((concept) => keys.includes(concept));
+  if (fallbackOnly.length) {
+    const main = keys.filter((concept) => !fallbackOnly.includes(concept));
+    const rest = { ...options, fallbackOnly: undefined };
+    const first = extractMetric(facts, main, mode, preference, rest);
+    const fill = extractMetric(facts, fallbackOnly, mode, preference, rest);
+    const have = new Set(first.map((row) => row._periodKey));
+    const currency = first[0]?._currency;
+    return [...first, ...fill.filter((row) => !have.has(row._periodKey) && (!first.length || row._currency === currency))];
+  }
   const candidates: UnitCandidate[] = [];
   for (const [taxonomyName, taxonomy] of taxonomyEntries(facts)) {
     for (const concept of keys) {
@@ -795,8 +811,31 @@ function amountIn(row: ExtractedFact | undefined, currency: string | null): numb
   return row && typeof row.val === 'number' && row._currency === currency ? row.val : undefined;
 }
 
+/**
+ * The sign most filings give a fact for its own dates. A later filing that repeats the amount with
+ * the opposite sign is outvoted: FCX tags FY2014 minority interest 523 in two 10-Ks and -523 in the
+ * third, the newest, which made ProfitLoss minus it -222 instead of -1,268. A tie keeps the newest
+ * filing's sign; derived quarters are left as they are.
+ */
+export function withSignConsensus(rows: ExtractedFact[], facts: any): ExtractedFact[] {
+  return rows.map((row) => {
+    if (row._derived || typeof row.val !== 'number' || row.val === 0) return row;
+    const all = normalizeFacts(facts)?.[row._taxonomy]?.[row._concept]?.units?.[row._secUnit];
+    if (!Array.isArray(all)) return row;
+    const same = all.filter(
+      (other: any) => other?.start === row.start && other?.end === row.end && typeof other.val === 'number' && Math.abs(other.val) === Math.abs(row.val),
+    );
+    const negative = same.filter((other: any) => other.val < 0).length;
+    const positive = same.length - negative;
+    const flip = row.val < 0 ? positive > negative : negative > positive;
+    return flip ? { ...row, val: -row.val } : row;
+  });
+}
+
 /** The net income concept that is attributable to the parent as tagged. */
 const PARENT_NET_INCOME = 'NetIncomeLoss';
+/** Net income after preferred dividends: the parent's net income is never below it. */
+const AVAILABLE_TO_COMMON = 'NetIncomeLossAvailableToCommonStockholdersBasic';
 
 /**
  * Net income attributable to the parent where NetIncomeLoss is not tagged: ProfitLoss (which
@@ -805,6 +844,11 @@ const PARENT_NET_INCOME = 'NetIncomeLoss';
  * preferred dividends: OXY FY2024 2,364) and a bare ProfitLoss. Without the minority interest tag
  * the row stays as extracted: ProfitLoss alone overstates filers with large minority interests
  * (IBKR FY2025 4,357 vs 984, FCX FY2025 4,152 vs 2,204), so "available to common" keeps its place.
+ * Some filers flip the sign of the minority interest from one 10-K to the next (FCX FY2017 278 in
+ * one, -278 in two others). Next to "available to common" the sign is therefore chosen by the
+ * identity parent >= common: of ProfitLoss minus and plus the minority interest, the smallest
+ * value that is not below "available to common" (FCX FY2017 1,817, not 2,373; OXY FY2024 3,056 for
+ * 2,364 to common). When neither is, the row stays as extracted.
  */
 export function withParentNetIncome(
   netIncome: ExtractedFact[],
@@ -819,9 +863,16 @@ export function withParentNetIncome(
     const all = amountIn(whole, row._currency);
     const minorityShare = amountIn(minority.get(row._periodKey), row._currency);
     if (!whole || all === undefined || minorityShare === undefined) return row;
+    let val = all - minorityShare;
+    if (row._concept === AVAILABLE_TO_COMMON && typeof row.val === 'number') {
+      const common = row.val;
+      const above = [all - minorityShare, all + minorityShare].filter((value) => value >= common).sort((a, b) => a - b);
+      if (!above.length) return row;
+      val = above[0];
+    }
     return {
       ...whole,
-      val: all - minorityShare,
+      val,
       _periodLabel: row._periodLabel,
       _fiscal: row._fiscal,
       _concept: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest',
@@ -921,7 +972,8 @@ function sameAmount(a: number | undefined, b: number | undefined): boolean {
  * noncurrent part when neither LongTermDebtNoncurrent nor LongTermDebt is tagged, and
  * LongTermDebtAndCapitalLeaseObligationsCurrent the current maturities when LongTermDebtCurrent is not.
  * Then DebtLongtermAndShorttermCombinedAmount is the whole debt, and last the note lines REITs tag
- * (O: NotesPayable or SeniorNotes or UnsecuredDebt, plus SecuredDebt, LineOfCredit) + short-term borrowings.
+ * (O: NotesPayable or SeniorNotes or UnsecuredDebt, plus SecuredDebt, LineOfCredit) + short-term borrowings,
+ * only when one of the notes is tagged.
  * Without any long-term part the total is unknown, not the current part alone: CVX FY2024 tags
  * only DebtCurrent and JPM only ShortTermBorrowings, which gave Debt/Equity 0.08x and 0.18x.
  */
@@ -943,12 +995,13 @@ export function totalDebt(part: (concept: string) => number | undefined): number
   else if (borrowingsIfrs !== undefined) debt = borrowingsIfrs + borrowings;
   else if (combined !== undefined) debt = combined;
   else {
+    // The notes are the long-term part: SecuredDebt or LineOfCredit alone is a fraction of the debt
+    // (MET FY2025 tags 352 secured debt next to 355 short-term borrowings, its senior notes elsewhere)
+    const notes = part('NotesPayable') ?? part('SeniorNotes') ?? part('UnsecuredDebt');
+    if (notes === undefined) return null;
     const lineOfCredit = part('LineOfCredit');
-    const notes = [part('NotesPayable') ?? part('SeniorNotes') ?? part('UnsecuredDebt'), part('SecuredDebt'), lineOfCredit];
-    const tagged = notes.filter((value): value is number => value !== undefined);
-    if (!tagged.length) return null;
     if (sameAmount(borrowings, lineOfCredit)) borrowings = 0;
-    debt = tagged.reduce((sum, value) => sum + value, 0) + borrowings;
+    debt = notes + (part('SecuredDebt') ?? 0) + (lineOfCredit ?? 0) + borrowings;
   }
   return debt || null;
 }

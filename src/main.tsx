@@ -822,7 +822,7 @@ function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
           break;
         case 'debtToEquity': {
           const currenciesMatch = compatible('longTermDebt', 'shortTermDebt', 'equity');
-          const debt = debtAt(debtParts, periodKey, currency('equity'));
+          const debt = debtAt(debtParts, periodKey, currency('equity'), ticker);
           const ratio = currenciesMatch && debt ? equityRatio(debt, eq) : { value: null };
           value = ratio.value;
           nm = ratio.nm;

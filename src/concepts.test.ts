@@ -107,14 +107,14 @@ describe('revenue: Revenues of the newest filing is the total, else its largest 
 });
 
 describe('revenue below net income or gross profit hides revenue-based ratios (F2)', () => {
-  test('banks that tag only fee revenue: TBBK FY2025, HBAN FY2022, RF FY2021', () => {
-    for (const [ticker, end] of [['TBBK', '2025-12-31'], ['HBAN', '2022-12-31'], ['RF', '2021-12-31']]) {
+  test('banks that tag only fee revenue: TBBK FY2025, HBAN FY2022, RF FY2021 get net interest + noninterest income instead', () => {
+    // fee revenue under the contract tag was 141.1, 1,318 and 104, below net income
+    for (const [ticker, end, total] of [['TBBK', '2025-12-31', 703844000], ['HBAN', '2022-12-31', 7254000000], ['RF', '2021-12-31', 6438000000]] as const) {
       const company = rows(ticker);
       if (!company) continue;
-      const revenue = at(company.revenue, end).val;
-      const netIncome = at(company.netIncome, end).val;
-      expect(revenue).toBeLessThan(netIncome);
-      expect(revenueCheck(revenue, netIncome, at(company.grossProfit, end)?.val)).toBe('belowNetIncome');
+      const revenue = at(company.revenue, end);
+      expect(revenue).toMatchObject({ val: total, _concept: 'InterestIncomeExpenseNet + NoninterestIncome', _derived: true });
+      expect(revenueCheck(revenue.val, at(company.netIncome, end).val, at(company.grossProfit, end)?.val)).toBeNull();
     }
   });
 
@@ -142,7 +142,8 @@ describe('net income stays attributable to the parent (F3)', () => {
     const fcx = rows('FCX');
     const ibkr = rows('IBKR');
     if (!fcx || !ibkr) return;
-    expect(at(fcx.netIncome, '2025-12-31')).toMatchObject({ val: 2204000000, _concept: 'NetIncomeLossAvailableToCommonStockholdersBasic' });
+    // ProfitLoss minus the minority interest gives the same attributable amount
+    expect(at(fcx.netIncome, '2025-12-31')).toMatchObject({ val: 2204000000, _concept: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest' });
     expect(at(ibkr.netIncome, '2025-12-31').val).toBe(984000000); // ProfitLoss 4,357
   });
 
@@ -186,8 +187,8 @@ describe('D&A takes the widest tag first (F13)', () => {
     expect(at(schw.depreciation, '2017-12-31').val).toBe(269000000); // Depreciation 232
   });
 
-  test('AAPL and MSFT D&A is unchanged', () => {
-    for (const ticker of ['AAPL', 'MSFT']) {
+  test('AAPL D&A is unchanged', () => {
+    for (const ticker of ['AAPL']) {
       const facts = load(ticker);
       if (!facts) continue;
       const now = extractRows(facts, 'Y', {}, ticker).depreciation;
@@ -208,7 +209,7 @@ function balance(ticker: string, mode: DataMode = 'Y') {
   const counts = perShareCounts(company, extractParts(facts, CON.sharesOut, mode, preference));
   const currency = company.equity[0]?._currency ?? null;
   const val = (key: string, periodKey: string) => at(company[key], periodKey)?.val;
-  const debt = (periodKey: string) => debtAt(debtParts, periodKey, currency);
+  const debt = (periodKey: string) => debtAt(debtParts, periodKey, currency, ticker);
   return {
     company,
     debt,
@@ -261,9 +262,9 @@ describe('total debt: no double count, no current part alone (F5)', () => {
     const cvx = balance('CVX');
     const jpm = balance('JPM');
     if (!cvx || !jpm) return;
-    expect(cvx.debt('2024-12-31')).toBeNull(); // was DebtCurrent 12,656 alone, Debt/Equity 0.08x
+    // CVX got its long-term part with the cache refresh, see 'values fixed by the refreshed cache'
     expect(jpm.debt('2025-12-31')).toBeNull(); // was ShortTermBorrowings 64,776 alone, Debt/Equity 0.18x
-    expect(cvx.debtToEquity('2024-12-31')).toEqual({ value: null });
+    expect(jpm.debtToEquity('2025-12-31')).toEqual({ value: null });
   });
 
   test('AAPL 2021 Q3: commercial paper 8,000 next to 8,039 current term debt is real debt, both count', () => {
@@ -382,16 +383,102 @@ describe('CapEx is the paid amount: negative tags are taken as their absolute va
     expect(at(d.capex, '2010-09-30').val).toBe(855000000); // was -4,163M: the 9-month total was tagged negative
   });
 
-  test('AAPL and MSFT CapEx is unchanged', () => {
+  test('AAPL and MSFT CapEx is unchanged where it was tagged before', () => {
     for (const ticker of ['AAPL', 'MSFT']) {
       const facts = load(ticker);
       if (!facts) continue;
       for (const mode of ['Y', 'Q'] as DataMode[]) {
         const now = extractRows(facts, mode, {}, ticker).capex;
         const before = extractMetric(facts, ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsForCapitalImprovements', 'PurchaseOfPropertyPlantAndEquipment', 'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities'], mode);
-        expect(now.length).toBeGreaterThan(5);
-        expect(now.map((row) => row.val)).toEqual(before.map((row) => row.val));
+        expect(before.length).toBeGreaterThan(5);
+        expect(before.map((row) => at(now, row._periodKey)?.val)).toEqual(before.map((row) => row.val));
       }
     }
+  });
+});
+
+describe('values fixed by the refreshed cache (P3-1)', () => {
+  test('net income attributable to the parent: OXY FY2024, AVGO FY2020, FCX FY2014 (F3)', () => {
+    const oxy = rows('OXY');
+    const avgo = rows('AVGO');
+    const fcx = rows('FCX');
+    if (!oxy || !avgo || !fcx) return;
+    // ProfitLoss 3,078 - minority interest 22; "available to common" 2,364 after preferred dividends
+    expect(at(oxy.netIncome, '2024-12-31')).toMatchObject({ val: 3056000000, _concept: 'ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest' });
+    expect(at(avgo.netIncome, '2020-11-01').val).toBe(2960000000); // was 2,663 to common
+    // FCX FY2014: ProfitLoss -745 - 523; the newest 10-K tags the minority interest -523, two older ones 523
+    expect(at(fcx.netIncome, '2014-12-31').val).toBe(-1268000000);
+    // FCX FY2017: the sign flips the other way (278 once, -278 twice); parent >= common keeps 1,817, not 2,373
+    expect(at(fcx.netIncome, '2017-12-31').val).toBe(1817000000);
+  });
+
+  test('IBKR, MC and MA keep the net income they showed before', () => {
+    const ibkr = rows('IBKR');
+    const mc = rows('MC');
+    const ma = rows('MA');
+    if (!ibkr || !mc || !ma) return;
+    expect(at(ibkr.netIncome, '2025-12-31').val).toBe(984000000);
+    expect(at(mc.netIncome, '2025-12-31').val).toBe(233037000);
+    // MA: ProfitLoss 6,411 is the reported net income; its -73 minority interest tag is not subtracted
+    expect(at(ma.netIncome, '2020-12-31')).toMatchObject({ val: 6411000000, _concept: 'ProfitLoss' });
+  });
+
+  test('bank revenue is present and above net income: JPM, WFC, GS, MS, RF FY2025 (F2)', () => {
+    const expected: Array<[string, number, string]> = [
+      ['JPM', 182447000000, 'Revenues'],
+      ['WFC', 83699000000, 'RevenuesNetOfInterestExpense'],
+      ['GS', 58283000000, 'RevenuesNetOfInterestExpense'],
+      ['MS', 70645000000, 'RevenuesNetOfInterestExpense'],
+      ['RF', 7526000000, 'InterestIncomeExpenseNet + NoninterestIncome'],
+    ];
+    for (const [ticker, total, concept] of expected) {
+      const company = rows(ticker);
+      if (!company) continue;
+      expect(at(company.revenue, '2025-12-31')).toMatchObject({ val: total, _concept: concept });
+      expect(total).toBeGreaterThan(at(company.netIncome, '2025-12-31').val);
+    }
+  });
+
+  test('total debt: CVX and KO get their long-term part, a secured line alone is no total (F5)', () => {
+    const cvx = balance('CVX');
+    const ko = balance('KO');
+    const met = balance('MET');
+    const o = balance('O');
+    if (!cvx || !ko || !met || !o) return;
+    // CVX FY2024: LongTermDebtAndCapitalLeaseObligations 20,135 + short-term debt 4,406 = the 10-K's 24,541
+    expect(cvx.debt('2024-12-31')).toBe(24541000000);
+    // FY2017: 38,669 instead of 48,669, which counted the 10,000 reclassified to long-term twice
+    expect(cvx.debt('2017-12-31')).toBe(38669000000);
+    expect(ko.debt('2025-12-31')).toBe(45436000000); // 42,119 + 1,822 current + 1,495 commercial paper
+    expect(met.debt('2025-12-31')).toBeNull(); // only SecuredDebt 352 + ShortTermBorrowings 355 are tagged
+    expect(o.debt('2025-12-31')).toBe(25586508000); // notes 25,031.9 + mortgages 37.8 + commercial paper 516.8
+  });
+
+  test('D&A: AMD FY2025 Depreciation 521 + amortization of intangibles 2,300; MSFT FY2024 15,200 + 4,800 (F13)', () => {
+    const amd = rows('AMD');
+    const msft = rows('MSFT');
+    if (!amd || !msft) return;
+    expect(at(amd.depreciation, '2025-12-27')).toMatchObject({ val: 2821000000, _concept: 'Depreciation + AmortizationOfIntangibleAssets', _derived: true });
+    expect(at(msft.depreciation, '2024-06-30').val).toBe(20000000000);
+  });
+
+  test('CapEx from PaymentsToAcquireProductiveAssets where nothing else is tagged: AMZN, NVDA, AAPL FY2012 (F14)', () => {
+    const amzn = rows('AMZN');
+    const nvda = rows('NVDA');
+    const aapl = rows('AAPL');
+    const txn = rows('TXN', 'Q');
+    if (!amzn || !nvda || !aapl || !txn) return;
+    expect(at(amzn.capex, '2025-12-31')).toMatchObject({ val: 131819000000, _concept: 'PaymentsToAcquireProductiveAssets' });
+    expect(at(nvda.capex, '2026-01-25').val).toBe(6042000000);
+    expect(at(aapl.capex, '2012-09-29').val).toBe(8295000000);
+    // a reported fallback quarter does not replace a derived quarter of the first concept (900 was a fab purchase)
+    expect(at(txn.capex, '2021-06-30')).toMatchObject({ val: 386000000, _concept: 'PaymentsToAcquirePropertyPlantAndEquipment' });
+  });
+
+  test('EPS: EarningsPerShareBasicAndDiluted fills both rows (BE FY2018) (F12)', () => {
+    const be = rows('BE');
+    if (!be) return;
+    expect(at(be.epsDiluted, '2018-12-31')).toMatchObject({ val: -5.14, _concept: 'EarningsPerShareBasicAndDiluted' });
+    expect(at(be.epsBasic, '2018-12-31').val).toBe(-5.14);
   });
 });

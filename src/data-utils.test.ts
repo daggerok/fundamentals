@@ -16,6 +16,7 @@ import {
   withBankRevenue,
   withGrossProfitFallback,
   withParentNetIncome,
+  withSignConsensus,
 } from './data-utils';
 
 function loadFixture(name: string): any | null {
@@ -638,8 +639,10 @@ describe('total debt (values in $M from the cache)', () => {
     expect(totalDebt(parts({ NotesPayable: 300, SeniorNotes: 280, SecuredDebt: 40, LineOfCredit: 10, CommercialPaper: 5 }))).toBe(355);
     expect(totalDebt(parts({ SeniorNotes: 280, UnsecuredDebt: 290 }))).toBe(280);
     // a revolver tagged as both LineOfCredit and ShortTermBorrowings counts once
-    expect(totalDebt(parts({ LineOfCredit: 50, ShortTermBorrowings: 50 }))).toBe(50);
-    expect(totalDebt(parts({ SecuredDebt: 0 }))).toBeNull();
+    expect(totalDebt(parts({ SeniorNotes: 300, LineOfCredit: 50, ShortTermBorrowings: 50 }))).toBe(350);
+    // without the notes the secured debt or the line of credit alone is no total (MET FY2025)
+    expect(totalDebt(parts({ SecuredDebt: 352, ShortTermBorrowings: 355 }))).toBeNull();
+    expect(totalDebt(parts({ LineOfCredit: 50 }))).toBeNull();
   });
 });
 
@@ -844,6 +847,11 @@ describe('rules on top of the concept order, each a no-op without its part (cach
     expect(out[2]).toBe(netIncome[2]); // NetIncomeLoss is attributable to the parent as tagged
     expect(out[3]).toBe(netIncome[3]); // no minority interest tag: unchanged
     expect(withParentNetIncome(netIncome, profitLoss, [])).toEqual(netIncome);
+    // FCX FY2017: the newest 10-K flips the minority interest sign; parent >= common picks 2,095 - 278
+    const fcx = [fact('2017-12-31', 1817, 'NetIncomeLossAvailableToCommonStockholdersBasic')];
+    expect(withParentNetIncome(fcx, [fact('2017-12-31', 2095, 'ProfitLoss')], [fact('2017-12-31', -278, 'NetIncomeLossAttributableToNoncontrollingInterest')])[0].val).toBe(1817);
+    // neither candidate reaches "available to common": the tags do not fit together, the row stays
+    expect(withParentNetIncome(fcx, [fact('2017-12-31', 1700, 'ProfitLoss')], [fact('2017-12-31', 50, 'NetIncomeLossAttributableToNoncontrollingInterest')])[0]).toBe(fcx[0]);
     // a minority interest in another currency does not count
     expect(withParentNetIncome(netIncome, profitLoss, [{ ...minority[0], _currency: 'EUR' }])[0]).toBe(netIncome[0]);
   });
@@ -901,5 +909,18 @@ describe('rules on top of the concept order, each a no-op without its part (cach
     expect(value(absolute, '2010-09-30')).toBe(150);
     expect(value(absolute, '2010-12-31|FY')).toBe(560);
     expect(value(extractMetric(facts, keys, 'Y', {}, { absolute: true }), '2010-12-31')).toBe(560);
+  });
+});
+
+describe('sign consensus of one fact across filings', () => {
+  test('FCX FY2014 minority interest: 523 in two 10-Ks, -523 in the newest, so 523', () => {
+    const units = (vals: number[]) => ({
+      'us-gaap': { NetIncomeLossAttributableToNoncontrollingInterest: { units: { USD: vals.map((val, i) => ({ start: '2014-01-01', end: '2014-12-31', val, form: '10-K', filed: `201${5 + i}-02-27`, accn: `a${i}`, fy: 2015 + i, fp: 'FY' })) } } },
+    });
+    const row = (val: number) => ({ _periodKey: '2014-12-31', _periodLabel: '2014', _fiscal: null, _derived: false, _taxonomy: 'us-gaap', _concept: 'NetIncomeLossAttributableToNoncontrollingInterest', _secUnit: 'USD', _currency: 'USD', start: '2014-01-01', end: '2014-12-31', val }) as any;
+    expect(withSignConsensus([row(-523)], units([523, 523, -523]))[0].val).toBe(523);
+    expect(withSignConsensus([row(-73)], units([-73, -73, -73]))[0].val).toBe(-73);
+    expect(withSignConsensus([row(-5)], units([5, -5]))[0].val).toBe(-5); // a tie keeps the newest filing
+    expect(withSignConsensus([{ ...row(-523), _derived: true }], units([523, 523, -523]))[0].val).toBe(-523);
   });
 });
