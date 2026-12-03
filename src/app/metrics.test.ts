@@ -138,7 +138,7 @@ describe('insurers (F17)', () => {
     'us-gaap': { PremiumsEarnedNet: { units: { USD: premiums } }, Revenues: { units: { USD: revenue } }, ...extra },
   });
 
-  test('net premiums earned of at least a quarter of the revenue of the same filing make an insurer (MET, PRU)', () => {
+  test('net premiums earned of at least half of the revenue of the same filing make an insurer (MET, PRU)', () => {
     expect(isInsurerFacts(facts([year('a', 45_000)], [year('a', 70_000)]), REVENUE)).toBe(true);
     expect(isInsurerFacts(facts([year('a', 45_000)]), REVENUE)).toBe(true);
     expect(financialKind(facts([year('a', 45_000)], [year('a', 70_000)]), REVENUE)).toBe('insurer');

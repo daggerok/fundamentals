@@ -247,6 +247,10 @@ function filingIndex(facts: any): FilingIndex {
           const id = filingId(row);
           const days = durationDays(row);
           if (isQuarterlyFiling(row)) quarterly = true;
+          // a period that ends after the filing was filed is a forward figure, not the period it reports: PTC tags
+          // InterestExpenseDebt for April to June 2023 in its 10-Q of March 2023 (filed 2023-05-03), which moved that
+          // filing to June and emptied the balance sheet column of 2023 Q2
+          if (row.filed && end > String(row.filed)) continue;
           if (days == null) {
             later(instantEnd, id, end);
             continue;
