@@ -8,6 +8,7 @@ import {
   type ExtractOptions,
   extractMetric,
   impliedShares,
+  isQuarterLong,
   type PerShareCount,
   perShareCount,
   type ShareCheck,
@@ -250,10 +251,53 @@ export function metricOptions(key: string, ticker?: string | null): ExtractOptio
 }
 
 /**
+ * Weighted share counts a Q4 EPS divides by, one kind per EPS row like the EPS rows themselves: the
+ * cache keeps no basic weighted count of its own, only the one that serves both kinds.
+ */
+export const Q4_EPS_SHARES: Record<'epsDiluted' | 'epsBasic', string[]> = {
+  epsDiluted: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted'],
+  epsBasic: ['WeightedAverageNumberOfShareOutstandingBasicAndDiluted'],
+};
+
+/**
+ * Q mode: EPS of a Q4 column no filing reports, as Q4 net income (reported or derived) over the Q4
+ * weighted share count an annual filing reports for the same 13 weeks, marked derived. Without that
+ * count the cell stays empty: the full-year EPS minus the nine-month EPS is not the Q4 EPS (the share
+ * count of each period differs). A Q4 column is a quarter key whose fiscal year `${key}|FY` is a column too.
+ */
+export function withQ4Eps(eps: ExtractedFact[], netIncome: ExtractedFact[], weighted: ExtractedFact[]): ExtractedFact[] {
+  const have = new Set(eps.map((row) => row._periodKey));
+  const years = new Set(netIncome.map((row) => row._periodKey).filter((key) => key.endsWith('|FY')));
+  const shares = new Map(weighted.map((row) => [row._periodKey, row]));
+  const currency = eps[0]?._currency;
+  const added = netIncome.flatMap((ni): ExtractedFact[] => {
+    const key = ni._periodKey;
+    if (have.has(key) || !years.has(`${key}|FY`) || typeof ni.val !== 'number') return [];
+    if (eps.length && ni._currency !== currency) return [];
+    const count = shares.get(key);
+    if (!count || typeof count.val !== 'number' || count.val <= 0 || !isQuarterLong(count)) return [];
+    return [
+      {
+        ...ni,
+        val: ni.val / count.val,
+        _secUnit: `${ni._secUnit}/shares`,
+        _concept: `${ni._concept} / ${count._concept}`,
+        _derived: true,
+        _derivedFrom: {
+          netIncome: { start: ni.start, end: ni.end, accn: ni.accn },
+          shares: { start: count.start, end: count.end, accn: count.accn },
+        },
+      },
+    ];
+  });
+  return [...eps, ...added];
+}
+
+/**
  * Every dashboard row of one company. Rules on top of the concept order, each a no-op when its
  * part is not tagged: net income attributable to the parent from ProfitLoss minus minority
  * interest, bank revenue from net interest and noninterest income, D&A from depreciation plus
- * amortization, and gross profit as revenue minus cost.
+ * amortization, gross profit as revenue minus cost, and in Q mode the Q4 EPS (withQ4Eps).
  */
 export function extractRows(
   facts: any,
@@ -273,6 +317,11 @@ export function extractRows(
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
   rows.depreciation = withAmortization(rows.depreciation, part('amortization'));
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
+  if (mode === 'Q') {
+    for (const key of ['epsDiluted', 'epsBasic'] as const) {
+      rows[key] = withQ4Eps(rows[key], rows.netIncome, extractMetric(facts, Q4_EPS_SHARES[key], mode, preference));
+    }
+  }
   return rows;
 }
 

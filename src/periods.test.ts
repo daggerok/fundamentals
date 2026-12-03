@@ -131,11 +131,13 @@ describe('a 10-K is annual whatever fp it carries (F8)', () => {
     expect(chtr.at('equity', '2017-12-31')).toMatchObject({ val: 39084000000, _concept: 'StockholdersEquity' });
   });
 
-  test("the 13-week Q4 duration inside such a 10-K is still not a quarter column", () => {
+  test('the 13-week Q4 duration inside such a 10-K is the reported Q4 column, next to the annual one (F10)', () => {
     const q = table('CHTR', 'Q');
     if (!q) return;
-    expect(q.labels.has('2017-12-31|FY')).toBe(true);
-    expect(q.labels.has('2017-12-31')).toBe(false);
+    expect(q.labels.get('2017-12-31|FY')).toBe('2017 FY');
+    expect(q.labels.get('2017-12-31')).toBe('2017 Q4');
+    expect(q.at('revenue', '2017-12-31')).toMatchObject({ val: 10602000000, _derived: false });
+    expect(q.at('revenue', '2017-12-31|FY')?.val).toBe(41581000000);
   });
 
   test('hand-made: a 10-K row with fp Q4 makes an annual column, a 10-Q row with fp FY does not', () => {

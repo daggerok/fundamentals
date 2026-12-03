@@ -1,0 +1,239 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { extractRows, withQ4Eps } from './concepts';
+import { type DataMode, type ExtractedFact, deriveQ4, detectPrimaryCurrency, extractMetric, normalizeFacts, periodLabels } from './data-utils';
+import { trailingQuarters, trailingSum } from './app/quarters';
+
+// Q mode's fourth quarter and trailing twelve months (financial review F10, UI review U20). Hand-made rows test the
+// rules, the cached SEC facts in data/fundamentals the evidence cases (values in USD).
+
+const usGaap = (concept: string, rows: object[], unit = 'USD') => ({ 'us-gaap': { [concept]: { units: { [unit]: rows } } } });
+const byKey = (rows: Array<{ _periodKey: string; val?: unknown }>) => Object.fromEntries(rows.map((row) => [row._periodKey, row.val]));
+
+// AAPL fiscal 2026 revenue: the 9 months of the Q3 10-Q, the year of the 10-K
+const NINE = { start: '2025-09-28', end: '2026-06-27', val: 364357, accn: 'q3-2026', form: '10-Q', fy: 2026, fp: 'Q3', filed: '2026-07-31' };
+const YEAR = { start: '2025-09-28', end: '2026-09-26', val: 478834, accn: 'k-2026', form: '10-K', fy: 2026, fp: 'FY', filed: '2026-10-30' };
+const Q1 = { start: '2025-09-28', end: '2025-12-27', val: 143756, accn: 'q1-2026', form: '10-Q', fy: 2026, fp: 'Q1', filed: '2026-01-30' };
+
+describe('deriveQ4: the year minus the nine months to date', () => {
+  test('AAPL fiscal 2026: 478,834 - 364,357 = 114,477 for the 13 weeks after the nine months', () => {
+    const [q4] = deriveQ4([NINE, YEAR, Q1], 'USD');
+    expect(q4).toMatchObject({ start: '2026-06-28', end: '2026-09-26', val: 114477, accn: 'k-2026' });
+    expect(q4._derivedFrom).toEqual({
+      fy: { start: '2025-09-28', end: '2026-09-26', accn: 'k-2026' },
+      minus: { start: '2025-09-28', end: '2026-06-27', accn: 'q3-2026' },
+    });
+  });
+
+  test('both totals as first filed: a later recast of the year or of the nine months is not mixed in', () => {
+    const recastYear = { ...YEAR, val: 480000, accn: 'k-2027', fy: 2027, filed: '2027-10-29' };
+    const recastNine = { ...NINE, val: 360000, accn: 'q3-2027', fy: 2027, filed: '2027-07-30' };
+    expect(deriveQ4([recastNine, NINE, recastYear, YEAR], 'USD').map((row) => row.val)).toEqual([114477]);
+  });
+
+  test('no nine months with the same start, a nine months that does not end one quarter before: no Q4', () => {
+    expect(deriveQ4([YEAR, Q1], 'USD')).toEqual([]);
+    expect(deriveQ4([YEAR, { ...NINE, start: '2025-09-29' }], 'USD')).toEqual([]);
+    // six months to date, two quarters before the year end
+    expect(deriveQ4([YEAR, { ...NINE, end: '2026-03-28', val: 255000 }], 'USD')).toEqual([]);
+  });
+
+  test('per-share values and share counts are not additive: no Q4 by difference', () => {
+    expect(deriveQ4([{ ...YEAR, val: 8.98 }, { ...NINE, val: 6.87 }], 'USD/shares')).toEqual([]);
+    expect(deriveQ4([YEAR, NINE], 'shares')).toEqual([]);
+  });
+});
+
+describe('the Q4 column in Q mode', () => {
+  test('a derived Q4 is a quarter column labelled Q4, next to the fiscal year', () => {
+    const rows = extractMetric(usGaap('Revenues', [NINE, YEAR, Q1]), ['Revenues'], 'Q');
+    expect(byKey(rows)).toEqual({ '2025-12-27': 143756, '2026-09-26': 114477, '2026-09-26|FY': 478834 });
+    const q4 = rows.find((row) => row._periodKey === '2026-09-26')!;
+    expect(q4._derived).toBe(true);
+    expect(periodLabels(rows, 'Q').get('2026-09-26')).toBe('2026 Q4');
+  });
+
+  test('a Q4 the 10-K reports itself (its quarterly data) beats the difference', () => {
+    const reported = { start: '2026-06-28', end: '2026-09-26', val: 114500, accn: 'k-2026', form: '10-K', fy: 2026, fp: 'FY', filed: '2026-10-30' };
+    const rows = extractMetric(usGaap('Revenues', [NINE, YEAR, Q1, reported]), ['Revenues'], 'Q');
+    expect(rows.find((row) => row._periodKey === '2026-09-26')).toMatchObject({ val: 114500, _derived: false });
+  });
+
+  test('the Q4 reads the concept of the other quarters: derived NetIncomeLoss before a reported ProfitLoss', () => {
+    const facts = {
+      'us-gaap': {
+        NetIncomeLoss: { units: { USD: [NINE, YEAR, Q1] } },
+        ProfitLoss: { units: { USD: [{ start: '2026-06-28', end: '2026-09-26', val: 120000, accn: 'k-2026', form: '10-K', fp: 'FY', filed: '2026-10-30' }] } },
+      },
+    };
+    expect(extractMetric(facts, ['NetIncomeLoss', 'ProfitLoss'], 'Q').find((row) => row._periodKey === '2026-09-26')).toMatchObject({
+      val: 114477,
+      _concept: 'NetIncomeLoss',
+    });
+  });
+
+  test('the balance sheet at the year end is the Q4 balance, for a company that files 10-Qs only', () => {
+    const assets = { end: '2026-09-26', val: 360000, accn: 'k-2026', form: '10-K', fy: 2026, fp: 'FY', filed: '2026-10-30' };
+    const tenQ = { 'us-gaap': { ...usGaap('Assets', [assets])['us-gaap'], Revenues: { units: { USD: [NINE, YEAR] } } } };
+    expect(byKey(extractMetric(tenQ, ['Assets'], 'Q'))).toEqual({ '2026-09-26': 360000, '2026-09-26|FY': 360000 });
+    // a 20-F filer has no quarters, so no Q4 column either
+    const foreign = { ...assets, form: '20-F' };
+    const twentyF = { 'us-gaap': { ...usGaap('Assets', [foreign])['us-gaap'], Revenues: { units: { USD: [{ ...YEAR, form: '20-F' }] } } } };
+    expect(byKey(extractMetric(twentyF, ['Assets'], 'Q'))).toEqual({ '2026-09-26|FY': 360000 });
+  });
+
+  test('Y mode has no Q4 at all', () => {
+    expect(byKey(extractMetric(usGaap('Revenues', [NINE, YEAR, Q1]), ['Revenues'], 'Y'))).toEqual({ '2026-09-26': 478834 });
+  });
+});
+
+describe('withQ4Eps: Q4 EPS only as Q4 net income over Q4 weighted shares', () => {
+  const row = (key: string, val: number, extra: object = {}): ExtractedFact =>
+    ({ _periodKey: key, _periodLabel: key, _fiscal: null, _derived: false, _taxonomy: 'us-gaap', _concept: 'NetIncomeLoss', _secUnit: 'USD', _currency: 'USD', end: key.split('|')[0], val, ...extra }) as ExtractedFact;
+  const netIncome = [row('2026-09-26', 30711e6, { start: '2026-06-28', _derived: true }), row('2026-09-26|FY', 132175e6, { start: '2025-09-28' })];
+
+  test('with a Q4 weighted share count of the 10-K: net income divided by it, marked derived', () => {
+    const shares = [row('2026-09-26', 14.7e9, { start: '2026-06-28', _concept: 'WeightedAverageNumberOfDilutedSharesOutstanding', _secUnit: 'shares', _currency: null })];
+    const [eps] = withQ4Eps([], netIncome, shares);
+    expect(eps).toMatchObject({ _periodKey: '2026-09-26', _derived: true, _secUnit: 'USD/shares' });
+    expect(eps!.val).toBeCloseTo(30711 / 14700, 6);
+    expect(Object.keys(eps!._derivedFrom!)).toEqual(['netIncome', 'shares']);
+  });
+
+  test('without one the cell stays empty (never the year EPS minus the nine-month EPS); a reported Q4 EPS stays', () => {
+    expect(withQ4Eps([], netIncome, [])).toEqual([]);
+    // a share count of the whole year is not a Q4 count
+    const yearCount = [row('2026-09-26', 14.9e9, { start: '2025-09-28', _secUnit: 'shares' })];
+    expect(withQ4Eps([], netIncome, yearCount)).toEqual([]);
+    const reported = [row('2026-09-26', 2.09, { start: '2026-06-28', _secUnit: 'USD/shares' })];
+    const shares = [row('2026-09-26', 14.7e9, { start: '2026-06-28', _secUnit: 'shares' })];
+    expect(withQ4Eps(reported, netIncome, shares).map((eps) => eps.val)).toEqual([2.09]);
+  });
+});
+
+// ---- evidence on the cache ----
+
+function load(ticker: string): any | null {
+  const url = new URL(`../data/fundamentals/${ticker}.json`, import.meta.url);
+  return existsSync(url) ? normalizeFacts(JSON.parse(readFileSync(url, 'utf8'))) : null;
+}
+
+/** The rows and labels proc() in main.tsx shows, plus the TTM of a flow at a quarter column. */
+function table(ticker: string, mode: DataMode = 'Q') {
+  const facts = load(ticker);
+  if (!facts) return null;
+  const rows = extractRows(facts, mode, { preferUsd: false, preferredCurrency: detectPrimaryCurrency(facts, mode) }, ticker);
+  const labels = periodLabels(Object.values(rows).flat(), mode);
+  const at = (metric: string, periodKey: string) => rows[metric]?.find((row) => row._periodKey === periodKey);
+  const quarters = [...labels.keys()].filter((key) => !key.includes('|')).sort();
+  const ttm = (metric: string, periodKey: string) => {
+    const four = trailingQuarters(quarters, periodKey);
+    return four ? trailingSum(four.map((key) => at(metric, key)?.val)) : null;
+  };
+  return { rows, labels, at, ttm };
+}
+
+describe('cache: AAPL (September year end)', () => {
+  test('fiscal 2026 Q4 = the year minus the nine months: revenue 114,477, net income 30,711, operating CF 28,101', () => {
+    const q = table('AAPL');
+    if (!q) return;
+    expect(q.labels.get('2026-09-26')).toBe('2026 Q4');
+    expect(q.at('revenue', '2026-09-26')).toMatchObject({ val: 114477e6, _derived: true });
+    expect(q.at('netIncome', '2026-09-26')?.val).toBe(30711e6);
+    expect(q.at('ocf', '2026-09-26')?.val).toBe(28101e6);
+    expect(q.at('revenue', '2026-09-26')?._derivedFrom?.fy).toBeTruthy();
+    // the year end balance sheet is the Q4 balance
+    expect(q.at('equity', '2026-09-26')?.val).toBe(q.at('equity', '2026-09-26|FY')?.val);
+    // no Q4 weighted share count in the 10-K: the Q4 EPS stays empty
+    expect(q.at('epsDiluted', '2026-09-26')).toBeUndefined();
+  });
+
+  test('TTM revenue at 2026-06-27 = 102,466 + 143,756 + 111,184 + 109,417 = 466,823', () => {
+    const q = table('AAPL');
+    if (!q) return;
+    expect(q.ttm('revenue', '2026-06-27')).toBe(466823e6);
+  });
+
+  test('a Q4 the old 10-Ks report in their quarterly data is shown as reported (2016 Q4 revenue 46,852)', () => {
+    const q = table('AAPL');
+    if (!q) return;
+    expect(q.at('revenue', '2016-09-24')).toMatchObject({ val: 46852e6, _derived: false });
+  });
+});
+
+describe('cache: MSFT (June year end)', () => {
+  test('fiscal 2026 Q4 ends 2026-06-30 and the TTM at 2026-09-30 sums fiscal 2026 Q2 to fiscal 2027 Q1', () => {
+    const q = table('MSFT');
+    if (!q) return;
+    expect(q.labels.get('2026-06-30')).toBe('2026 Q4');
+    expect(q.labels.get('2026-09-30')).toBe('2027 Q1');
+    expect(q.at('revenue', '2026-06-30')).toMatchObject({ val: 90007e6, _derived: true });
+    expect(q.ttm('revenue', '2026-09-30')).toBe(346445e6);
+  });
+});
+
+describe('cache: JPM (bank, December year end)', () => {
+  test('2025 Q4 net income 13,025 and the TTM at 2026-09-30 = 65,979 (57,048 + 52,954 - 44,023)', () => {
+    const q = table('JPM');
+    if (!q) return;
+    expect(q.at('netIncome', '2025-12-31')).toMatchObject({ val: 13025e6, _derived: true });
+    expect(q.ttm('netIncome', '2026-09-30')).toBe(65979e6);
+  });
+});
+
+describe('cache: Q4 columns that held one metric or a wrong number before', () => {
+  test('COST fiscal 2025 Q4 (16 weeks to 2025-08-31) has revenue, net income, cash flow and balances, not one row', () => {
+    const q = table('COST');
+    if (!q) return;
+    expect(q.labels.get('2025-08-31')).toBe('2025 Q4');
+    expect(q.at('revenue', '2025-08-31')?.val).toBe(86156e6);
+    expect(q.at('netIncome', '2025-08-31')?.val).toBe(2610e6);
+    expect(q.at('ocf', '2025-08-31')?.val).toBe(3867e6);
+    expect(q.at('equity', '2025-08-31')?.val).toBe(29164e6);
+  });
+
+  test('KR fiscal 2025 Q4 (to 2026-01-31): revenue 34,725 and the NetIncomeLoss of its other quarters', () => {
+    const q = table('KR');
+    if (!q) return;
+    expect(q.labels.get('2026-01-31')).toBe('2025 Q4');
+    expect(q.at('revenue', '2026-01-31')?.val).toBe(34725e6);
+    expect(q.at('netIncome', '2026-01-31')).toMatchObject({ val: 861e6, _concept: 'NetIncomeLoss' });
+  });
+
+  test('FIX 2025 Q4 cost of revenue 1,971.4, not the -3,506.5 a year-to-date difference gave', () => {
+    const q = table('FIX');
+    if (!q) return;
+    expect(q.at('costOfRevenue', '2025-12-31')?.val).toBe(1971352000);
+    expect(q.at('grossProfit', '2025-12-31')?.val).toBe(674715000);
+  });
+
+  test('CHTR 2017 Q4 is the quarter its 10-K reports: revenue 10,602', () => {
+    const q = table('CHTR');
+    if (!q) return;
+    expect(q.at('revenue', '2017-12-31')).toMatchObject({ val: 10602e6, _derived: false });
+  });
+
+  test('RMBS: a Q4 EPS from Q4 net income over the Q4 weighted shares its 10-K reports', () => {
+    const facts = load('RMBS');
+    const q = table('RMBS');
+    if (!facts || !q) return;
+    const shares = extractMetric(facts, ['WeightedAverageNumberOfDilutedSharesOutstanding'], 'Q').find((row) => row._periodKey === '2015-12-31');
+    const eps = q.at('epsDiluted', '2015-12-31');
+    expect(eps?._derivedFrom?.shares).toBeTruthy();
+    expect(eps!.val).toBeCloseTo(q.at('netIncome', '2015-12-31')!.val / shares!.val, 9);
+    expect(eps!.val).toBeCloseTo(0.11, 2);
+  });
+});
+
+describe('cache: Y mode is untouched', () => {
+  test('no Q4 and no derived year minus nine months in Y mode (AAPL, MSFT, JPM)', () => {
+    for (const ticker of ['AAPL', 'MSFT', 'JPM']) {
+      const y = table(ticker, 'Y');
+      if (!y) continue;
+      const all = Object.values(y.rows).flat();
+      expect(all.some((row) => row._derivedFrom?.fy || row._derivedFrom?.netIncome)).toBe(false);
+      expect([...y.labels.values()].some((label) => label.includes('Q'))).toBe(false);
+    }
+  });
+});

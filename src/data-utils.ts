@@ -6,8 +6,13 @@ export type ExtractedFact = Record<string, any> & {
   _periodLabel: string;
   /** fy/fp of the filing that reports this period as its own, null when no such filing is in the data. */
   _fiscal: { fy: number; fp: string } | null;
-  /** True for a 10-Q quarter computed as the difference of two year-to-date totals. */
+  /** True for a quarter computed as the difference of two totals (10-Q year-to-date, Q4) or a value built from other rows. */
   _derived: boolean;
+  /**
+   * The totals a derived quarter is the difference of: `ytd` minus `minus` for a 10-Q quarter, `fy` minus `minus`
+   * (the nine months) for a Q4 (deriveQ4); `netIncome` over `shares` for a Q4 EPS (withQ4Eps in concepts.ts).
+   */
+  _derivedFrom?: Record<string, { start?: string; end: string; accn?: string }>;
   _taxonomy: string;
   _concept: string;
   _secUnit: string;
@@ -114,6 +119,8 @@ const DAY_MS = 86_400_000;
 /** A quarter is about 13 weeks (91 days); a fiscal year is 52 or 53 weeks. */
 const QUARTER_DAYS = { min: 70, max: 120 }; // 12 to 17 weeks: KR's first quarter has 16
 const ANNUAL_DAYS = { min: 340, max: 380 };
+/** Three quarters to date: 36 to 40 weeks (KR 16 + 12 + 12, COST 12 + 12 + 12). */
+const NINE_MONTH_DAYS = { min: 240, max: 300 };
 
 /**
  * The form alone decides: some 10-Ks tag their facts fp Q4 (CDE FY2016, MA FY2017), and the
@@ -141,6 +148,11 @@ function durationDays(row: any): number | null {
 const within = (days: number | null, range: { min: number; max: number }) =>
   days != null && days >= range.min && days <= range.max;
 
+/** A duration of one quarter (12 to 17 weeks): an instant or a longer period is not. */
+export function isQuarterLong(row: any): boolean {
+  return within(durationDays(row), QUARTER_DAYS);
+}
+
 /** One SEC filing: rows without an accession number (hand-made fixtures) group by form and filed date. */
 function filingId(row: any): string {
   return String(row?.accn || `${row?.form}|${row?.filed}`);
@@ -166,6 +178,8 @@ type FilingIndex = {
   annualEnds: Map<string, Set<string>>;
   /** 6-K period end -> starts of the durations that end there (3 months, half year, ...). */
   interimStarts: Map<string, Set<string>>;
+  /** The company files 10-Qs: only then Q mode has a Q4 column next to each fiscal year. */
+  quarterly: boolean;
 };
 
 const filingIndexCache = new WeakMap<object, FilingIndex>();
@@ -180,6 +194,7 @@ function filingIndex(facts: any): FilingIndex {
   const instantEnd = new Map<string, string>();
   const annualEnds = new Map<string, Set<string>>();
   const interimStarts = new Map<string, Set<string>>();
+  let quarterly = false;
   const later = (map: Map<string, string>, id: string, end: string) => {
     if (!map.has(id) || end > map.get(id)!) map.set(id, end);
   };
@@ -192,6 +207,7 @@ function filingIndex(facts: any): FilingIndex {
           if (!end) continue;
           const id = filingId(row);
           const days = durationDays(row);
+          if (isQuarterlyFiling(row)) quarterly = true;
           if (days == null) {
             later(instantEnd, id, end);
             continue;
@@ -211,7 +227,7 @@ function filingIndex(facts: any): FilingIndex {
   }
   const periodEnd = new Map(instantEnd);
   for (const [id, end] of durationEnd) periodEnd.set(id, end);
-  const index = { periodEnd, annualEnds, interimStarts };
+  const index = { periodEnd, annualEnds, interimStarts, quarterly };
   if (key && typeof key === 'object') filingIndexCache.set(key, index);
   return index;
 }
@@ -338,7 +354,9 @@ type PeriodInfo = { key: string; label: string; fiscal?: Fiscal };
  * - Y: 52/53-week durations and the balance sheet at those year ends, keyed by end
  * - Q: 13-week durations and the filing's own balance sheet keyed by end, plus annual
  *   rows keyed `${end}|FY`; the fiscal fy/fp come only from the filing whose own period
- *   ends there (see periodLabels)
+ *   ends there (see periodLabels). For a company that files 10-Qs the fourth quarter is a
+ *   quarter column keyed by the fiscal year end too: the 13 weeks an annual filing reports
+ *   for that end (its quarterly data) and the year end balance sheet (deriveQ4 adds the rest)
  * - I: 6-K durations keyed `${end}|${start}` (3 months and year-to-date stay apart); a
  *   balance sheet joins every duration that ends on its date
  */
@@ -366,10 +384,14 @@ function periodInfos(row: any, mode: DataMode, index: FilingIndex): PeriodInfo[]
           // An annual filing without 52/53-week durations: keep only its own balance sheet.
           index.periodEnd.get(id) === end
         : within(days, ANNUAL_DAYS);
-    if (!annual) return [];
     const fiscal = ownFiscal(row, index, /^FY$/);
+    if (!annual) {
+      const q4 = mode === 'Q' && index.quarterly && within(days, QUARTER_DAYS) && index.annualEnds.get(id)?.has(end);
+      return q4 ? [{ key: end, label: end, fiscal }] : [];
+    }
     if (mode === 'Y') return [{ key: end, label: endYear(end), fiscal }];
-    return [{ key: `${end}|FY`, label: `${end} FY`, fiscal }];
+    const year = { key: `${end}|FY`, label: `${end} FY`, fiscal };
+    return days == null && mode === 'Q' && index.quarterly ? [year, { key: end, label: end, fiscal }] : [year];
   }
 
   if (mode !== 'Q' || !isQuarterlyFiling(row)) return [];
@@ -429,6 +451,56 @@ function deriveQuarters(
         info: { key: ytd.end, label: ytd.end, fiscal },
       });
     }
+  }
+  return derived;
+}
+
+/**
+ * Q4 of an additive amount from one company's rows of one concept and unit: the fiscal year minus the
+ * nine months to date with the same start, both as first filed, so the two totals are of one vintage
+ * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q).
+ * extractMetric ranks it after a Q4 the annual filing reports itself. Per-share values and share
+ * counts are not additive and get no Q4 here (withQ4Eps in concepts.ts). Checked on the whole cache against
+ * the Q4 facts 10-Ks report themselves: 4,963 of 5,191 agree within 0.5% (first-filed both; newest-filed
+ * agree less often); the rest are recast years (AAPL FY2009) or a mistagged reported Q4 (AMZN 2012)
+ */
+export function deriveQ4(rows: any[], unit: string): any[] {
+  if (unit.includes('/') || !currencyFromUnit(unit)) return [];
+  const firstFiled = new Map<string, any>();
+  const keep = (row: any) => {
+    const key = `${row.start}|${row.end}`;
+    const seen = firstFiled.get(key);
+    const filed = String(row.filed || '');
+    const seenFiled = String(seen?.filed || '');
+    if (!seen || filed < seenFiled || (filed === seenFiled && filingId(row) < filingId(seen))) firstFiled.set(key, row);
+  };
+  for (const row of rows) {
+    if (typeof row?.val !== 'number' || !row.start || !row.end) continue;
+    const days = durationDays(row);
+    if ((isAnnualFiling(row) && within(days, ANNUAL_DAYS)) || (isQuarterlyFiling(row) && within(days, NINE_MONTH_DAYS))) keep(row);
+  }
+  const years: any[] = [];
+  const nineMonths = new Map<string, any[]>();
+  for (const row of firstFiled.values()) {
+    if (isAnnualFiling(row)) years.push(row);
+    else nineMonths.set(row.start, [...(nineMonths.get(row.start) || []), row]);
+  }
+  const derived: any[] = [];
+  for (const year of years) {
+    const nine = (nineMonths.get(year.start) || [])
+      .filter((row) => within(daysBetween(row.end, year.end), QUARTER_DAYS))
+      .sort((a, b) => b.end.localeCompare(a.end))[0];
+    if (!nine) continue;
+    derived.push({
+      ...year,
+      start: addDays(nine.end, 1),
+      val: year.val - nine.val,
+      frame: undefined,
+      _derivedFrom: {
+        fy: { start: year.start, end: year.end, accn: year.accn },
+        minus: { start: nine.start, end: nine.end, accn: nine.accn },
+      },
+    });
   }
   return derived;
 }
@@ -555,7 +627,7 @@ export function extractMetric(
 
   const currency = currencyFromUnit(selectedUnit);
   const index = filingIndex(facts);
-  const entries: Array<{ row: any; info: PeriodInfo; candidate: UnitCandidate; derived: boolean }> = [];
+  const entries: Array<{ row: any; info: PeriodInfo; candidate: UnitCandidate; derived: boolean; q4?: boolean }> = [];
   for (const candidate of candidates.filter((item) => item.unit === selectedUnit)) {
     for (const row of candidate.rows) {
       for (const info of periodInfos(row, mode, index)) {
@@ -565,6 +637,12 @@ export function extractMetric(
     if (mode === 'Q') {
       for (const { row, info } of deriveQuarters(candidate.rows, candidate.unit, index)) {
         entries.push({ row, info, candidate, derived: true });
+      }
+      if (index.quarterly) {
+        for (const row of deriveQ4(candidate.rows, candidate.unit)) {
+          const info = { key: row.end, label: row.end, fiscal: ownFiscal(row, index, /^FY$/) };
+          entries.push({ row, info, candidate, derived: true, q4: true });
+        }
       }
     }
   }
@@ -578,7 +656,10 @@ export function extractMetric(
 
   // Reported values beat derived ones. Then the first concept of `keys` that reports the
   // period wins (aliases are ordered by meaning: NetIncomeLoss before ProfitLoss), and within
-  // it the newest filing (restated values).
+  // it the newest filing (restated values). A derived Q4 is ranked by its concept like a
+  // reported one and only after a reported Q4 of the same concept, so the Q4 column reads the
+  // concept of the other quarters (NetIncomeLoss, not a ProfitLoss of the 10-K quarterly data);
+  // a `maxOf` concept takes any reported Q4 first.
   // Concepts in `maxOf` come first and compete differently: the newest filing wins, then its
   // nonzero `totalFirst` concept (Revenues), else the largest of its values. A filing may tag
   // a subset as an alias (ALLY: fee revenue under the contract tag, the total under Revenues)
@@ -601,14 +682,17 @@ export function extractMetric(
     );
   };
   const priority = (concept: string) => keys.indexOf(concept);
+  const late = (entry: { derived: boolean; q4?: boolean; candidate: UnitCandidate }) =>
+    entry.derived && !(entry.q4 && !maxOf.has(entry.candidate.concept));
   entries.sort((a, b) => {
-    if (a.derived !== b.derived) return Number(a.derived) - Number(b.derived);
+    if (late(a) !== late(b)) return Number(late(a)) - Number(late(b));
     const aMax = maxOf.has(a.candidate.concept);
     const bMax = maxOf.has(b.candidate.concept);
     if (aMax !== bMax) return Number(bMax) - Number(aMax);
     if (!aMax) {
       const rank = priority(a.candidate.concept) - priority(b.candidate.concept);
       if (rank) return rank;
+      if (a.derived !== b.derived) return Number(a.derived) - Number(b.derived);
     }
     const filed = +new Date(b.row.filed || 0) - +new Date(a.row.filed || 0);
     if (filed) return filed;
