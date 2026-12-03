@@ -1,6 +1,8 @@
 /// <reference lib="esnext" />
 // The four statement sections of the dashboard and their rows (moved out of main.tsx, UI review U34 step 1): the
-// reported metrics, the computed ones, their unit kind (ui/format.ts) and the section colours. Pure data, no React
+// reported metrics, the computed ones, their unit kind (ui/format.ts) and the section colours; and the same four sections
+// for a bank, an insurer and a REIT (financial review F17, UI review step 3). Pure data, no React
+import type { Industry } from './industry';
 
 /** `unit`: the unit kind of ui/format.ts formatValue ($M, $, %, x, #M, d) */
 export type MetricDef = { key: string; label: string; unit: string; raw?: boolean };
@@ -115,7 +117,118 @@ export const SEC: SectionDef[] = [
   },
 ];
 
-/** Rows of the flow sections: the TTM column sums them. */
-export const FLOW_KEYS = new Set(SEC.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
+/** The rows only the industry statements have (concepts.ts INDUSTRY_ROWS and the ratios of app/process.ts). */
+export const INDUSTRY_ROWS_DEFS: MetricDef[] = [
+  // banks
+  { key: 'netInterestIncome', label: 'Net Interest Income', unit: '$M' },
+  { key: 'noninterestIncome', label: 'Noninterest Income', unit: '$M' },
+  { key: 'provisionForCreditLosses', label: 'Provision for Credit Losses', unit: '$M' },
+  { key: 'noninterestExpense', label: 'Noninterest Expense', unit: '$M' },
+  { key: 'efficiencyRatio', label: 'Efficiency Ratio', unit: '%' },
+  { key: 'loans', label: 'Loans', unit: '$M' },
+  { key: 'deposits', label: 'Deposits', unit: '$M' },
+  { key: 'loansToDeposits', label: 'Loans/Deposits', unit: '%' },
+  // insurers
+  { key: 'premiumsEarned', label: 'Premiums Earned', unit: '$M' },
+  { key: 'netInvestmentIncome', label: 'Net Investment Income', unit: '$M' },
+  { key: 'benefitsAndClaims', label: 'Benefits and Claims', unit: '$M' },
+  { key: 'benefitsLossesAndExpenses', label: 'Benefits, Losses and Expenses', unit: '$M' },
+  { key: 'lossRatio', label: 'Loss Ratio (approx.)', unit: '%' },
+  // REITs
+  { key: 'gainOnSaleOfRealEstate', label: 'Gains on Sale of Real Estate', unit: '$M' },
+  { key: 'ffo', label: 'FFO (approx.)', unit: '$M' },
+  { key: 'ffoPerShare', label: 'FFO/Share (approx.)', unit: '$' },
+  { key: 'realEstateAssets', label: 'Real Estate, net', unit: '$M' },
+];
+
+const DEFS = new Map<string, MetricDef>(
+  [...SEC.flatMap((section) => [...section.metrics, ...(section.computed || [])]), ...INDUSTRY_ROWS_DEFS].map((def) => [def.key, def]),
+);
+
+/** the rows of each section of an industry by key, in the order shown: reported rows, then computed ones */
+type Layout = Record<string, { metrics: string[]; computed: string[] }>;
+
+/** the four sections of SEC (titles, colours, flow) with the rows of a layout */
+function sectionsOf(layout: Layout): SectionDef[] {
+  const pick = (keys: string[]) => keys.map((key) => {
+    const def = DEFS.get(key);
+    if (!def) throw new Error(`no row ${key}`);
+    return def;
+  });
+  return SEC.map((section) => ({ ...section, metrics: pick(layout[section.titleKey]!.metrics), computed: pick(layout[section.titleKey]!.computed) }));
+}
+
+const GROWTH = ['revenueGrowth', 'netIncomeGrowth', 'revenueCagr3', 'revenueCagr5', 'netIncomeCagr3', 'netIncomeCagr5'];
+const PER_SHARE = { metrics: ['sharesOut', 'dilutedShares'], computed: ['revenuePerShare', 'dilution'] };
+// a bank's and an insurer's cash flow: no CapEx or free cash flow (their operating cash flow moves with trading assets and
+// reserves), what they return to shareholders stays
+const FINANCIAL_CASH = { metrics: ['ocf', 'sbc', 'dividendsPaid', 'shareRepurchase'], computed: [] };
+
+/**
+ * The sections of an industry: the industrial rows that mean nothing for it are left out (gross profit, current assets,
+ * working capital days, EBITDA, free cash flow), its own rows come in. Utilities keep the industrial rows: their
+ * statements read the same, only free cash flow is negative by design (the company header says so)
+ */
+export const INDUSTRY_SECTIONS: Record<Industry, SectionDef[]> = {
+  bank: sectionsOf({
+    'section.income': {
+      metrics: ['revenue', 'netInterestIncome', 'noninterestIncome', 'provisionForCreditLosses', 'noninterestExpense', 'netIncome', 'epsDiluted', 'epsBasic'],
+      computed: ['efficiencyRatio', 'netMargin', ...GROWTH],
+    },
+    'section.cash': FINANCIAL_CASH,
+    'section.balance': {
+      metrics: ['assets', 'cash', 'loans', 'deposits', 'goodwill', 'intangibles', 'liabilities', 'shortTermDebt', 'longTermDebt', 'equity'],
+      computed: ['roe', 'roa', 'loansToDeposits'],
+    },
+    'section.pershare': PER_SHARE,
+  }),
+  insurer: sectionsOf({
+    'section.income': {
+      metrics: ['revenue', 'premiumsEarned', 'netInvestmentIncome', 'benefitsAndClaims', 'benefitsLossesAndExpenses', 'operatingIncome', 'netIncome', 'epsDiluted', 'epsBasic'],
+      computed: ['lossRatio', 'netMargin', 'opMargin', ...GROWTH],
+    },
+    'section.cash': FINANCIAL_CASH,
+    'section.balance': {
+      metrics: ['assets', 'cash', 'goodwill', 'intangibles', 'liabilities', 'shortTermDebt', 'longTermDebt', 'equity'],
+      computed: ['roe', 'roa'],
+    },
+    'section.pershare': PER_SHARE,
+  }),
+  reit: sectionsOf({
+    'section.income': {
+      // REITs tag their overhead as general and administrative expense, not SG&A: no such row
+      metrics: ['revenue', 'operatingIncome', 'interestExpense', 'gainOnSaleOfRealEstate', 'netIncome', 'epsDiluted', 'epsBasic'],
+      computed: ['ffo', 'netMargin', 'opMargin', ...GROWTH, 'ebitda', 'interestCoverage'],
+    },
+    // CapEx of a REIT is not its spending on property (acquisitions are), so no free cash flow either
+    'section.cash': { metrics: ['ocf', 'depreciation', 'sbc', 'dividendsPaid', 'shareRepurchase'], computed: [] },
+    'section.balance': {
+      metrics: ['assets', 'realEstateAssets', 'cash', 'receivables', 'goodwill', 'intangibles', 'liabilities', 'shortTermDebt', 'longTermDebt', 'equity'],
+      computed: ['roe', 'roa', 'debtToEquity', 'netDebt', 'netDebtToEbitda'],
+    },
+    'section.pershare': { metrics: PER_SHARE.metrics, computed: ['revenuePerShare', 'ffoPerShare', 'dilution'] },
+  }),
+  utility: SEC,
+};
+
+/** the sections a company of this industry shows; an industrial company (null) the SEC ones */
+export const sectionsFor = (industry: Industry | null | undefined): SectionDef[] => (industry ? INDUSTRY_SECTIONS[industry] : SEC);
+
+/** every section of every industry, for the rules that need every row (TTM flows, the cell tooltip) */
+export const ALL_SECTIONS: SectionDef[] = [SEC, ...Object.values(INDUSTRY_SECTIONS)].flat();
+
+/** the definition of a row by key and whether it is computed */
+export function rowDef(key: string): { def: MetricDef; computed: boolean } | undefined {
+  for (const section of ALL_SECTIONS) {
+    const computed = (section.computed || []).find((c) => c.key === key);
+    if (computed) return { def: computed, computed: true };
+    const metric = section.metrics.find((m) => m.key === key);
+    if (metric) return { def: metric, computed: false };
+  }
+  return undefined;
+}
+
+/** Rows of the flow sections of every industry: the TTM column sums them. */
+export const FLOW_KEYS = new Set(ALL_SECTIONS.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
 /** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
 export const TTM_RATIOS = new Set(['roe', 'roa']);

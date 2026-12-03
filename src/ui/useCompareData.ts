@@ -43,7 +43,7 @@ export function useCompareData(list: readonly string[], mode: Mode, preferUsd: b
     const out: Record<string, { pd: Processed | null; company: Company }> = {};
     Object.keys(got).forEach((sym) => {
       const g = got[sym]!;
-      if ('loaded' in g) out[sym] = { pd: attempt(() => proc(normalizeFacts(g.loaded.facts), mode, preferUsd, sym)).value ?? null, company: g.loaded.company };
+      if ('loaded' in g) out[sym] = { pd: attempt(() => proc(normalizeFacts(g.loaded.facts), mode, preferUsd, sym, g.loaded.company.sic)).value ?? null, company: g.loaded.company };
     });
     return out;
   }, [got, mode, preferUsd]);

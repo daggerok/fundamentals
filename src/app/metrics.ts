@@ -15,6 +15,8 @@ export type MetricNm =
   | 'negativeRevenue'
   | 'negativeCost'
   | 'shareScale'
+  | 'noDeposits'
+  | 'noPremiums'
   | 'bank'
   | 'insurer';
 
@@ -105,6 +107,16 @@ export function shareholderReturn(dividends: unknown, buybacks: unknown): number
 export function daysOf(balance: unknown, flow: unknown, days: number, reason: MetricNm): Metric {
   const ratio = over(balance, flow, reason);
   return ratio.value == null ? ratio : { value: ratio.value * days };
+}
+
+/**
+ * Funds from operations of a REIT, approximately (F17, the Stocks formula): net income + depreciation and amortization -
+ * gains on sale of real estate (a loss adds). The gains are tagged only in a period with sales, so a missing one counts
+ * as 0; without net income or depreciation there is no value. Impairments are not added back (NAREIT FFO does).
+ */
+export function ffoOf(netIncome: unknown, depreciation: unknown, gains: unknown): number | null {
+  if (!isNum(netIncome) || !isNum(depreciation)) return null;
+  return netIncome + depreciation - (isNum(gains) ? gains : 0);
 }
 
 /** a fraction as percent, n/m and null kept */

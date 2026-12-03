@@ -103,11 +103,11 @@ test('the new rows carry their formula as the tooltip of their name (F15)', asyn
   expect(number(row('Revenue YoY').get('2026'))).toBe('15.1');
 });
 
-test('a bank shows n/m with the reason on the industrial ratios (F17)', async () => {
+test('a bank shows its own rows instead of the industrial ratios (F17)', async () => {
   await open('JPM', 'T', 'Y');
-  const cell = row('EBITDA').get('2025')!;
-  expect(cell.textContent).toBe('n/m');
-  expect(cell.querySelector('span')!.getAttribute('title')).toContain('Not meaningful for a bank or a broker');
+  const names = Array.from(document.querySelectorAll('tbody th')).map((th) => th.textContent ?? '');
+  for (const name of ['EBITDA', 'Gross Margin', 'Current Ratio', 'DSO, days', 'Free Cash Flow']) expect(names.some((n) => n.startsWith(name))).toBe(false);
+  for (const name of ['Net Interest Income', 'Provision for Credit Losses', 'Efficiency Ratio', 'Loans', 'Deposits', 'Loans/Deposits']) expect(names.some((n) => n.startsWith(name))).toBe(true);
   expect(number(row('Revenue YoY').get('2025'))).toBe('2.8');
 });
 

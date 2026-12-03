@@ -2,16 +2,20 @@
 // The company header above the sections (UI review U4, financial review F16 and F18): which company, ticker, CIK, fiscal
 // year end, currency, where the numbers come from (CACHE or LIVE) and when they were fetched, and a link to the
 // company's filings on EDGAR, and its scores and valuation in the Stocks app (ui/StocksLink.tsx). A card like the section cards (.card, the accounts card look); the h2 is
-// the page's company title
+// the page's company title. The industry (F17) as a chip, and a line under the chips when the statements are not the
+// industrial ones (ui/IndustryChip.tsx)
 import * as React from 'react';
 import { t } from '../app/i18n';
+import type { IndustryKind } from '../app/industry';
 import type { Company } from '../app/sec-client';
 import { Chip } from './Chip';
+import { IndustryChip, IndustryNote } from './IndustryChip';
 import { monthDay, stamp } from './format';
 import { StocksLink } from './StocksLink';
 
 export const CompanyHeader = ({
   company,
+  industry,
   fiscalYearEnd,
   currency,
   filingsUrl,
@@ -19,6 +23,8 @@ export const CompanyHeader = ({
   onCompare,
 }: {
   company: Company;
+  /** the industry whose statements are shown (app/industry.ts); none in Compare */
+  industry?: IndustryKind;
   /** the newest fiscal year end, YYYY-MM-DD (app/provenance.ts fiscalYearEnd) */
   fiscalYearEnd: string | null;
   currency: string | null;
@@ -46,6 +52,7 @@ export const CompanyHeader = ({
           <Chip name={t('FY end')} value={monthDay(fiscalYearEnd, lang)} title={`${t('Fiscal year end; the newest one in the data:')} ${fiscalYearEnd}`} data="fye" />
         )}
         {currency && <Chip name={t('Currency')} value={currency} data="currency" />}
+        {industry && <IndustryChip industry={industry} description={company.sicDescription} />}
         {source && (
           <Chip name={t('Data')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')} data="source" />
         )}
@@ -54,6 +61,7 @@ export const CompanyHeader = ({
         <StocksLink ticker={company.ticker} />
         {onCompare && <Chip name="⇄" value={t('Compare')} title={t('Compare with up to three other companies')} onClick={onCompare} data="compare" />}
       </div>
+      {industry && <IndustryNote industry={industry} />}
     </section>
   );
 };

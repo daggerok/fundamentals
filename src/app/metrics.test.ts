@@ -4,6 +4,7 @@ import {
   BANK_NM,
   cagr,
   daysOf,
+  ffoOf,
   financialKind,
   growth,
   isBankFacts,
@@ -156,4 +157,12 @@ describe('insurers (F17)', () => {
     const both = facts([year('a', 45_000)], [year('a', 70_000)], { NoninterestIncome: { units: { USD: [year('a', 20_000)] } } });
     expect(financialKind(both, REVENUE)).toBe('bank');
   });
+});
+
+test('FFO (approx.): net income + D&A - gains on sale, a missing gain counts 0, a loss adds; no value without net income or D&A', () => {
+  expect(ffoOf(1_000, 2_400, 150)).toBe(3_250);
+  expect(ffoOf(1_000, 2_400, null)).toBe(3_400);
+  expect(ffoOf(1_000, 2_400, -50)).toBe(3_450);
+  expect(ffoOf(null, 2_400, 150)).toBeNull();
+  expect(ffoOf(1_000, undefined, 150)).toBeNull();
 });

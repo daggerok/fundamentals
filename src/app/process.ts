@@ -3,7 +3,7 @@
 // rows of every section per period column, the ratios computed from them, where each value comes from (provenance, the
 // SEC unit and currency), why a ratio has no number (n/m) and the column labels. Pure: facts in, series out; the App
 // derives it once per facts, mode and currency preference (a useMemo)
-import { CON, DEBT_PARTS, debtAt, EXTRA_CON, extractExtras, extractParts, extractRows, perShareCounts } from '../concepts';
+import { CON, DEBT_PARTS, debtAt, EXTRA_CON, extractExtras, extractIndustry, extractParts, extractRows, INDUSTRY_ROWS, perShareCounts } from '../concepts';
 import {
   detectPrimaryCurrency,
   equityRatio,
@@ -27,11 +27,12 @@ import {
   yearsEarlier,
   type DerivedKind,
 } from './quarters';
+import { industryKind, type IndustryKind } from './industry';
 import {
   BANK_NM,
   cagr,
   daysOf,
-  financialKind,
+  ffoOf,
   growth,
   type Metric,
   minus,
@@ -45,7 +46,7 @@ import {
 } from './metrics';
 import { provenanceOf, type Provenance } from './provenance';
 import type { Mode } from './prefs';
-import { FLOW_KEYS, SEC } from './statements';
+import { ALL_SECTIONS, FLOW_KEYS } from './statements';
 
 /** the SEC unit and the currency of a row's first fact; computed rows have a currency only where their inputs agree */
 export type MetricSource = { secUnit: string | null; currency: string | null };
@@ -77,6 +78,8 @@ export type Processed = {
   periodKeys: string[];
   /** the header text of a column */
   getLabel: (periodKey: string) => string;
+  /** the industry whose statements the dashboard shows (app/industry.ts): by the SIC code, else by the tags */
+  industry: IndustryKind;
 };
 
 /** a row has something to show: a value or an n/m mark in at least one column */
@@ -87,7 +90,8 @@ let runs = 0;
  * choice, never again for a keystroke, a panel or the theme (U34, U35) */
 export const procRuns = (): number => runs;
 
-export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string): Processed {
+/** `sic`: the SIC code of the cache wrapper (none in LIVE mode, then the tags of the facts decide the industry) */
+export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string, sic?: string | number | null): Processed {
   runs += 1;
   const primaryCurrency = detectPrimaryCurrency(facts, mode);
   const preference = { preferUsd, preferredCurrency: primaryCurrency };
@@ -99,8 +103,11 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const allE = Object.values(ex).flat() as any[];
   // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
   Object.assign(ex, extractExtras(facts, mode, preference));
-  // banks, brokers and insurers: the industrial ratios are n/m (F17)
-  const financial = financialKind(facts, CON.revenue);
+  // the rows of the bank, insurer and REIT statements join the same way (F17)
+  Object.assign(ex, extractIndustry(facts, mode, preference));
+  // banks, brokers and insurers: the industrial ratios are n/m where they are shown (Compare, F17)
+  const industry = industryKind(sic, facts, CON.revenue);
+  const financial = industry.kind === 'bank' || industry.kind === 'insurer' ? industry.kind : null;
   const source: Record<string, MetricSource> = {};
   for (const [key, rows] of Object.entries(ex)) {
     const first = rows[0];
@@ -126,7 +133,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     return four ? trailingSum(four.map((q) => raw(key, q))) : null;
   };
   const ttmColumn = (key: string) => (FLOW_KEYS.has(key) && newest ? ttmAt(key, newest) ?? undefined : undefined);
-  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => !(key in EXTRA_CON) && ttmColumn(key) !== undefined);
+  const hasTtm = newest !== undefined && [...FLOW_KEYS].some((key) => !(key in EXTRA_CON) && !(key in INDUSTRY_ROWS) && ttmColumn(key) !== undefined);
   // the TTM column at the newest end holds the flows summed over the last 4 quarters; balances stay empty there
   const pK = hasTtm ? [...periodKeys, TTM_KEY] : periodKeys;
   const gv = (key: string, periodKey: any) => (periodKey === TTM_KEY ? ttmColumn(key) : raw(key, periodKey));
@@ -218,7 +225,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
 
   const ms: any = {};
   const metricKeys = new Set<string>();
-  SEC.forEach((section) => section.metrics.forEach((metric) => metricKeys.add(metric.key)));
+  ALL_SECTIONS.forEach((section) => section.metrics.forEach((metric) => metricKeys.add(metric.key)));
   // Revenue that cannot be the total hides the revenue-based ratios of its period (F2).
   const revenueIssue = (periodKey: any) =>
     compatible('revenue', 'netIncome', 'grossProfit')
@@ -255,6 +262,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         return compatible('ocf', 'capex', 'sbc') ? currency('ocf') || currency('capex') : null;
       case 'netDebt':
         return compatible('cash', 'equity') ? currency('equity') || currency('cash') : null;
+      case 'ffo':
+      case 'ffoPerShare':
+        return compatible('netIncome', 'depreciation', 'gainOnSaleOfRealEstate') ? currency('netIncome') : null;
       default:
         return null;
     }
@@ -410,6 +420,29 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         case 'dilution':
           use(percentOf(yoy('dilutedShares', periodKey, shareGrowth)));
           break;
+        // the industry statements (F17, app/statements.ts INDUSTRY_SECTIONS)
+        case 'efficiencyRatio':
+          use(percentOf(compatible('noninterestExpense', 'revenue') ? over(gv('noninterestExpense', periodKey), rev, 'negativeRevenue') : none));
+          break;
+        case 'loansToDeposits':
+          use(percentOf(compatible('loans', 'deposits') ? over(gv('loans', periodKey), gv('deposits', periodKey), 'noDeposits') : none));
+          break;
+        case 'lossRatio':
+          use(percentOf(compatible('benefitsAndClaims', 'premiumsEarned') ? over(gv('benefitsAndClaims', periodKey), gv('premiumsEarned', periodKey), 'noPremiums') : none));
+          break;
+        // D&A of the income statement (real estate depreciation and the amortization of lease intangibles, what the
+        // reported FFO adds back: O FY2024 2,396), else the Schedule III depreciation of real estate (annual only: 1,508)
+        case 'ffo':
+        case 'ffoPerShare': {
+          const dna = gv('depreciation', periodKey) ?? (compatible('netIncome', 'realEstateDepreciation') ? gv('realEstateDepreciation', periodKey) : null);
+          const ffo = compatible('netIncome', 'depreciation', 'gainOnSaleOfRealEstate') ? ffoOf(ni, dna, gv('gainOnSaleOfRealEstate', periodKey)) : null;
+          if (key === 'ffo') value = ffo;
+          else {
+            value = ffo != null && sh ? ffo / sh : null;
+            if (ffo != null) shareCountIssue();
+          }
+          break;
+        }
         default:
           value = null;
       }
@@ -418,9 +451,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   };
 
   const cS: any = {};
-  SEC.forEach((section) =>
+  ALL_SECTIONS.forEach((section) =>
     (section.computed || []).forEach((computed) => {
-      cS[computed.key] = cs(computed.key);
+      if (!(computed.key in cS)) cS[computed.key] = cs(computed.key);
     }),
   );
   return {
@@ -433,5 +466,6 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
     preferUsd,
     periodKeys: pK,
     getLabel: gl,
+    industry,
   };
 }

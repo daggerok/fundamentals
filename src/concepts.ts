@@ -207,9 +207,9 @@ export const EXTRA_CON: Record<string, string[]> = {
 
 /**
  * Rows of the statements by industry (financial review F17, UI review step 3): banks, insurers and REITs get their own
- * rows instead of the almost empty industrial ones. Like EXTRA_CON they make no columns of their own; until the
- * industry views read them nothing on the screen changes. Each list in priority order, the first tagged concept of a
- * period wins.
+ * rows instead of the almost empty industrial ones (app/statements.ts INDUSTRY_SECTIONS). Like EXTRA_CON they make no
+ * columns of their own. Each list in priority order, the first tagged concept of a period wins (INDUSTRY_OPTIONS for the
+ * ones that only fill a gap).
  */
 export const INDUSTRY_CON: Record<string, string[]> = {
   // banks: net interest income and noninterest income are PART_CON (bank revenue); provision for credit losses, the
@@ -252,6 +252,30 @@ export const INDUSTRY_CON: Record<string, string[]> = {
     'GainLossOnSaleOfPropertyPlantEquipment',
   ],
 };
+
+/** How the INDUSTRY_CON rows choose between their concepts: gross loans and the generic gains only fill a gap. */
+const INDUSTRY_OPTIONS: Record<string, ExtractOptions> = {
+  loans: { fallbackOnly: ['LoansAndLeasesReceivableNetOfDeferredIncome'] },
+  gainOnSaleOfRealEstate: { fallbackOnly: ['GainLossOnDispositionOfAssets', 'GainLossOnSaleOfPropertyPlantEquipment'] },
+};
+
+/**
+ * The rows of the industry statements (app/statements.ts INDUSTRY_SECTIONS): INDUSTRY_CON and the parts the bank revenue
+ * and the insurer signal already read (net interest income, noninterest income, net premiums earned).
+ */
+export const INDUSTRY_ROWS: Record<string, string[]> = {
+  netInterestIncome: PART_CON.netInterestIncome,
+  noninterestIncome: PART_CON.noninterestIncome,
+  premiumsEarned: PART_CON.premiumsEarned,
+  ...INDUSTRY_CON,
+};
+
+/** The INDUSTRY_ROWS of one company; like extractExtras they join after the columns are set. */
+export function extractIndustry(facts: any, mode: DataMode, preference: CurrencyPreference): Record<string, ExtractedFact[]> {
+  const rows: Record<string, ExtractedFact[]> = {};
+  for (const [key, concepts] of Object.entries(INDUSTRY_ROWS)) rows[key] = extractMetric(facts, concepts, mode, preference, INDUSTRY_OPTIONS[key]);
+  return rows;
+}
 
 /** How extractExtras chooses between the concepts of one EXTRA_CON row. */
 const EXTRA_OPTIONS: Record<string, ExtractOptions> = {
