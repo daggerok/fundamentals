@@ -1,9 +1,10 @@
 /// <reference lib="esnext" />
 // The body of the Debug panel: status, reporting, the data connection and the recent activity (UI review U2, U3: moved
-// unchanged out of the toolbar popover into a SlidePanel). Its words and colours come as props until the i18n and theme
-// PRs of P4 (accounts playbook, section 4)
+// unchanged out of the toolbar popover into a SlidePanel). Its words and theme classes come as props until the i18n
+// PR of P4 (accounts playbook, section 4)
 import * as React from 'react';
-import type { AccentPalette, Language } from '../main';
+import type { Language } from '../main';
+import { BRAND } from './brand';
 import type { LoadFailure } from '../app/load-error';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
 import type { ReportingInfo } from '../data-utils';
@@ -16,7 +17,6 @@ export type DebugBodyProps = {
   t1: string;
   t2: string;
   bdr: string;
-  a: AccentPalette;
   dark: boolean;
   error: LoadFailure | null;
   loading: boolean;
@@ -41,7 +41,7 @@ export type DebugBodyProps = {
 };
 
 export function DebugBody(p: DebugBodyProps) {
-  const { t, lang, mt, t1, t2, bdr, a, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
+  const { t, lang, mt, t1, t2, bdr, dark, error, loading, tkL, debugStatus, company, ticker, dataSource, mode, pd, preferUsd,
     reporting, proxyStatusCls, proxyStatusLabel, wwwOk, dataOk, wwwBase, dataBase, wwwProxyUrl, dataProxyUrl, logs } = p;
   return (
     // two columns from lg up, so the rows keep the width they were made for (the old popover was 22rem)
@@ -53,7 +53,7 @@ export function DebugBody(p: DebugBodyProps) {
         <div className={`rounded-lg border ${bdr} divide-y divide-slate-200 dark:divide-slate-700/60`}>
           <div className="flex items-start justify-between gap-3 px-3 py-2">
             <span className={`text-xs ${mt}`}>{t('debug.status', lang)}</span>
-            <span className={`text-xs font-mono text-right break-words ${error ? 'text-red-500' : loading || tkL ? 'text-amber-500' : a.statusOk}`}>
+            <span className={`text-xs font-mono text-right break-words ${error ? 'text-red-500' : loading || tkL ? 'text-amber-500' : BRAND.ok}`}>
               {debugStatus}
             </span>
           </div>
@@ -176,7 +176,7 @@ export function DebugBody(p: DebugBodyProps) {
             <div className="px-3 py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className={`text-xs ${mt}`}>Static cache</span>
-                <span className={`text-xs font-mono ${dataOk ? a.statusOk : mt}`}>
+                <span className={`text-xs font-mono ${dataOk ? BRAND.ok : mt}`}>
                   {dataOk ? '● loaded' : '● waiting'}
                 </span>
               </div>
@@ -194,7 +194,7 @@ export function DebugBody(p: DebugBodyProps) {
           {logs.length ? (
             <div className="space-y-1">
               {logs.slice(-10).map((entry, index) => (
-                <div key={`${index}-${entry}`} className={`text-[10px] font-mono whitespace-pre-wrap break-words ${entry.startsWith('❌') ? 'text-red-500' : entry.startsWith('✅') ? a.statusOk : t2}`}>
+                <div key={`${index}-${entry}`} className={`text-[10px] font-mono whitespace-pre-wrap break-words ${entry.startsWith('❌') ? 'text-red-500' : entry.startsWith('✅') ? BRAND.ok : t2}`}>
                   {entry}
                 </div>
               ))}

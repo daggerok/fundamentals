@@ -3,7 +3,7 @@
 // system follows matchMedia('(prefers-color-scheme: dark)'). Pattern of theme-utils in daggerok/youtube,
 // with its clock-based "auto" replaced by the OS setting. The inline script in src/index.html
 // repeats isDarkTheme(readThemeMode(...)) in a few lines; src/theme-inline.test.ts keeps both in step.
-// copied from accounts src/shared/theme/index.ts, pattern theme-toggle (the palette part comes with the palette PR)
+// copied from accounts src/shared/theme/index.ts, patterns theme-toggle and color-palettes
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 export const THEME_KEY = 'fundamentals-theme';
@@ -43,6 +43,35 @@ export function readThemeMode(storage: KeyValue | undefined): ThemeMode {
 export function saveThemeMode(storage: KeyValue | undefined, m: ThemeMode): void {
   try {
     storage?.setItem(THEME_KEY, m);
+  } catch {
+    // private window or blocked storage: the choice lives until reload
+  }
+}
+
+// Color palettes (pattern color-palettes, UI review U30): the accent of the whole app, the logo, titles, pills, buttons,
+// checkboxes, focus borders and live dots; gains and losses and the section and chart colours keep theirs. green is
+// fundamentals' own family (Emerald Ledger), indigo the violet of gex and options-desk, blue the blue of investments.
+// Each palette is a set of CSS variables on html[data-palette] (src/index.css); the inline script of src/index.html sets
+// the attribute before the first paint, src/theme-inline.test.ts keeps it in step with readPalette
+export const PALETTES = ['green', 'indigo', 'blue'] as const;
+export type Palette = (typeof PALETTES)[number];
+export const PALETTE_KEY = 'fundamentals-palette';
+export const DEFAULT_PALETTE: Palette = 'green';
+
+export const isPalette = (v: unknown): v is Palette => typeof v === 'string' && (PALETTES as readonly string[]).indexOf(v) >= 0;
+
+export function readPalette(storage: KeyValue | undefined): Palette {
+  try {
+    const v = storage?.getItem(PALETTE_KEY);
+    return isPalette(v) ? v : DEFAULT_PALETTE;
+  } catch {
+    return DEFAULT_PALETTE;
+  }
+}
+
+export function savePalette(storage: KeyValue | undefined, p: Palette): void {
+  try {
+    storage?.setItem(PALETTE_KEY, p);
   } catch {
     // private window or blocked storage: the choice lives until reload
   }

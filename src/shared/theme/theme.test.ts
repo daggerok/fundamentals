@@ -2,8 +2,8 @@
 /// <reference types="node" />
 /// <reference lib="esnext" />
 import { describe, expect, test } from 'bun:test';
-// copied from accounts src/shared/theme/theme.test.ts, pattern theme-toggle
-import { DEFAULT_THEME_MODE, THEME_KEY, isDarkTheme, isThemeMode, nextThemeMode, readThemeMode, saveThemeMode, themeIcon, themeTitle } from '.';
+// copied from accounts src/shared/theme/theme.test.ts, patterns theme-toggle and color-palettes
+import { DEFAULT_PALETTE, DEFAULT_THEME_MODE, PALETTES, PALETTE_KEY, THEME_KEY, readPalette, savePalette, isDarkTheme, isThemeMode, nextThemeMode, readThemeMode, saveThemeMode, themeIcon, themeTitle } from '.';
 
 const memory = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -48,5 +48,26 @@ describe('theme', () => {
     saveThemeMode(s, 'light');
     expect(s.m.get(THEME_KEY)).toBe('light');
     expect(isThemeMode('nope')).toBe(false);
+  });
+});
+
+describe('palette', () => {
+  test('green by default, a stored palette is kept, junk falls back', () => {
+    expect(readPalette(memory())).toBe(DEFAULT_PALETTE);
+    expect(DEFAULT_PALETTE).toBe('green');
+    expect(readPalette(memory({ [PALETTE_KEY]: 'indigo' }))).toBe('indigo');
+    expect(readPalette(memory({ [PALETTE_KEY]: 'options-desk' }))).toBe('green');
+    expect(readPalette(undefined)).toBe('green');
+    expect(PALETTES).toEqual(['green', 'indigo', 'blue']);
+  });
+
+  test('saves the choice; a throwing storage is safe', () => {
+    const s = memory();
+    savePalette(s, 'blue');
+    expect(s.m.get(PALETTE_KEY)).toBe('blue');
+    expect(readPalette(s)).toBe('blue');
+    const boom = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    expect(readPalette(boom)).toBe('green');
+    expect(() => savePalette(boom, 'indigo')).not.toThrow();
   });
 });

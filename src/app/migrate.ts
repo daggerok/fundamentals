@@ -7,8 +7,8 @@
 // new name wins; every earlier key is removed with removeItem, one by one, never clear(). The only file that still
 // names the earlier keys
 // adapted from accounts src/shared/rename.ts (migrateStorage), pattern namespaced browser storage
-import { THEME_KEY } from '../shared/theme';
-import { LANG_KEY, PALETTE_KEY, PREFS_KEY, PROXY_DATA_KEY, PROXY_WWW_KEY, sliderToScale } from './prefs';
+import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
+import { LANG_KEY, PREFS_KEY, PROXY_DATA_KEY, PROXY_WWW_KEY, sliderToScale } from './prefs';
 
 export const EARLIER_PREFS = 'sec-dash-prefs';
 export const EARLIER_CACHE = 'sec-dash-cache';

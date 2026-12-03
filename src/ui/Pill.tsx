@@ -2,7 +2,7 @@
 // A choice of one among a few short options (period, view, data source, theme, palette, language), in the toolbar and in
 // Settings: one component for both (rules/reusable-components.md). Becomes accounts Pills.tsx and Toggle.tsx in P4-6
 import * as React from 'react';
-import type { AccentPalette } from '../main';
+import { BRAND } from './brand';
 
 /** an option may be switched off with a tip that says why (mode I of a company without 6-K reports) */
 export type PillOption = string | { k: string; l: string; disabled?: boolean; tip?: string };
@@ -12,14 +12,12 @@ export const Pill = ({
   onChange,
   dark,
   title,
-  accent,
 }: {
   value: string;
   options: PillOption[];
   onChange: (k: string) => void;
   dark: boolean;
   title?: string;
-  accent: AccentPalette;
 }) => (
   <div
     title={title}
@@ -40,7 +38,7 @@ export const Pill = ({
           aria-label={tip ? `${l}: ${tip}` : undefined}
           className={`px-2.5 py-1 rounded-md text-sm font-bold leading-none transition-all ${
             value === k
-              ? accent.pillActive
+              ? BRAND.pillOn
               : dark
                 ? 'text-slate-400 hover:text-slate-200'
                 : 'text-slate-500 hover:text-slate-700'
