@@ -226,7 +226,7 @@ In the app **Settings -> Data source**:
 - **CACHE** (default on GitHub Pages): load app-relative `./data/fundamentals/{TICKER}.json`. The browser resolves this to `/fundamentals/data/TSM.json` on this project's Pages deployment and `/data/TSM.json` on localhost.
 - **LIVE** (default on localhost): resolve ticker -> CIK with `company_tickers.json`, then fetch SEC companyfacts via the data proxy.
 
-SEC companyfacts payloads are keyed by CIK and do **not** guarantee a `symbol` field. The app keeps the searched ticker from `company_tickers.json`; the pre-fetch script adds `symbol` and `ticker` only to the local cache wrapper.
+SEC companyfacts payloads are keyed by CIK and do **not** guarantee a `symbol` field. The app keeps the searched ticker from `company_tickers.json`; the pre-fetch script adds `symbol` and `ticker` only to the local cache wrapper, and the company's industry (`sic`, `sicDescription`) from its SEC submissions record (`data.sec.gov/submissions/CIK##########.json`, one more request per ticker). LIVE mode has no industry: the Cloudflare worker relays only the ticker map and companyfacts.
 
 The report selector supports:
 - **Y** - annual `10-K`, `20-F`, and `40-F` reports.

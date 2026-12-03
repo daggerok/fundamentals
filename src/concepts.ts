@@ -205,6 +205,54 @@ export const EXTRA_CON: Record<string, string[]> = {
   shortTermInvestments: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
 };
 
+/**
+ * Rows of the statements by industry (financial review F17, UI review step 3): banks, insurers and REITs get their own
+ * rows instead of the almost empty industrial ones. Like EXTRA_CON they make no columns of their own; until the
+ * industry views read them nothing on the screen changes. Each list in priority order, the first tagged concept of a
+ * period wins.
+ */
+export const INDUSTRY_CON: Record<string, string[]> = {
+  // banks: net interest income and noninterest income are PART_CON (bank revenue); provision for credit losses, the
+  // pre-CECL tag first, then the CECL expense line and the older loan loss lines
+  provisionForCreditLosses: [
+    'ProvisionForLoanLeaseAndOtherLosses',
+    'CreditLossExpenseReversal',
+    'ProvisionForLoanAndLeaseLosses',
+    'ProvisionForLoanLossesExpensed',
+  ],
+  noninterestExpense: ['NoninterestExpense'],
+  // loans net of the allowance (before and after CECL), the gross loans only where neither is tagged
+  loans: [
+    'LoansAndLeasesReceivableNetReportedAmount',
+    'FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss',
+    'LoansAndLeasesReceivableNetOfDeferredIncome',
+  ],
+  deposits: ['Deposits'],
+  // insurers: net premiums earned is PART_CON (the insurer signal); benefits and claims of life, health and property
+  // and casualty filers, the whole of benefits, losses and expenses, net investment income
+  benefitsAndClaims: [
+    'PolicyholderBenefitsAndClaimsIncurredNet',
+    'PolicyholderBenefitsAndClaimsIncurredHealthCare',
+    'IncurredClaimsPropertyCasualtyAndLiability',
+  ],
+  benefitsLossesAndExpenses: ['BenefitsLossesAndExpenses'],
+  netInvestmentIncome: ['NetInvestmentIncome'],
+  // REITs: rental property net of depreciation; the depreciation of real estate (Schedule III, annual) and the gains on
+  // sale of property for an approximate FFO (the tag lists of investments/Stocks scripts/sec/tags.ts)
+  realEstateAssets: ['RealEstateInvestmentPropertyNet'],
+  realEstateDepreciation: [
+    'SECScheduleIIIRealEstateAccumulatedDepreciationDepreciationExpense',
+    'RealEstateAccumulatedDepreciationDepreciationExpense',
+  ],
+  gainOnSaleOfRealEstate: [
+    'GainLossOnSaleOfRealEstateInvestmentProperty',
+    'GainsLossesOnSalesOfInvestmentRealEstate',
+    'GainLossOnSaleOfProperties',
+    'GainLossOnDispositionOfAssets',
+    'GainLossOnSaleOfPropertyPlantEquipment',
+  ],
+};
+
 /** How extractExtras chooses between the concepts of one EXTRA_CON row. */
 const EXTRA_OPTIONS: Record<string, ExtractOptions> = {
   interestExpense: { fallbackOnly: ['InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt'] },
@@ -212,7 +260,7 @@ const EXTRA_OPTIONS: Record<string, ExtractOptions> = {
 
 /** Every concept the static cache keeps (KEEP_CONCEPTS of scripts/fundamentals-data.py). */
 export const KEPT_CONCEPTS: string[] = [
-  ...new Set([...Object.values(CON), ...Object.values(PART_CON), ...Object.values(EXTRA_CON)].flat()),
+  ...new Set([...Object.values(CON), ...Object.values(PART_CON), ...Object.values(EXTRA_CON), ...Object.values(INDUSTRY_CON)].flat()),
 ].sort();
 
 /**

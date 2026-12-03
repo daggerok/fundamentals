@@ -54,11 +54,12 @@ describe('Cloudflare Worker relays only what the app reads', () => {
 });
 
 /**
- * Run fundamentals-data.py main() for TICKERS="T1 T2 T3" against a fake SEC session: the first `ok` companyfacts
- * requests answer 200 with a usable payload, every later one answers 403. SEC is never contacted; DATA_DIR is a
- * fresh folder under the gitignored .test-tmp/, removed afterwards.
+ * Run fundamentals-data.py main() for TICKERS="T1 T2 T3" against a fake SEC session: the first `ok` requests answer
+ * 200 (companyfacts with a usable payload, the submissions record with a SIC code), every later one answers 403. Each
+ * ticker asks for its companyfacts, then its submissions. SEC is never contacted; DATA_DIR is a fresh folder under the
+ * gitignored .test-tmp/, removed afterwards.
  */
-function runFetcher(ok: number): { rc: number; calls: number; written: string[] } {
+function runFetcher(ok: number): { rc: number; calls: number; written: string[]; sic: string[] } {
   const script = fileURLToPath(new URL('../scripts/fundamentals-data.py', import.meta.url));
   const code = [
     'import importlib.util, json, os, sys, types',
@@ -79,15 +80,18 @@ function runFetcher(ok: number): { rc: number; calls: number; written: string[] 
     'class Res:',
     '    def __init__(self, status): self.status_code = status',
     '    def raise_for_status(self): pass',
-    '    def json(self): return facts',
+    '    def json(self): return self.body',
     'class Session:',
     '    def get(self, url, timeout=None):',
-    '        calls.append(url); return Res(200 if len(calls) <= ok else 403)',
+    '        calls.append(url); r = Res(200 if len(calls) <= ok else 403)',
+    '        r.body = {"sic": "6021", "sicDescription": "NATIONAL COMMERCIAL BANKS", "filings": {}} if "/submissions/" in url else facts',
+    '        return r',
     'fd._session = lambda: Session()',
     'os.environ["TICKERS"] = "T1 T2 T3"',
     'rc = fd.main()',
     'written = sorted(p.stem for p in fd.DATA_DIR.glob("T*.json"))',
-    'print(json.dumps({"rc": rc, "calls": len(calls), "written": written}))',
+    'sic = [json.loads((fd.DATA_DIR / f"{t}.json").read_text()).get("sic", "") for t in written]',
+    'print(json.dumps({"rc": rc, "calls": len(calls), "written": written, "sic": sic}))',
   ].join('\n');
   const out = withTestDir('fetcher-403', (dir) => execFileSync('python3', ['-c', code, script, String(ok), dir], { encoding: 'utf8' }));
   return JSON.parse(out.trim().split('\n').pop()!);
@@ -95,14 +99,18 @@ function runFetcher(ok: number): { rc: number; calls: number; written: string[] 
 
 describe('fundamentals-data.py stops on SEC 403', () => {
   test('one 403 aborts the run without retries and the exit code is 1', () => {
-    expect(runFetcher(0)).toEqual({ rc: 1, calls: 1, written: [] });
+    expect(runFetcher(0)).toEqual({ rc: 1, calls: 1, written: [], sic: [] });
+  });
+
+  test('a 403 on the submissions record stops the run too, before the ticker is written', () => {
+    expect(runFetcher(1)).toEqual({ rc: 1, calls: 2, written: [], sic: [] });
   });
 
   test('a 403 after some tickers were fetched still exits 1, so the workflow commits nothing', () => {
-    expect(runFetcher(1)).toEqual({ rc: 1, calls: 2, written: ['T1'] });
+    expect(runFetcher(2)).toEqual({ rc: 1, calls: 3, written: ['T1'], sic: ['6021'] });
   });
 
-  test('a run without a 403 exits 0', () => {
-    expect(runFetcher(3)).toEqual({ rc: 0, calls: 3, written: ['T1', 'T2', 'T3'] });
+  test('a run without a 403 exits 0, every file carries its SIC code', () => {
+    expect(runFetcher(6)).toEqual({ rc: 0, calls: 6, written: ['T1', 'T2', 'T3'], sic: ['6021', '6021', '6021'] });
   });
 });
