@@ -178,6 +178,41 @@ describe('one kind of EPS per row (F12)', () => {
   });
 });
 
+describe('cost of revenue: a sub-line of the same filing is not the total (COST_PART_BELOW)', () => {
+  test('CAT FY2024 and BE FY2025 read CostOfRevenue, not the sub-line under CostOfGoodsAndServicesSold', () => {
+    const cat = rows('CAT');
+    const be = rows('BE');
+    if (!cat || !be) return;
+    // CostOfGoodsAndServicesSold 33 and 18.0 in the same 10-Ks
+    expect(at(cat.costOfRevenue, '2024-12-31')).toMatchObject({ val: 40199000000, _concept: 'CostOfRevenue' });
+    expect(at(be.costOfRevenue, '2025-12-31')).toMatchObject({ val: 1436594000, _concept: 'CostOfRevenue' });
+    // gross profit = revenue - cost: CAT FY2025 67,589 - 44,752
+    expect(at(cat.grossProfit, '2025-12-31').val).toBe(22837000000);
+  });
+
+  test('CAT quarters follow: 2025 Q3 cost of revenue is the CostOfRevenue of the 10-Q', () => {
+    const q = rows('CAT', 'Q');
+    if (!q) return;
+    const row = at(q.costOfRevenue, '2025-09-30');
+    expect(row._concept).toBe('CostOfRevenue');
+    expect(row.val).toBeGreaterThan(10000000000);
+  });
+
+  for (const ticker of ['MSFT', 'LRCX', 'ITW', 'AAPL']) {
+    test(`${ticker}: every cost of revenue equals the plain concept order (aliases close or one alone)`, () => {
+      const facts = load(ticker);
+      if (!facts) return;
+      for (const mode of ['Y', 'Q'] as DataMode[]) {
+        const preference = { preferUsd: false, preferredCurrency: detectPrimaryCurrency(facts, mode) };
+        const now = extractRows(facts, mode, preference, ticker).costOfRevenue;
+        const before = extractMetric(facts, CON.costOfRevenue, mode, preference);
+        expect(now.length).toBeGreaterThan(5);
+        expect(now.map((row) => [row._periodKey, row.val])).toEqual(before.map((row) => [row._periodKey, row.val]));
+      }
+    });
+  }
+});
+
 describe('D&A takes the widest tag first (F13)', () => {
   test('IDR FY2025 and SCHW FY2017 include amortization', () => {
     const idr = rows('IDR');

@@ -1113,16 +1113,19 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
           value = compatible('ocf', 'capex') && ocf != null && cx != null ? ocf - cx : null;
           break;
         // Q mode: net income of the trailing twelve months over the average balance of the year (F6), the label says TTM;
-        // Y mode: the net income of the year over the average of its opening and closing balance, the label says avg
+        // Y mode: the net income of the year over the average of its opening and closing balance, the label says avg.
+        // Both are n/m when equity is <= 0 at either end (ABBV FY2025 3,325 to -3,270 would give 15,367%)
         case 'roe': {
-          if (mode === 'Y') {
-            const opening = earlierKey(periodKey);
-            const roe = compatible('netIncome', 'equity') ? overAverageEquity(ni, opening ? raw('equity', opening) : null, eq) : none;
+          if (mode === 'Y' || mode === 'Q') {
+            const close = balanceKey(periodKey);
+            const opening = close ? earlierKey(close) : undefined;
+            const income = mode === 'Q' ? trailing('netIncome', periodKey) : ni;
+            const closing = close ? raw('equity', close) : null;
+            const roe = compatible('netIncome', 'equity') ? overAverageEquity(income, opening ? raw('equity', opening) : null, closing) : none;
             use(percentOf(roe));
             break;
           }
-          const [income, base] = mode === 'Q' ? [trailing('netIncome', periodKey), averageAt('equity', periodKey)] : [ni, eq];
-          const roe = compatible('netIncome', 'equity') ? equityRatio(income, base) : { value: null };
+          const roe = compatible('netIncome', 'equity') ? equityRatio(ni, eq) : { value: null };
           value = roe.value == null ? null : roe.value * 100;
           nm = roe.nm;
           break;

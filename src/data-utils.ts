@@ -64,12 +64,51 @@ export type ExtractOptions = {
    * 2021 Q2 CapEx was PaymentsToAcquireProductiveAssets 900 (a fab purchase) instead of 386.
    */
   fallbackOnly?: string[];
+  /**
+   * A value below this share of another concept of `keys` that the same filing tags for the same period and unit is a
+   * part of that total, not the total, and is left out: CAT FY2024 CostOfGoodsAndServicesSold 33 next to CostOfRevenue
+   * 40,199 in the same 10-K, BE 21 next to 1,069. Like `totalFirst` for revenue (TOTAL_FIRST_MIN_SHARE).
+   */
+  partBelow?: number;
 };
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
 const OTHER_TAG_SPREAD = 0.05;
 /** A `totalFirst` value below this share of the filing's largest alias is not the total. */
 const TOTAL_FIRST_MIN_SHARE = 0.5;
+
+/** The same period of the same filing in the same unit. */
+const filingSlot = (unit: string, row: any) => `${unit}|${filingId(row)}|${row.start || ''}|${row.end}`;
+
+/**
+ * ExtractOptions.partBelow: drops each row whose value is below `share` of the largest positive value another concept of
+ * the candidates tags for the same filing, period and unit. Candidates left with no rows are removed.
+ */
+function dropParts(candidates: UnitCandidate[], share: number): void {
+  const largest = new Map<string, Map<string, number>>();
+  for (const { concept, unit, rows } of candidates) {
+    for (const row of rows) {
+      if (typeof row.val !== 'number' || row.val <= 0) continue;
+      const slot = filingSlot(unit, row);
+      const byConcept = largest.get(slot) || new Map<string, number>();
+      byConcept.set(concept, Math.max(byConcept.get(concept) ?? 0, row.val));
+      largest.set(slot, byConcept);
+    }
+  }
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const { concept, unit } = candidates[i];
+    candidates[i].rows = candidates[i].rows.filter((row) => {
+      const others = largest.get(filingSlot(unit, row));
+      if (!others) return true;
+      let max = 0;
+      others.forEach((val, other) => {
+        if (other !== concept && val > max) max = val;
+      });
+      return !(max > 0 && Number(row.val) < max * share);
+    });
+    if (!candidates[i].rows.length) candidates.splice(i, 1);
+  }
+}
 
 /**
  * Return the taxonomy map from either a raw SEC companyfacts response or the
@@ -621,6 +660,7 @@ export function extractMetric(
     }
   }
   if (!candidates.length) return [];
+  if (options.partBelow) dropParts(candidates, options.partBelow);
 
   const selectedUnit = selectUnit(candidates, preference);
   if (!selectedUnit) return [];
