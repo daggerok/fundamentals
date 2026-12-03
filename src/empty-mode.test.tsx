@@ -63,16 +63,17 @@ test('a 6-K filer keeps mode I open', async () => {
 });
 
 test('a bank names the income metrics it does not report under the section, in tables and in charts', async () => {
-  await open({ ticker: 'JPM', mode: 'Y' });
-  const income = () => document.querySelector('[data-missing-metrics]')!;
+  // ALLY tags no net interest income of its own (net financing revenue)
+  await open({ ticker: 'ALLY', mode: 'Y' });
+  const income = () => document.querySelector('[data-card="section.income"] [data-missing-metrics]')!;
   expect(income().textContent).toStartWith('No data: ');
-  expect(income().textContent).toContain('Cost of Revenue');
+  expect(income().textContent).toContain('Net Interest Income');
   // a named metric has no row of its own
   const rows = Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent ?? '');
-  expect(rows.some((r) => r.startsWith('Cost of Revenue'))).toBe(false);
+  expect(rows.some((r) => r.startsWith('Net Interest Income'))).toBe(false);
   const { press } = await kit();
   await press(viewSwitch());
-  expect(income().textContent).toContain('Cost of Revenue');
+  expect(income().textContent).toContain('Net Interest Income');
 });
 
 test('the page language follows the language switch', async () => {

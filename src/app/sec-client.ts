@@ -20,7 +20,16 @@ export const UNIFIED = ['http://localhost:8012', 'http://localhost:8010'];
  * The company on screen: `source` says where its facts came from, `updated` when (the cache file's fetch time, or the
  * time of a LIVE load); both are missing in a company saved before they existed
  */
-export type Company = { ticker: string; title: string; cik: string; source?: 'cache' | 'live'; updated?: string };
+export type Company = {
+  ticker: string;
+  title: string;
+  cik: string;
+  source?: 'cache' | 'live';
+  updated?: string;
+  /** the SIC code and its description from the company's SEC record (the cache wrapper; none in LIVE mode) */
+  sic?: string;
+  sicDescription?: string;
+};
 
 /** every proxy base answered with an error or did not answer: the lines go to Debug, the statuses classify the failure */
 export class ProbeFailed extends Error {
@@ -67,7 +76,12 @@ export async function loadStaticFacts(sym: string, baseUri: string = document.ba
     const title = doc.title || doc.entityName || ticker;
     // the time the fetcher wrote the file (F18: a stale cache shows its date in the company header)
     const updated = typeof doc.updated === 'string' ? doc.updated : undefined;
-    return { facts, company: { ticker, title, cik, source: 'cache', ...(updated ? { updated } : {}) } };
+    // the industry of the company (F17): which statements the dashboard shows
+    const industry = {
+      ...(typeof doc.sic === 'string' && doc.sic ? { sic: doc.sic } : {}),
+      ...(typeof doc.sicDescription === 'string' && doc.sicDescription ? { sicDescription: doc.sicDescription } : {}),
+    };
+    return { facts, company: { ticker, title, cik, source: 'cache', ...(updated ? { updated } : {}), ...industry } };
   } catch {
     return null;
   }

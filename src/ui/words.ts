@@ -70,6 +70,24 @@ export function metricName(key: string): string | undefined {
     dpo: t('DPO, days'),
     dilutedShares: t('Diluted Shares (weighted)'),
     dilution: t('Share Dilution YoY'),
+    // the industry statements (F17)
+    netInterestIncome: t('Net Interest Income'),
+    noninterestIncome: t('Noninterest Income'),
+    provisionForCreditLosses: t('Provision for Credit Losses'),
+    noninterestExpense: t('Noninterest Expense'),
+    efficiencyRatio: t('Efficiency Ratio'),
+    loans: t('Loans'),
+    deposits: t('Deposits'),
+    loansToDeposits: t('Loans/Deposits'),
+    premiumsEarned: t('Premiums Earned'),
+    netInvestmentIncome: t('Net Investment Income'),
+    benefitsAndClaims: t('Benefits and Claims'),
+    benefitsLossesAndExpenses: t('Benefits, Losses and Expenses'),
+    lossRatio: t('Loss Ratio (approx.)'),
+    gainOnSaleOfRealEstate: t('Gains on Sale of Real Estate'),
+    ffo: t('FFO (approx.)'),
+    ffoPerShare: t('FFO/Share (approx.)'),
+    realEstateAssets: t('Real Estate, net'),
   };
   return names[key];
 }
@@ -100,6 +118,23 @@ export function metricTip(key: string, mode: Mode): string | undefined {
     dpo: t('Days payables outstanding = accounts payable / cost of revenue x 365 (closing balance); quarterly mode: cost of the 12 months to the column (TTM)'),
     dilutedShares: t('Weighted average diluted share count of the period'),
     dilution: t('Diluted weighted shares / the same a year earlier - 1 (a quarter against the same quarter); above zero: dilution, below: buybacks shrink the count'),
+    netInterestIncome: t('Interest earned on loans and securities minus interest paid on deposits and debt (InterestIncomeExpenseNet)'),
+    noninterestIncome: t('Fees, commissions, trading and other income that is not interest (NoninterestIncome)'),
+    provisionForCreditLosses: t('What the bank sets aside for loans it expects to lose (ProvisionForLoanLeaseAndOtherLosses, else CreditLossExpenseReversal)'),
+    noninterestExpense: t('Salaries, premises, technology and other costs of running the bank (NoninterestExpense)'),
+    efficiencyRatio: t('Noninterest expense / revenue (net interest income + noninterest income); lower is better, many banks run at 55% to 65%'),
+    loans: t('Loans net of the allowance for credit losses (gross loans where the net amount is not tagged), at the balance sheet date'),
+    deposits: t('Customer deposits at the balance sheet date (Deposits)'),
+    loansToDeposits: t('Loans / deposits at the balance sheet date: how much of its deposits the bank has lent out'),
+    premiumsEarned: t('Net premiums earned over the period (PremiumsEarnedNet)'),
+    netInvestmentIncome: t('Income from the investments that back the reserves (NetInvestmentIncome)'),
+    benefitsAndClaims: t('Policyholder benefits and claims incurred, net (life, health, property and casualty tags)'),
+    benefitsLossesAndExpenses: t('All benefits, losses and expenses together (BenefitsLossesAndExpenses)'),
+    lossRatio: t('Approximate: benefits and claims / net premiums earned. Life insurers book benefits beyond premiums (reserve growth, annuities), so above 100% is common there; not the combined ratio'),
+    gainOnSaleOfRealEstate: t('Gains on sales of real estate (a loss below zero); tagged only in a period with sales'),
+    ffo: t('Approximate funds from operations = net income + D&A (else the Schedule III depreciation of real estate) - gains on sale of real estate (a missing gain counts as 0). The reported FFO also adds back impairments and differs in other details'),
+    ffoPerShare: t('FFO (approx.) / shares outstanding'),
+    realEstateAssets: t('Real estate held for investment, net of accumulated depreciation (RealEstateInvestmentPropertyNet)'),
   };
   return tips[`${key}.${mode}`] ?? tips[key];
 }
@@ -118,10 +153,34 @@ export function notMeaningfulText(reason: string): string {
     negativeRevenue: t('Not meaningful: revenue is zero or negative'),
     negativeCost: t('Not meaningful: cost of revenue is zero or negative'),
     shareScale: t('Not meaningful: one share count is more than 20 times the other, a scale error (one year tagged in thousands)'),
+    noDeposits: t('Not meaningful: deposits are zero or negative'),
+    noPremiums: t('Not meaningful: net premiums earned are zero or negative'),
     bank: t('Not meaningful for a bank or a broker (the company reports noninterest income): interest is its business, deposits fund it, it has no inventory or trade receivables'),
     insurer: t('Not meaningful for an insurer (the company reports net premiums earned): premiums and the investments that back its reserves are its business, not trade working capital or a cost of debt'),
   };
   return why[reason] ?? t('n/m');
+}
+
+/** the name of an industry whose statements the dashboard shows (app/industry.ts) */
+export function industryName(kind: string): string {
+  const names: Record<string, string> = {
+    bank: t('Bank'),
+    insurer: t('Insurer'),
+    reit: t('REIT'),
+    utility: t('Utility'),
+  };
+  return names[kind] ?? kind;
+}
+
+/** what the dashboard does for an industry, said once under the company header */
+export function industryNote(kind: string): string {
+  const notes: Record<string, string> = {
+    bank: t('Bank statements: net interest income, provisions, loans and deposits instead of gross profit, working capital and free cash flow'),
+    insurer: t('Insurer statements: premiums, benefits and claims and an approximate loss ratio instead of gross profit, working capital and free cash flow'),
+    reit: t('REIT statements: an approximate FFO and the real estate it owns instead of gross profit and free cash flow'),
+    utility: t('A utility: free cash flow is often negative by design, the spending on its network is funded with debt and earned back through regulated rates'),
+  };
+  return notes[kind] ?? '';
 }
 
 /** how a value that no filing reports for its own period was made */

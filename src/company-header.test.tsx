@@ -130,9 +130,31 @@ test('AAPL Q: a derived Q4 links both filings it is built from; a click pins the
   expect(tipRow('how')).toContain('sum of the last 4 quarters');
 });
 
-test('JPM: an n/m cell says why in its tooltip', async () => {
-  await open('JPM');
-  await mouse('mouseover', cell('EBITDA', '2025'));
+test('ABBV: an n/m cell says why in its tooltip', async () => {
+  await open('ABBV');
+  await mouse('mouseover', cell('ROE (avg)', '2025'));
   expect(tip()!.textContent).toContain('n/m');
-  expect(tipRow('note')).toContain('Not meaningful for a bank or a broker');
+  expect(tipRow('note')).toBe('Not meaningful: equity is zero or negative');
+});
+
+test('the industry: the SIC description as a chip, and a line on the statements of a bank, an insurer, a REIT, a utility', async () => {
+  await open('JPM');
+  expect(chip('industry')!.textContent).toBe('IndustryNational commercial banks');
+  expect(chip('industry')!.title).toBe('National commercial banks, SIC 6021. Statements of: Bank');
+  expect(document.querySelector('[data-industry-note="bank"]')!.textContent).toContain('net interest income, provisions, loans and deposits');
+  // a bank's row has its formula in the cell tooltip too
+  await mouse('mouseover', cell('Efficiency Ratio', '2025'));
+  expect(tipRow('how')).toContain('Noninterest expense / revenue');
+  await unmount?.();
+  await open('NEE');
+  expect(document.querySelector('[data-industry-note="utility"]')!.textContent).toContain('free cash flow is often negative by design');
+  await unmount?.();
+  // an industrial company: the chip, no line; BLK: a broker code without a bank's rows stays industrial and says so
+  await open('AAPL');
+  expect(chip('industry')!.textContent).toBe('IndustryElectronic computers');
+  expect(document.querySelector('[data-industry-note]')).toBeNull();
+  await unmount?.();
+  await open('BLK');
+  expect(chip('industry')!.title).toContain('Industrial statements: its facts have none of the rows of a bank');
+  expect(document.querySelector('[data-industry-note]')).toBeNull();
 });

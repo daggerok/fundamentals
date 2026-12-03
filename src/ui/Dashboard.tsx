@@ -8,7 +8,7 @@ import { edgarUrl } from '../app/load-error';
 import type { Mode, View } from '../app/prefs';
 import type { Processed } from '../app/process';
 import type { Company } from '../app/sec-client';
-import { SEC } from '../app/statements';
+import { sectionsFor } from '../app/statements';
 import type { CellTipApi } from './CellTipHost';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
@@ -37,8 +37,9 @@ export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lan
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
-      {SEC.map((section) => (
+      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
+      {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
+      {sectionsFor(pd.industry.kind).map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} ticker={ticker} lang={lang} />
       ))}
     </div>

@@ -37,7 +37,7 @@ import {
   type Company,
 } from '../app/sec-client';
 import { hasInterimReports } from '../app/section-data';
-import { SEC } from '../app/statements';
+import { rowDef } from '../app/statements';
 import { findTicker } from '../app/suggest';
 import { loadStatus } from '../app/status';
 import { addCompany, removeCompany } from '../app/compare';
@@ -171,8 +171,8 @@ export function App() {
   // Processed dashboard data is derived, computed once per facts, mode and currency preference. An unexpected shape of
   // the facts that makes it throw shows the red notice with the resets instead of a blank page (U14)
   const processed = useMemo(
-    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker)) : null),
-    [factsCache, mode, preferUsd, company?.ticker],
+    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker, company?.sic)) : null),
+    [factsCache, mode, preferUsd, company?.ticker, company?.sic],
   );
   const pd = processed?.value ?? null;
   /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
@@ -504,30 +504,29 @@ export function App() {
   /** what the provenance tooltip of a table cell says (F16): the row key and the column index of the cell */
   const tipInfo = (key: string, col: number): CellInfo | null => {
     if (!pd) return null;
-    for (const section of SEC) {
-      const computed = (section.computed || []).find((c) => c.key === key);
-      const m = computed || section.metrics.find((c) => c.key === key);
-      if (!m) continue;
-      const d = (computed ? pd.computedSeries : pd.metricSeries)[m.key]?.[col];
-      if (!d) return null;
-      const source = (computed ? pd.computedSource : pd.metricSource)[m.key];
-      const unit = rowUnit(m.unit, source?.currency, null);
-      const how = d.derived
-        ? derivedText(d.derived).replace(/^[^:]*:\s*/, '')
-        : computed
-          ? rowTip(m.key, mode) || t('computed from the rows of this column')
-          : d.periodKey === TTM_KEY
-            ? t('Trailing twelve months: the sum of the last 4 quarters')
-            : undefined;
-      return {
-        title: `${rowLabel(m.key, m.label, mode)}, ${d.periodKey === TTM_KEY ? t('TTM') : pd.getLabel(d.periodKey)}`,
-        value: d.nm ? t('n/m') : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
-        ...(d.nm ? { note: notMeaningfulText(d.nm) } : {}),
-        ...(how ? { how } : {}),
-        ...(d.src ? { prov: d.src } : {}),
-      };
-    }
-    return null;
+    // every row of every industry's statements (app/statements.ts rowDef)
+    const row = rowDef(key);
+    if (!row) return null;
+    const m = row.def;
+    const computed = row.computed;
+    const d = (computed ? pd.computedSeries : pd.metricSeries)[m.key]?.[col];
+    if (!d) return null;
+    const source = (computed ? pd.computedSource : pd.metricSource)[m.key];
+    const unit = rowUnit(m.unit, source?.currency, null);
+    const how = d.derived
+      ? derivedText(d.derived).replace(/^[^:]*:\s*/, '')
+      : computed
+        ? rowTip(m.key, mode) || t('computed from the rows of this column')
+        : d.periodKey === TTM_KEY
+          ? t('Trailing twelve months: the sum of the last 4 quarters')
+          : undefined;
+    return {
+      title: `${rowLabel(m.key, m.label, mode)}, ${d.periodKey === TTM_KEY ? t('TTM') : pd.getLabel(d.periodKey)}`,
+      value: d.nm ? t('n/m') : `${formatValue(d.value, m.unit)}${unit ? ` ${unit}` : ''}`,
+      ...(d.nm ? { note: notMeaningfulText(d.nm) } : {}),
+      ...(how ? { how } : {}),
+      ...(d.src ? { prov: d.src } : {}),
+    };
   };
 
   // the panels' tones: both themes in one class list (Tailwind dark: variants, U29), so no component takes the theme
