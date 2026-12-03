@@ -1,10 +1,10 @@
-// Checks of config files and of main.tsx source text that have no render test yet; the menus, Prefer USD, the proxy
+// Checks of config files and of ui/App.tsx source text that have no render test yet; the menus, Prefer USD, the proxy
 // dots and the proxy command are render tests (app-shell, search, load-errors .test.tsx; U34: the rest follows)
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { PROXY_COMMAND } from './app/sec-client';
 
-const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('./ui/App.tsx', import.meta.url), 'utf8');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const updateWorkflow = readFileSync(
   new URL('../.github/workflows/update-data.yml', import.meta.url),
@@ -14,8 +14,8 @@ const updateWorkflow = readFileSync(
 describe('proxy guidance', () => {
   test('the one command the UI shows is the serve:proxy script (drawn by ui/ProxyHelp.tsx, render test in search.test.tsx)', () => {
     expect(PROXY_COMMAND).toBe('bun install -E && bun serve:proxy');
-    expect(main).not.toContain('bunx local-cors-proxy');
-    expect(main).not.toContain('bun serve:proxy');
+    expect(app).not.toContain('bunx local-cors-proxy');
+    expect(app).not.toContain('bun serve:proxy');
   });
 
   test('starts both User-Agent-aware Bun relays without recursive serve scripts', () => {
@@ -39,8 +39,8 @@ describe('SEC cache schedule', () => {
 
 describe('state safety', () => {
   test('search checks after every await that no newer search began', () => {
-    const start = main.indexOf('const search = async');
-    const body = main.slice(start, main.indexOf('\n  };\n', start));
+    const start = app.indexOf('const search = async');
+    const body = app.slice(start, app.indexOf('\n  };\n', start));
     expect(body).toContain('const current = searchGuard.begin();');
     const awaits = body.match(/= await /g)?.length ?? 0;
     expect(awaits).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('state safety', () => {
   });
 
   test('processed data is derived once from the facts, not stored and recomputed by hand', () => {
-    expect(main).not.toContain('setPd(');
-    expect(main.match(/\bproc\(/g)).toHaveLength(1); // the useMemo; proc itself lives in app/process.ts
+    expect(app).not.toContain('setPd(');
+    expect(app.match(/\bproc\(/g)).toHaveLength(1); // the useMemo; proc itself lives in app/process.ts
   });
 });

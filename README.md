@@ -112,9 +112,9 @@ bun run build-github-pages
 fundamentals/
 ├── src/
 │   ├── index.html, index.css
-│   ├── main.tsx                 # App: toolbar, sections, data loading (split further in P4)
-│   ├── app/                     # pure rules + tests: load-error, sec-client, chart-scale, section-data, scroll-end, focus, overlay, travel
-│   ├── ui/                      # components: Banner, Pill, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, ProxyHelp, TableBox, format.ts
+│   ├── main.tsx                 # entry: moves the earlier keys, draws ui/App
+│   ├── app/                     # pure rules + tests: process, prefs, load-error, sec-client, chart-scale, section-data, table-fit, scroll-end, focus, overlay, travel
+│   ├── ui/                      # components: App, TickerSearch, Dashboard, Card, Zoom, SectionCard, MetricTable, MetricChart, ChartGrid, SlidePanel, SettingsPanel, DebugPanel, MobileMenu, format.ts
 │   ├── build/imports.test.ts    # source scan: no name imported twice
 │   ├── data-utils.ts            # periods, currencies, metric extraction
 │   ├── concepts.ts              # XBRL concepts per metric

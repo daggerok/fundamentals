@@ -28,7 +28,7 @@ afterEach(async () => {
   unmount = null;
   (await kit()).removeAppKeys();
 });
-const sectionTitles = () => Array.from(document.querySelectorAll('h3')).map((h) => h.textContent);
+const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
 
 test('main.tsx moves the earlier keys before any other module reads its settings: app/migrate-boot is its first import', () => {
   const main = readFileSync(join(__dirname, 'main.tsx'), 'utf8');

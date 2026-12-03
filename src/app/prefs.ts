@@ -100,7 +100,7 @@ export function setTextScale(v: number, storage: (Read & Write) | undefined = gl
   }
 }
 
-/** --scale on <html>: the font sizes of the tables and charts read it (index.css, main.tsx) */
+/** --scale on <html>: the font sizes of the tables and charts read it (index.css, ui/MetricTable.tsx, ui/MetricChart.tsx) */
 export function applyTextScale(scale: number): void {
   document.documentElement.style.setProperty('--scale', String(scale));
 }

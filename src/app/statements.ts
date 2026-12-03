@@ -8,8 +8,6 @@ export type SectionDef = {
   titleKey: string;
   title: string;
   color: string;
-  hc: string;
-  hcL: string;
   /** Amounts over a period (income statement, cash flow): Q mode sums the last 4 quarters of them in the TTM column. */
   flow?: boolean;
   metrics: MetricDef[];
@@ -21,8 +19,6 @@ export const SEC: SectionDef[] = [
     titleKey: 'section.income',
     title: '📊 Income Statement',
     color: 'emerald',
-    hc: 'from-emerald-900/30 to-teal-900/20',
-    hcL: 'from-emerald-50 to-teal-50',
     flow: true,
     metrics: [
       { key: 'revenue', label: 'Revenue', unit: '$M' },
@@ -54,8 +50,6 @@ export const SEC: SectionDef[] = [
     titleKey: 'section.cash',
     title: '💰 Cash Flow',
     color: 'blue',
-    hc: 'from-blue-900/30 to-cyan-900/20',
-    hcL: 'from-blue-50 to-cyan-50',
     flow: true,
     metrics: [
       { key: 'ocf', label: 'Operating CF', unit: '$M' },
@@ -77,8 +71,6 @@ export const SEC: SectionDef[] = [
     titleKey: 'section.balance',
     title: '🏦 Balance Sheet',
     color: 'purple',
-    hc: 'from-purple-900/30 to-pink-900/20',
-    hcL: 'from-purple-50 to-pink-50',
     metrics: [
       { key: 'assets', label: 'Total Assets', unit: '$M' },
       { key: 'currentAssets', label: 'Current Assets', unit: '$M' },
@@ -111,8 +103,6 @@ export const SEC: SectionDef[] = [
     titleKey: 'section.pershare',
     title: '📈 Per Share & Other',
     color: 'amber',
-    hc: 'from-amber-900/30 to-orange-900/20',
-    hcL: 'from-amber-50 to-orange-50',
     metrics: [
       { key: 'sharesOut', label: 'Shares Outstanding', unit: '#M' },
       { key: 'dilutedShares', label: 'Diluted Shares (weighted)', unit: '#M' },
