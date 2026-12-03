@@ -68,6 +68,21 @@ test('Russian lines keep the placeholders of their English text', () => {
   expect(wrong).toEqual([]);
 });
 
+// pattern i18n-en-ru, Russian style rules: informal «ты» everywhere, never «вы» and «ты» in one app. The pronouns and the
+// polite imperatives of the verbs a UI uses; a word list, not an "-ите" ending rule, which would hit «сайте» or «кредите»
+const FORMAL = new RegExp(
+  '(^|[^а-яё])(вы|вас|вам|вами|ваш[а-яё]*|' +
+    '(введ|нажм|подожд|запуст|повтор|откро|закро|выбер|укаж|провер|сохран|обнов|перезагруз|скопиру|встав|удал|добав|установ|войд|зайд|использу|попробу|убед|отмет|включ|выключ|загруз|смотр|посмотр)(ите|йте|ьте))(?![а-яё])',
+  'i',
+);
+
+test('Russian lines speak in the informal form («ты»), never «вы»', () => {
+  expect(Object.values(RU).filter((s) => FORMAL.test(s.toLowerCase()))).toEqual([]);
+  // the check itself: it catches the polite forms and lets the informal ones and look-alike nouns through
+  ['Введите тикер', 'Нажмите: тёмная', 'Подождите минуту', 'Ваша палитра', 'вы входите сами'].forEach((s) => expect(FORMAL.test(s.toLowerCase())).toBe(true));
+  ['Введи тикер', 'Нажми: тёмная', 'Подожди минуту и повтори', 'на сайте', 'Выручка', 'Выкл'].forEach((s) => expect(FORMAL.test(s.toLowerCase())).toBe(false));
+});
+
 test('no em or en dash in either language', () => {
   const all = Object.keys(RU).concat(Object.values(RU));
   expect(all.filter((s) => /[–—]/.test(s))).toEqual([]);
