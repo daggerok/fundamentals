@@ -16,7 +16,7 @@
 > | No tests, no CI | `bun test` (unit and happy-dom render tests), tsc gate, GitHub Actions CI |
 > | Monolithic code | in progress: rules and components move from `src/main.tsx` into `src/app/` and `src/ui/` (P2 done in part, P4 planned) |
 > | No rate limiting in the browser | still open for LIVE mode; CACHE mode makes no SEC requests |
-> | localStorage cache up to 4 MB | still open: IndexedDB planned (P4-2) |
+> | localStorage cache up to 4 MB | fixed: the last company lives in IndexedDB `fundamentals`, keys prefixed (P4-2) |
 > | "Consider Recharts if built" | not taken: plain SVG charts stay (no chart library) |
 
 ---

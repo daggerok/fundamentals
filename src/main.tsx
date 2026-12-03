@@ -1,6 +1,8 @@
 // main.tsx — fundamentals-runtime UI parity + EN/RU i18n
 // Data/proxy logic matches fundamentals-runtime; language is the intentional delta.
 
+// first: it moves what was stored under the earlier sec-* names, before the modules below read their settings
+import './app/migrate-boot';
 import React, {
   useState,
   useEffect,
@@ -32,9 +34,25 @@ import { compact, formatValue, metricTitle, rowUnit, sectionCurrency } from './u
 import { chartScale, xLabelIndexes } from './app/chart-scale';
 import { TTM_KEY, chartPoints } from './app/quarters';
 import { hasValues, proc, type MetricSource } from './app/process';
-import type { DataSource, Mode, View } from './app/prefs';
+import {
+  LANG_KEY,
+  PALETTE_KEY,
+  PROXY_DATA_KEY,
+  PROXY_WWW_KEY,
+  THEME_KEY,
+  loadPrefs,
+  readKey,
+  saveKey,
+  savePrefs,
+  scaleToSlider,
+  sliderToScale,
+  type DataSource,
+  type Mode,
+  type View,
+} from './app/prefs';
+import { LAST, cacheGet, cacheSet } from './app/cache';
+import { SettingsResets } from './ui/SettingsResets';
 import { SEC, TTM_RATIOS } from './app/statements';
-import { defaultDataSource } from './app/source';
 import { findTicker, stepIndex, suggestions } from './app/suggest';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
@@ -127,9 +145,6 @@ function normalizeColorTheme(v: unknown): ColorThemeId {
   return v === 'options-desk' ? 'options-desk' : DEFAULT_COLOR_THEME;
 }
 
-const LS_P = 'sec-dash-prefs';
-const LS_C = 'sec-dash-cache';
-const LS_LANG = 'sec-lang';
 
 const translations: Record<Language, Record<string, string>> = {
   en: {
@@ -197,6 +212,11 @@ const translations: Record<Language, Record<string, string>> = {
     'settings.proxyReset': 'Reset proxy URLs to defaults',
     'settings.proxyData': 'data.sec.gov proxy',
     'settings.clearCache': 'Clear cached company',
+    'reset.reset': 'Reset',
+    'reset.full': 'Full',
+    'reset.viewTip': 'Ticker, period, view, text size, data source, theme, palette and language back to their defaults; the proxy URLs and the cached company stay',
+    'reset.fullTip': 'Everything this app keeps in this browser: the choices, the proxy URLs and the cached company',
+    'reset.fullSwitchTip': 'Ticked: Reset also forgets the proxy URLs and the cached company',
     'proxy.actual': 'Start both SEC proxies with one command:',
     'debug.title': 'Debug',
     'debug.overview': 'Overview',
@@ -424,6 +444,11 @@ const translations: Record<Language, Record<string, string>> = {
     'settings.proxyReset': 'Сбросить URL прокси',
     'settings.proxyData': 'Прокси data.sec.gov',
     'settings.clearCache': 'Очистить кэш компании',
+    'reset.reset': 'Сброс',
+    'reset.full': 'Полный',
+    'reset.viewTip': 'Тикер, период, вид, размер текста, источник данных, тема, палитра и язык по умолчанию; URL прокси и сохранённая компания остаются',
+    'reset.fullTip': 'Всё, что приложение хранит в этом браузере: выбор, URL прокси и сохранённую компанию',
+    'reset.fullSwitchTip': 'С галочкой Сброс забывает и URL прокси, и сохранённую компанию',
     'proxy.actual': 'Запустите оба SEC-прокси одной командой:',
     'debug.title': 'Отладка',
     'debug.overview': 'Обзор',
@@ -634,79 +659,14 @@ const TC: Record<
   },
 };
 
-const LS_WWW_PROXY = 'sec-proxy-www';
-const LS_DATA_PROXY = 'sec-proxy-data';
-
-function lp(): any {
+/** the browser's localStorage, or none in a blocked or private window */
+const storage = (): Storage | undefined => {
   try {
-    return JSON.parse(localStorage.getItem(LS_P) || '{}');
+    return globalThis.localStorage;
   } catch {
-    return {};
+    return undefined;
   }
-}
-function sp(p: any) {
-  try {
-    localStorage.setItem(LS_P, JSON.stringify(p));
-  } catch {}
-}
-function lc(): any {
-  try {
-    return JSON.parse(localStorage.getItem(LS_C) || 'null');
-  } catch {
-    return null;
-  }
-}
-/** Cancels the sc() write that is still waiting for idle time; a newer sc() or cc() replaces it. */
-let cancelPendingCacheWrite: (() => void) | null = null;
-
-/** Persist the last companyfacts. JSON.stringify + setItem block the main thread, so by default they run when the browser is idle; `immediate` writes now (beforeunload). */
-function sc(c: any, immediate = false) {
-  cancelPendingCacheWrite?.();
-  cancelPendingCacheWrite = null;
-  const run = () => {
-    cancelPendingCacheWrite = null;
-    try {
-      const j = JSON.stringify(c);
-      // Prefer full cache; if over ~4MB quota, keep company-only so UI can restore shell + offer refresh
-      if (j.length < 4 * 1024 * 1024) {
-        localStorage.setItem(LS_C, j);
-        return;
-      }
-      localStorage.setItem(
-        LS_C,
-        JSON.stringify({ company: c?.company || null, facts: null, partial: true }),
-      );
-    } catch {
-      try {
-        localStorage.setItem(
-          LS_C,
-          JSON.stringify({ company: c?.company || null, facts: null, partial: true }),
-        );
-      } catch {}
-    }
-  };
-  if (immediate) {
-    run();
-    return;
-  }
-  if (typeof requestIdleCallback === 'function') {
-    const id = requestIdleCallback(run, { timeout: 2000 });
-    cancelPendingCacheWrite = () => cancelIdleCallback(id);
-  } else {
-    const id = setTimeout(run, 0);
-    cancelPendingCacheWrite = () => clearTimeout(id);
-  }
-}
-function cc() {
-  cancelPendingCacheWrite?.();
-  cancelPendingCacheWrite = null;
-  try {
-    localStorage.removeItem(LS_C);
-  } catch {}
-}
-
-const sliderToScale = (v: number) => 0.7 + (v / 100) * 0.8;
-const DEFAULT_SCALE_SLIDER = 50;
+};
 
 /** Text of a ratio cell that has no number because the ratio is not meaningful there; the tooltip says why. */
 function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language }) {
@@ -895,12 +855,16 @@ function loadErrorText(f: LoadFailure, lang: Language): string {
 }
 
 export function App() {
-  const prefs = useMemo(() => lp(), []);
-  const cached = useMemo(() => lc(), []);
+  // the saved choices (app/prefs.ts), read once per mount; the theme, palette, language and proxy URLs have their own keys
+  const prefs = useMemo(() => loadPrefs(storage(), window.location), []);
 
-  const [lang, setLang] = useState<Language>(
-    () => (localStorage.getItem(LS_LANG) as Language) || 'en',
-  );
+  const [lang, setLangState] = useState<Language>(() => (readKey(storage(), LANG_KEY) === 'ru' ? 'ru' : 'en'));
+  // the theme, palette, language and proxy URLs are stored when the visitor picks them, never on start, so a default
+  // that changes later reaches everyone who never picked one
+  const setLang = (next: Language) => {
+    saveKey(storage(), LANG_KEY, next);
+    setLangState(next);
+  };
   const [ticker, setTicker] = useState(prefs.ticker || 'AAPL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<LoadFailure | null>(null);
@@ -915,18 +879,28 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const themeHome = useRef<HTMLSpanElement>(null);
   const themeAway = useRef<HTMLSpanElement>(null);
-  const [company, setCompany] = useState<any>(cached?.company || null);
+  const [company, setCompany] = useState<any>(null);
+  /** the last company comes back from IndexedDB after the first paint (app/cache.ts); the empty text waits for it */
+  const [restoring, setRestoring] = useState(true);
+  /** the company restored from the cache: a search finds its CIK even before the ticker list arrives */
+  const restored = useRef<Company | null>(null);
+  /** the company on screen was just read from the cache: it is not written back */
+  const fromCache = useRef(false);
   const [tickers, setTickers] = useState<any>(null);
   const [tkL, setTkL] = useState(false);
   const [wwwOk, setWwwOk] = useState(false);
-  const [dataOk, setDataOk] = useState(!!cached?.company);
+  const [dataOk, setDataOk] = useState(false);
   // Configured proxy bases (editable in Settings; persisted)
-  const [wwwProxyUrl, setWwwProxyUrl] = useState(
-    () => localStorage.getItem(LS_WWW_PROXY) || DEFAULT_WWW_PROXY,
-  );
-  const [dataProxyUrl, setDataProxyUrl] = useState(
-    () => localStorage.getItem(LS_DATA_PROXY) || DEFAULT_DATA_PROXY,
-  );
+  const [wwwProxyUrl, setWwwProxyState] = useState(() => readKey(storage(), PROXY_WWW_KEY) || DEFAULT_WWW_PROXY);
+  const [dataProxyUrl, setDataProxyState] = useState(() => readKey(storage(), PROXY_DATA_KEY) || DEFAULT_DATA_PROXY);
+  const setWwwProxyUrl = (url: string) => {
+    saveKey(storage(), PROXY_WWW_KEY, url);
+    setWwwProxyState(url);
+  };
+  const setDataProxyUrl = (url: string) => {
+    saveKey(storage(), PROXY_DATA_KEY, url);
+    setDataProxyState(url);
+  };
   /** the visitor set a proxy URL of their own: a hosted page in CACHE mode may then ask it too (U10) */
   const proxyUrlSet = wwwProxyUrl !== DEFAULT_WWW_PROXY || dataProxyUrl !== DEFAULT_DATA_PROXY;
   /** only a local host can run the proxies, so only there the proxy command is shown */
@@ -934,26 +908,33 @@ export function App() {
   // Last successfully probed bases (may equal configured, or a fallback candidate)
   const [wwwBase, setWwwBase] = useState<string | null>(null);
   const [dataBase, setDataBase] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(prefs.mode || 'Y');
-  const [dataSource, setDataSource] = useState<DataSource>(
-    () => (prefs.dataSource as DataSource) || defaultDataSource(window.location),
-  );
-  const [preferUsd, setPreferUsd] = useState<boolean>(() => prefs.preferUsd === true);
-  const [view, setView] = useState<View>(prefs.view || 'C');
-  const [dark, setDark] = useState(prefs.dark !== false);
-  const [colorTheme, setColorTheme] = useState<ColorThemeId>(() =>
-    normalizeColorTheme(prefs.colorTheme),
-  );
-  const [factsCache, setFactsCache] = useState<any>(cached?.facts || null);
+  const [mode, setMode] = useState<Mode>(prefs.mode);
+  const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
+  const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
+  const [view, setView] = useState<View>(prefs.view);
+  // dark unless light was picked (the light, dark and system modes come with the theme PR)
+  const [dark, setDarkState] = useState(() => readKey(storage(), THEME_KEY) !== 'light');
+  const setDark = (next: boolean) => {
+    saveKey(storage(), THEME_KEY, next ? 'dark' : 'light');
+    setDarkState(next);
+  };
+  // fundamentals-palette holds green or indigo, the names of the palette PR; until then they draw Emerald Ledger or Indigo Desk
+  const [colorTheme, setColorThemeState] = useState<ColorThemeId>(() => (readKey(storage(), PALETTE_KEY) === 'indigo' ? 'options-desk' : 'fundamentals'));
+  const setColorTheme = (id: ColorThemeId) => {
+    saveKey(storage(), PALETTE_KEY, id === 'options-desk' ? 'indigo' : 'green');
+    setColorThemeState(id);
+  };
+  const [factsCache, setFactsCache] = useState<any>(null);
   const [sug, setSug] = useState<any[]>([]);
   const [showSug, setShowSug] = useState(false);
   const [selIdx, setSelIdx] = useState(-1);
-  const [scaleSlider, setScaleSlider] = useState(prefs.scaleSlider ?? DEFAULT_SCALE_SLIDER);
+  const [scale, setScale] = useState(prefs.scale);
+  const scaleSlider = scaleToSlider(scale);
+  const setScaleSlider = (v: number) => setScale(sliderToScale(v));
   const iRef = useRef<HTMLInputElement>(null);
   const loadBtnRef = useRef<HTMLButtonElement>(null);
   const sRef = useRef<HTMLDivElement>(null);
 
-  const scale = sliderToScale(scaleSlider);
   // Processed dashboard data is derived, computed once per facts, mode and currency preference.
   const pd = useMemo(
     () => (factsCache ? proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker) : null),
@@ -976,51 +957,52 @@ export function App() {
     setLogs((p) => [...p.slice(-29), msg]);
   }, []);
 
+  // the last company from IndexedDB (app/cache.ts): a search that began meanwhile wins over it
   useEffect(() => {
-    if (cached?.facts && cached?.company) {
-      const facts = normalizeFacts(cached.facts);
-      const comp = cached.company;
-      setCompany(comp);
-      setFactsCache(facts);
-      setTicker(comp.ticker || prefs.ticker || 'AAPL');
-      setDataOk(true);
-      log(`✅ Restored ${comp.ticker} (cache)`);
-    }
+    const current = searchGuard.begin();
+    cacheGet(LAST)
+      .then((text) => {
+        if (!current()) return;
+        let cached: any = null;
+        try {
+          cached = JSON.parse(text || 'null');
+        } catch {
+          // a broken entry is no cache
+        }
+        if (cached?.facts && cached?.company) {
+          const comp: Company = cached.company;
+          restored.current = comp;
+          fromCache.current = true;
+          setCompany(comp);
+          setFactsCache(normalizeFacts(cached.facts));
+          setTicker(comp.ticker || prefs.ticker);
+          setDataOk(true);
+          log(`✅ Restored ${comp.ticker} (cache)`);
+        }
+      })
+      .finally(() => setRestoring(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    sp({ ticker, mode, view, dark, colorTheme, scaleSlider, dataSource, preferUsd });
-  }, [ticker, mode, view, dark, colorTheme, scaleSlider, dataSource, preferUsd]);
+    savePrefs(storage(), { ticker, mode, view, scale, dataSource, preferUsd });
+  }, [ticker, mode, view, scale, dataSource, preferUsd]);
 
-  // Keep last loaded companyfacts in localStorage across reloads/close
+  // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
   useEffect(() => {
-    if (company && factsCache) sc({ facts: factsCache, company });
+    if (!company || !factsCache) return;
+    if (fromCache.current) {
+      fromCache.current = false;
+      return;
+    }
+    void cacheSet(LAST, JSON.stringify({ facts: factsCache, company }));
   }, [company, factsCache]);
 
   useEffect(() => {
-    const onLeave = () => {
-      // The page is unloading: an idle callback would never run, write synchronously.
-      if (company && factsCache) sc({ facts: factsCache, company }, true);
-      sp({ ticker, mode, view, dark, colorTheme, scaleSlider, dataSource, preferUsd });
-    };
-    window.addEventListener('beforeunload', onLeave);
-    return () => window.removeEventListener('beforeunload', onLeave);
-  }, [company, factsCache, ticker, mode, view, dark, colorTheme, scaleSlider, dataSource, preferUsd]);
-
-  useEffect(() => {
-    localStorage.setItem(LS_LANG, lang);
     // screen readers and the browser's hyphenation and translation read the page language here (U26)
     document.documentElement.lang = lang;
   }, [lang]);
-
-  useEffect(() => {
-    localStorage.setItem(LS_WWW_PROXY, wwwProxyUrl);
-  }, [wwwProxyUrl]);
-
-  useEffect(() => {
-    localStorage.setItem(LS_DATA_PROXY, dataProxyUrl);
-  }, [dataProxyUrl]);
 
   useEffect(() => {
     const surface = SURFACE[colorTheme];
@@ -1161,11 +1143,12 @@ export function App() {
       if (!co && company?.ticker === sym && company?.cik) {
         co = { ticker: company.ticker, title: company.title, cik_str: Number(company.cik) };
       }
-      if (!co && cached?.company?.ticker === sym && cached?.company?.cik) {
+      const saved = restored.current;
+      if (!co && saved?.ticker === sym && saved?.cik) {
         co = {
-          ticker: cached.company.ticker,
-          title: cached.company.title,
-          cik_str: Number(cached.company.cik),
+          ticker: saved.ticker,
+          title: saved.title,
+          cik_str: Number(saved.cik),
         };
       }
       if (!co) {
@@ -1178,7 +1161,6 @@ export function App() {
             setWwwOk(true);
             setFactsCache(cachedFile.facts);
             setCompany(cachedFile.company);
-            sc({ facts: cachedFile.facts, company: cachedFile.company });
             log(`${sym} → CIK ${cachedFile.company.cik}`);
             log(`✅ CACHE ./data/fundamentals/${sym}.json`);
             log('✅ Done');
@@ -1201,7 +1183,6 @@ export function App() {
           setWwwOk(true);
           setFactsCache(cachedFile.facts);
           setCompany(cachedFile.company);
-          sc({ facts: cachedFile.facts, company: cachedFile.company });
           log(`✅ CACHE ./data/fundamentals/${sym}.json`);
           log('✅ Done');
           return;
@@ -1242,7 +1223,6 @@ export function App() {
       setFactsCache(facts);
       const comp: Company = { title: co.title || raw?.entityName, cik, ticker: sym, source: 'live', updated: new Date().toISOString() };
       setCompany(comp);
-      sc({ facts, company: comp });
       log('✅ Done');
     } catch (e: any) {
       if (!current()) return;
@@ -1401,7 +1381,7 @@ export function App() {
   const themeButton = (
     <button
       type="button"
-      onClick={() => setDark((d) => !d)}
+      onClick={() => setDark(!dark)}
       title={t('tip.theme', lang)}
       aria-label={t('tip.theme', lang)}
       className="tb"
@@ -1645,7 +1625,24 @@ export function App() {
         </div>
         {/* the panels lie over the page under the toolbar, one open at a time; the toolbar's button, ✕ and Escape close
             them, a press on the page does not (owner 2026-12-03) */}
-        <SlidePanel id="settings-wrap" open={panel === 'settings'} title={t('settings.title', lang)} closeLabel={t('settings.close', lang)} onClose={() => setPanel(null)}>
+        <SlidePanel
+          id="settings-wrap"
+          open={panel === 'settings'}
+          title={t('settings.title', lang)}
+          closeLabel={t('settings.close', lang)}
+          onClose={() => setPanel(null)}
+          tools={
+            <SettingsResets
+              words={{
+                reset: t('reset.reset', lang),
+                full: t('reset.full', lang),
+                viewTip: t('reset.viewTip', lang),
+                fullTip: t('reset.fullTip', lang),
+                fullSwitchTip: t('reset.fullSwitchTip', lang),
+              }}
+            />
+          }
+        >
           <SettingsBody
             t={t}
             lang={lang}
@@ -1694,7 +1691,8 @@ export function App() {
             onClearCache={() => {
               searchGuard.cancel();
               setLoading(false);
-              cc();
+              restored.current = null;
+              void cacheSet(LAST, null);
               setCompany(null);
               setFactsCache(null);
               setDataOk(false);
@@ -1965,7 +1963,7 @@ export function App() {
           <CellTipHost api={tipApi} infoOf={tipInfo} cik={company.cik} tr={(key) => t(key, lang)} dark={dark} reset={`${company.ticker}|${mode}|${view}|${lang}|${preferUsd}`} />
         )}
 
-        {!company && !loading && tickers && (
+        {!company && !loading && !restoring && tickers && (
           <div className={`text-center py-20 ${mt}`}>{t('no.data', lang)}</div>
         )}
       </div>

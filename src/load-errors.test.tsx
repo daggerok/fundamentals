@@ -63,7 +63,7 @@ test('a ticker SEC does not know says so', async () => {
 });
 
 test('a proxy URL set by the visitor is asked in CACHE mode too, and its failure says the proxy is not reachable', async () => {
-  localStorage.setItem('sec-proxy-data', 'https://proxy.example.test/proxy');
+  localStorage.setItem('fundamentals.proxy-data', 'https://proxy.example.test/proxy');
   const calls = await loadThen('GM');
   expect(calls.some((u) => u.startsWith('https://proxy.example.test/proxy/api/xbrl/companyfacts/CIK0001467858.json'))).toBe(true);
   expect(kind()).toBe('proxy-down');

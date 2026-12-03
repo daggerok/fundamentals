@@ -63,7 +63,7 @@ Hosted on GitHub Pages: https://daggerok.github.io/fundamentals/ (CACHE mode); o
 - **Quality gates** (CI order, every PR): `bun test`; `bunx -p typescript@5.9.3 tsc -p tsconfig.json --noEmit --jsx react`; `bun run build`; `bun run build-github-pages`
 - **Tests:** unit tests of every pure rule (`src/app/*.test.ts`, `src/ui/format.test.ts`, data and concept tests on real cached companies) and render tests of the App on happy-dom (`src/*.test.tsx` with the kit `src/render-app.tsx`); no test pins markup by source text
 - **Reusable components:** a control or rule used twice gets its own file (`src/ui/`, `src/app/`), its rules a tested pure function
-- **Storage:** the page shares its origin with the owner's other apps on daggerok.github.io, so it never calls `localStorage.clear()` and removes only its own keys; today the keys are `sec-dash-prefs`, `sec-dash-cache`, `sec-lang`, `sec-proxy-www`, `sec-proxy-data` (moving to `fundamentals`-prefixed keys and IndexedDB is planned, P4-2)
+- **Storage:** the page shares its origin with the owner's other apps on daggerok.github.io, so it never calls `localStorage.clear()` and removes only its own keys; every key starts with `fundamentals` (`fundamentals.prefs`, `fundamentals-theme`, `fundamentals-palette`, `fundamentals.lang`, `fundamentals.proxy-www`, `fundamentals.proxy-data`), the last company lives in the IndexedDB database `fundamentals`; the earlier `sec-*` keys are moved once on start (`src/app/migrate.ts`); Full reset in Settings removes only these keys and that database
 - **Proxies:** the local proxy binds 127.0.0.1 only; the Cloudflare Worker answers only https://daggerok.github.io and only the tickers and companyfacts paths
 - **Dependencies:** only what `src` imports; `bun install -E`
 

@@ -10,18 +10,18 @@ import { join } from 'node:path';
 
 const DATA = join(__dirname, '..', 'data', 'fundamentals');
 
-/** every storage key of the app; tests remove them one by one, never clear() (rules/shared-origin-storage.md) */
-export const APP_KEYS = ['sec-dash-prefs', 'sec-dash-cache', 'sec-lang', 'sec-proxy-www', 'sec-proxy-data'];
+/** every storage key of the app (fundamentals*, and the earlier sec-* names); tests remove them one by one, never clear() (rules/shared-origin-storage.md) */
+export const appKeys = (): string[] => Object.keys(localStorage).filter((k) => k.startsWith('fundamentals') || k.startsWith('sec-'));
 export function removeAppKeys(): void {
-  APP_KEYS.forEach((k) => localStorage.removeItem(k));
+  appKeys().forEach((k) => localStorage.removeItem(k));
 }
 
-/** saved choices before the App is drawn, the shape the App stores itself */
+/** saved choices before the App is drawn, the shape the App stores itself (app/prefs.ts, fundamentals.prefs) */
 export function savePrefs(prefs: Record<string, unknown>): void {
-  localStorage.setItem('sec-dash-prefs', JSON.stringify(prefs));
+  localStorage.setItem('fundamentals.prefs', JSON.stringify(prefs));
 }
 export function readPrefs(): Record<string, unknown> {
-  return JSON.parse(localStorage.getItem('sec-dash-prefs') || '{}');
+  return JSON.parse(localStorage.getItem('fundamentals.prefs') || '{}');
 }
 
 /** a reply of the stub for a URL, or null for the default: static files served, everything else refused */
