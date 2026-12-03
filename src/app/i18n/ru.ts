@@ -143,6 +143,9 @@ export const RU: Record<string, string> = {
   'Ticker, period, view, text size, data source, theme, palette and language back to their defaults; the proxy URLs and the cached company stay': 'Тикер, период, вид, размер текста, источник данных, тема, палитра и язык по умолчанию; URL прокси и сохранённая компания остаются',
   'Ticked: Reset also forgets the proxy URLs and the cached company': 'С галочкой Сброс забывает и URL прокси, и сохранённую компанию',
   Full: 'Полный',
+  // ui/ErrorBoundary.tsx
+  'This screen could not be drawn: {error}': 'Не удалось показать этот экран: {error}',
+  'Reset usually helps; with Full ticked it also forgets the proxy URLs and the cached company.': 'Обычно помогает «Сброс»; с галочкой «Полный» он ещё и забывает URL прокси и сохранённую компанию.',
   // ui/words.ts
   Revenue: 'Выручка',
   'Cost of Revenue': 'Себестоимость',

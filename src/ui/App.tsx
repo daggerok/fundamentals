@@ -7,6 +7,7 @@ import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lang as langStore, t } from '../app/i18n';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from '../app/load-error';
+import { attempt } from '../app/attempt';
 import { LAST, cacheGet, cacheSet } from '../app/cache';
 import {
   PROXY_DATA_KEY,
@@ -47,6 +48,7 @@ import { BRAND } from './brand';
 import { CellTipHost, type CellTipApi } from './CellTipHost';
 import { Dashboard } from './Dashboard';
 import { DebugBody } from './DebugPanel';
+import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
 import { LangButton, LogButton, ThemeButton } from './IconButtons';
 import { Logo } from './Logo';
@@ -156,15 +158,17 @@ export function App() {
   const scrollBox = useRef<HTMLElement>(null);
   useScrollbarRoom(scrollBox, true);
 
-  // Processed dashboard data is derived, computed once per facts, mode and currency preference.
-  const pd = useMemo(
-    () => (factsCache ? proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker) : null),
+  // Processed dashboard data is derived, computed once per facts, mode and currency preference. An unexpected shape of
+  // the facts that makes it throw shows the red notice with the resets instead of a blank page (U14)
+  const processed = useMemo(
+    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker)) : null),
     [factsCache, mode, preferUsd, company?.ticker],
   );
+  const pd = processed?.value ?? null;
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const searchGuard = useMemo(() => latestOnly(), []);
   // the newest fiscal year end of the company header (U4)
-  const fye = useMemo(() => (factsCache ? fiscalYearEnd(normalizeFacts(factsCache)) : null), [factsCache]);
+  const fye = useMemo(() => (factsCache ? attempt(() => fiscalYearEnd(normalizeFacts(factsCache))).value : null), [factsCache]);
   useEffect(() => {
     document.title = company?.ticker ? `${company.ticker} - ${company.title || company.ticker} - fundamentals` : TITLE;
   }, [company?.ticker, company?.title]);
@@ -687,9 +691,14 @@ export function App() {
           </Banner>
         )}
 
+        {company && processed?.error && <DrawFailed error={processed.error} />}
+
         {company && pd && (
-          // the company on screen stays while another loads or after it failed, dimmed (U8, U13)
-          <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} dark={dark} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
+          // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
+          // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
+          <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`}>
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} dark={dark} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi} />
+          </ErrorBoundary>
         )}
 
         {company && pd && (
