@@ -31,6 +31,7 @@ import { DebugBody } from './ui/DebugPanel';
 import { Pill } from './ui/Pill';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
+import { TableBox } from './ui/TableBox';
 import { MenuToggle, Slot, Traveler } from './ui/MobileMenu';
 import { PHONE_QUERY, useMedia } from './ui/useMedia';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from './app/load-error';
@@ -1979,7 +1980,7 @@ export function App() {
               return (
                 <div key={section.title} className={`${card} border rounded-xl overflow-hidden shadow-lg`}>
                   {header}
-                  <div className={`overflow-x-auto ${scCls}`}>
+                  <TableBox columns={`${company.ticker}|${pks.join(',')}`} className={scCls}>
                     <table className="w-full text-sm" style={{ fontSize: tblFs }}>
                       <thead>
                         <tr className={dark ? 'bg-slate-900/40' : 'bg-slate-50'}>
@@ -2026,7 +2027,7 @@ export function App() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </TableBox>
                 </div>
               );
             })}
