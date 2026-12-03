@@ -4,7 +4,8 @@
 # -----------------------------------------------------------------------------
 # Same-origin files for GitHub Pages (copied to dist/data via ncp):
 #   data/fundamentals/company_tickers.json     SEC ticker map (search)
-#   data/fundamentals/{TICKER}.json            companyfacts for CACHE mode
+#   data/fundamentals/{TICKER}.json            companyfacts for CACHE mode, with the industry (SIC code and
+#                                              description) of the company's SEC submissions record
 #   data/fundamentals/index.json               manifest: files (ticker list), count, names
 #                                 (no per-ticker timestamps / no `generated` —
 #                                 freshness uses filesystem mtime; git only sees
@@ -50,6 +51,8 @@ DEFAULT_UA = "Maksim Kostromin daggerok@gmail.com"
 UA = os.environ.get("SEC_USER_AGENT", DEFAULT_UA).strip() or DEFAULT_UA
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
+# The company's filing record: only its SIC code and description are kept (the industry statements of the dashboard)
+SEC_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
 
 MAX_FETCHES = int(os.environ.get("MAX_FETCHES", "40"))
 MAX_RETRIES = int(os.environ.get("MAX_RETRIES", "3"))
@@ -64,36 +67,44 @@ MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
 KEEP_CONCEPTS = frozenset("""
 AccountsPayableCurrent AccountsReceivableNet AccountsReceivableNetCurrent AdjustedWeightedAverageShares
 AmortisationExpense AmortizationOfIntangibleAssets Assets AssetsCurrent
-AvailableForSaleSecuritiesDebtSecuritiesCurrent BasicEarningsLossPerShare
+AvailableForSaleSecuritiesDebtSecuritiesCurrent BasicEarningsLossPerShare BenefitsLossesAndExpenses
 CashAndCashEquivalents CashAndCashEquivalentsAtCarryingValue CashCashEquivalentsAndShortTermInvestments
 CashFlowsFromUsedInOperatingActivities CashGeneratedFromOperatingActivities CommercialPaper
-CommonStockSharesOutstanding CostOfGoodsAndServicesSold CostOfGoodsSold CostOfRevenue CostOfSales CurrentAssets
-CurrentLiabilities CurrentTradeReceivables DebtCurrent DebtLongtermAndShorttermCombinedAmount Depreciation
-DepreciationAmortizationAndAccretionNet DepreciationAmortizationAndOther DepreciationAndAmortisationExpense
-DepreciationAndAmortization DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare
-DividendsPaid DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerShareBasicAndDiluted
-EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent Goodwill GrossProfit
+CommonStockSharesOutstanding CostOfGoodsAndServicesSold CostOfGoodsSold CostOfRevenue CostOfSales
+CreditLossExpenseReversal CurrentAssets CurrentLiabilities CurrentTradeReceivables DebtCurrent
+DebtLongtermAndShorttermCombinedAmount Deposits Depreciation DepreciationAmortizationAndAccretionNet
+DepreciationAmortizationAndOther DepreciationAndAmortisationExpense DepreciationAndAmortization
+DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare DividendsPaid
+DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerShareBasicAndDiluted
+EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent
+FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss GainLossOnDispositionOfAssets
+GainLossOnSaleOfProperties GainLossOnSaleOfPropertyPlantEquipment GainLossOnSaleOfRealEstateInvestmentProperty
+GainsLossesOnSalesOfInvestmentRealEstate Goodwill GrossProfit IncurredClaimsPropertyCasualtyAndLiability
 IntangibleAssetsNetExcludingGoodwill IntangibleAssetsOtherThanGoodwill InterestAndDebtExpense InterestExpense
-InterestExpenseDebt InterestExpenseNonoperating InterestIncomeExpenseNet
-Inventories InventoryNet Liabilities LiabilitiesCurrent LineOfCredit LongTermDebt MarketableSecuritiesCurrent
-LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent LongTermDebtCurrent
-LongTermDebtNoncurrent LongtermBorrowings NetCashFlowsFromUsedInOperatingActivities
+InterestExpenseDebt InterestExpenseNonoperating InterestIncomeExpenseNet Inventories InventoryNet Liabilities
+LiabilitiesCurrent LineOfCredit LoansAndLeasesReceivableNetOfDeferredIncome LoansAndLeasesReceivableNetReportedAmount
+LongTermDebt LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent LongTermDebtCurrent
+LongTermDebtNoncurrent LongtermBorrowings MarketableSecuritiesCurrent NetCashFlowsFromUsedInOperatingActivities
 NetCashProvidedByUsedInOperatingActivities NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
 NetIncomeLoss NetIncomeLossAttributableToNoncontrollingInterest NetIncomeLossAvailableToCommonStockholdersBasic
-NoninterestIncome NotesPayable OperatingIncome OperatingIncomeLoss OperatingProfitLoss
-PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity
+NetInvestmentIncome NoninterestExpense NoninterestIncome NotesPayable OperatingIncome OperatingIncomeLoss
+OperatingProfitLoss PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity
 PaymentsOfDividends PaymentsOfDividendsCommonStock PaymentsToAcquireOtherPropertyPlantAndEquipment
 PaymentsToAcquireOwnEquity PaymentsToAcquireProductiveAssets PaymentsToAcquirePropertyPlantAndEquipment
-PremiumsEarnedNet ProfitLoss ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
+PolicyholderBenefitsAndClaimsIncurredHealthCare PolicyholderBenefitsAndClaimsIncurredNet PremiumsEarnedNet ProfitLoss
+ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
+ProvisionForLoanAndLeaseLosses ProvisionForLoanLeaseAndOtherLosses ProvisionForLoanLossesExpensed
 PurchaseOfPropertyPlantAndEquipment PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities
-ResearchAndDevelopmentExpense ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost Revenue
+RealEstateAccumulatedDepreciationDepreciationExpense RealEstateInvestmentPropertyNet ResearchAndDevelopmentExpense
+ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost Revenue
 RevenueFromContractWithCustomerExcludingAssessedTax RevenueFromContractWithCustomerIncludingAssessedTax Revenues
-RevenuesNetOfInterestExpense Sales SalesRevenueGoodsNet SalesRevenueNet SecuredDebt
-SellingGeneralAndAdministrativeExpense SeniorNotes ShareBasedCompensation ShortTermBorrowings ShortTermInvestments
-ShorttermBorrowings StockholdersEquity StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
-TradeAndOtherCurrentPayables TradeAndOtherCurrentPayablesToTradeSuppliers TradeAndOtherCurrentReceivables
-UnsecuredDebt WeightedAverageNumberOfDilutedSharesOutstanding
-WeightedAverageNumberOfShareOutstandingBasicAndDiluted WeightedAverageShares
+RevenuesNetOfInterestExpense SECScheduleIIIRealEstateAccumulatedDepreciationDepreciationExpense Sales
+SalesRevenueGoodsNet SalesRevenueNet SecuredDebt SellingGeneralAndAdministrativeExpense SeniorNotes
+ShareBasedCompensation ShortTermBorrowings ShortTermInvestments ShorttermBorrowings StockholdersEquity
+StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest TradeAndOtherCurrentPayables
+TradeAndOtherCurrentPayablesToTradeSuppliers TradeAndOtherCurrentReceivables UnsecuredDebt
+WeightedAverageNumberOfDilutedSharesOutstanding WeightedAverageNumberOfShareOutstandingBasicAndDiluted
+WeightedAverageShares
 """.split())
 KEEP_FORMS = frozenset({"10-K", "10-Q", "20-F", "40-F", "6-K"})  # the forms data-utils.ts reads (annual, quarterly, interim); /A amendments kept too
 
@@ -375,7 +386,45 @@ def _facts_of(raw: dict) -> dict:
     return raw.get("facts") if isinstance(raw.get("facts"), dict) else raw
 
 
-def write_ticker_cache(symbol: str, meta: dict, raw: dict) -> Path:
+INDUSTRY_KEYS = ("sic", "sicDescription")
+
+
+def industry_of(submissions: dict) -> dict:
+    """The SIC code and its description of a submissions record, each only when SEC fills it ("6021",
+    "NATIONAL COMMERCIAL BANKS"); an empty dict when neither is there."""
+    out: dict = {}
+    if not isinstance(submissions, dict):
+        return out
+    for key in INDUSTRY_KEYS:
+        value = str(submissions.get(key) or "").strip()
+        if value:
+            out[key] = value
+    return out
+
+
+def cached_industry(path: Path) -> dict:
+    """The industry an earlier run stored in the cache file, so a failed submissions request does not drop it."""
+    try:
+        return industry_of(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return {}
+
+
+def fetch_industry(session, cik: str, path: Path) -> dict:
+    """The industry of one company from its submissions record. No record (404): none. A 403 stops the run like
+    every other SEC request (SecForbidden goes up). Any other failure keeps what the cache file already has."""
+    try:
+        return industry_of(_get_json(session, SEC_SUBMISSIONS_URL.format(cik=cik)))
+    except SecForbidden:
+        raise
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        _log(f"WARN industry of CIK{cik}: {e}; keeping the cached one")
+        return cached_industry(path)
+
+
+def write_ticker_cache(symbol: str, meta: dict, raw: dict, industry: dict | None = None) -> Path:
     path = DATA_DIR / f"{symbol}.json"
     facts = trim_facts(_facts_of(raw))
     payload = {
@@ -386,6 +435,7 @@ def write_ticker_cache(symbol: str, meta: dict, raw: dict) -> Path:
         "updated": _now_iso(),
         "source": "sec-companyfacts",
         "entityName": raw.get("entityName"),
+        **industry_of(industry or {}),
         "facts": facts,
     }
     text = json.dumps(payload, separators=(",", ":"))
@@ -526,7 +576,7 @@ def main() -> int:
         queue, n_missing, n_stale, n_fresh = build_work_queue(tmap)
 
     names: dict[str, str] = {}
-    fetched = skipped = failed = 0
+    fetched = skipped = failed = with_sic = 0
     aborted = False
 
     for i, sym in enumerate(queue, start=1):
@@ -566,10 +616,16 @@ def main() -> int:
                     time.sleep(REQUEST_SLEEP)
                 old = _get_json(session, SEC_FACTS_URL.format(cik=old_cik))
                 raw = {**raw, "facts": merge_facts(_facts_of(raw), [_facts_of(old)])}
-            out = write_ticker_cache(sym, meta, raw)
+            # the industry of the current CIK (a predecessor's record says the same business)
+            if REQUEST_SLEEP > 0:
+                time.sleep(REQUEST_SLEEP)
+            industry = fetch_industry(session, cik, path)
+            out = write_ticker_cache(sym, meta, raw, industry)
             fetched += 1
             names[sym] = meta.get("title") or raw.get("entityName") or sym
-            _log(f"OK [{i}/{len(queue)}] {sym}: {out.name} ({out.stat().st_size} B)")
+            with_sic += 1 if industry.get("sic") else 0
+            sic = f" SIC {industry['sic']}" if industry.get("sic") else " no SIC"
+            _log(f"OK [{i}/{len(queue)}] {sym}: {out.name} ({out.stat().st_size} B){sic}")
         except FileNotFoundError:
             _log(f"NO_FACTS [{i}/{len(queue)}] {sym}: 404")
             failed += 1
@@ -593,7 +649,7 @@ def main() -> int:
 
     rebuild_index(names)
     _log(
-        f"DONE: fetched={fetched} skipped_fresh={skipped} failed={failed} "
+        f"DONE: fetched={fetched} with_sic={with_sic} skipped_fresh={skipped} failed={failed} "
         f"cached_total={len(cached_symbols())} map={len(tmap)}"
     )
     if not override and n_missing:
