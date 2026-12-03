@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
 // Where a number comes from (financial review F16): the concept, form, filing date and accession number of the SEC fact
-// behind a table cell, and a link to that filing on sec.gov. Pure rules; proc() in main.tsx attaches them to the cells,
+// behind a table cell, and a link to that filing on sec.gov. Pure rules; proc() in app/process.ts attaches them to the cells,
 // ui/ProvenanceTip.tsx draws them, one tooltip element for the whole page
 
 /** One SEC filing a derived value is built from (a year to date minus another, a year minus nine months). */

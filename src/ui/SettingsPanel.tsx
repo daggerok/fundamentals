@@ -3,7 +3,8 @@
 // toolbar popover into a SlidePanel). Its words and colours come as props until the i18n and theme PRs of P4 (accounts
 // playbook, section 4), the folding sections come with P4-7
 import * as React from 'react';
-import type { AccentPalette, DataSource, Language, Mode, View } from '../main';
+import type { AccentPalette, Language } from '../main';
+import type { DataSource, Mode, View } from '../app/prefs';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
 import { Pill, type PillOption } from './Pill';
 import { ProxyHelp } from './ProxyHelp';

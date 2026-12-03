@@ -4,7 +4,7 @@
 // company's filings on EDGAR. A card like the section cards (the accounts card look, accounts-playbook.md); the h2 is
 // the page's company title
 import * as React from 'react';
-import type { Company } from '../main';
+import type { Company } from '../app/sec-client';
 import { Chip } from './Chip';
 import { monthDay, stamp } from './format';
 

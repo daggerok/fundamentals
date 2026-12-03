@@ -119,7 +119,7 @@ function load(ticker: string): any | null {
   return existsSync(url) ? normalizeFacts(JSON.parse(readFileSync(url, 'utf8'))) : null;
 }
 
-/** The rows and labels proc() in main.tsx shows, plus the TTM of a flow at a quarter column. */
+/** The rows and labels proc() in app/process.ts shows, plus the TTM of a flow at a quarter column. */
 function table(ticker: string, mode: DataMode = 'Q') {
   const facts = load(ticker);
   if (!facts) return null;
