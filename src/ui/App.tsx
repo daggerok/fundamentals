@@ -18,6 +18,7 @@ import {
   saveKey,
   savePrefs,
   textScale,
+  qLine,
   type DataSource,
   type Mode,
   type View,
@@ -161,6 +162,7 @@ export function App() {
   useLayoutEffect(() => {
     textScale.set(prefs.scale);
     applyTextScale(prefs.scale);
+    qLine.set(prefs.qLine);
   }, [prefs]);
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
   const scrollBox = useRef<HTMLElement>(null);
@@ -227,7 +229,7 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd });
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: qLine.get() });
   }, [ticker, mode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)

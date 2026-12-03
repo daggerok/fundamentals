@@ -230,5 +230,16 @@ export function rowDef(key: string): { def: MetricDef; computed: boolean } | und
 
 /** Rows of the flow sections of every industry: the TTM column sums them. */
 export const FLOW_KEYS = new Set(ALL_SECTIONS.filter((section) => section.flow).flatMap((section) => section.metrics.map((metric) => metric.key)));
+/**
+ * Computed rows whose TTM line (Q mode charts, owner 2026-12-03: "we have this jumpings I dont like") is their own
+ * formula over the flows of the last 4 quarters: margins and the other ratios of two flows (gross margin = TTM gross
+ * profit / TTM revenue), flows built from flows (FCF, EBITDA, FFO) and flows per share (TTM revenue over the shares at
+ * the quarter). The other computed rows keep their quarterly cells on that line: balance-sheet ratios, YoY growth and
+ * CAGR, and the return and days ratios that Q mode builds on the trailing twelve months already
+ */
+export const TTM_LINE_ROWS = new Set([
+  'grossMargin', 'netMargin', 'opMargin', 'fcf', 'ebitda', 'interestCoverage', 'fcfMargin', 'cashConversion', 'fcfAfterSbc',
+  'payoutFcf', 'efficiencyRatio', 'lossRatio', 'ffo', 'ffoPerShare', 'revenuePerShare', 'fcfPerShare',
+]);
 /** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
 export const TTM_RATIOS = new Set(['roe', 'roa']);

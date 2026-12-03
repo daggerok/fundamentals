@@ -6,7 +6,7 @@
 // section without data keeps its head (and its ⤢ in the Table view) and says why (U12).
 // memo: typing in the search, a log line or an open panel draws no section again; only its own inputs do. `lang` is one
 // of them because the words come from t(). ⬇ Export in the head gives the section's table as CSV (ui/SectionExport.tsx),
-// switched off on a card with nothing to export
+// switched off on a card with nothing to export. A Q mode Charts card has Quarters | TTM before it (ui/QLinePills.tsx)
 import * as React from 'react';
 import { memo } from 'react';
 import { t, type Lang } from '../app/i18n';
@@ -18,6 +18,7 @@ import { Card } from './Card';
 import { ChartGrid } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
+import { QLinePills } from './QLinePills';
 import { rowLabel, rowTip, type ShownMetric } from './rows';
 import { SectionExport } from './SectionExport';
 import { emptyText, sectionTitle } from './words';
@@ -35,8 +36,8 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   const { metricSeries, computedSeries, metricSource, computedSource } = pd;
   const { shown, missing } = splitByData<ShownMetric>(
     [
-      ...section.metrics.map((m) => ({ ...m, series: metricSeries[m.key] ?? [], source: metricSource[m.key] })),
-      ...(section.computed || []).map((c) => ({ ...c, series: computedSeries[c.key] ?? [], source: computedSource[c.key] })),
+      ...section.metrics.map((m) => ({ ...m, series: metricSeries[m.key] ?? [], source: metricSource[m.key], ttm: pd.ttmSeries[m.key] })),
+      ...(section.computed || []).map((c) => ({ ...c, series: computedSeries[c.key] ?? [], source: computedSource[c.key], ttm: pd.ttmSeries[c.key] })),
     ].map((m) => ({
       ...m,
       // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
@@ -86,7 +87,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
     </>
   );
   return (
-    <Card id={section.titleKey} title={title} lead={lead || undefined} tools={exportTool} expand={view === 'T' ? body : undefined}>
+    <Card id={section.titleKey} title={title} lead={lead || undefined} tools={view === 'C' && mode === 'Q' ? <>{<QLinePills />}{exportTool}</> : exportTool} expand={view === 'T' ? body : undefined}>
       {body}
     </Card>
   );

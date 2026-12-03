@@ -6,6 +6,7 @@
 // adapted from accounts src/viewer/app/prefs.ts, pattern namespaced browser storage
 import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
 import { createStore } from '../shared/store';
+import { DEFAULT_Q_LINE, Q_LINES, type QLine } from './quarters';
 import { defaultDataSource, type PageLocation } from './source';
 import { reloadClean } from './url-state';
 
@@ -31,6 +32,8 @@ export type Prefs = {
   scale: number;
   dataSource: DataSource;
   preferUsd: boolean;
+  /** Q mode charts: the TTM line (default) or each quarter (app/quarters.ts QLine) */
+  qLine: QLine;
 };
 
 /** the earlier text size slider (0 to 100) as a factor: 0 is 70%, 50 is 110%, 100 is 150% (app/migrate.ts reads it once) */
@@ -60,6 +63,7 @@ export function cleanPrefs(raw: unknown, loc: PageLocation): Prefs {
     scale: isScale(p.scale) ? snapScale(p.scale) : DEFAULT_SCALE,
     dataSource: p.dataSource === 'cache' || p.dataSource === 'live' ? p.dataSource : defaultDataSource(loc),
     preferUsd: p.preferUsd === true,
+    qLine: typeof p.qLine === 'string' && (Q_LINES as readonly string[]).includes(p.qLine) ? (p.qLine as QLine) : DEFAULT_Q_LINE,
   };
 }
 
@@ -96,6 +100,23 @@ export function setTextScale(v: number, storage: (Read & Write) | undefined = gl
   try {
     const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
     storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), scale }));
+  } catch {
+    // private window or junk: the next save of App writes the whole record
+  }
+}
+
+/**
+ * The line of the Q mode charts (Quarters | TTM in a Charts card head and in a chart's big view): one choice for the
+ * page, so every card and window follows it at once; App seeds it from the saved prefs and saves it with them
+ */
+export const qLine = createStore<QLine>(DEFAULT_Q_LINE);
+
+/** a click on Quarters or TTM: the store and the saved prefs record */
+export function setQLine(v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  qLine.set(v);
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
+    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), qLine: v }));
   } catch {
     // private window or junk: the next save of App writes the whole record
   }

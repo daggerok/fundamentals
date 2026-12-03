@@ -104,6 +104,20 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
 @media screen { :root.dark { --scroll-thumb: #475569; color-scheme: dark; } }
 * { scrollbar-color: transparent transparent; }
 .is-scrolling { scrollbar-color: var(--scroll-thumb) transparent; }
+/* a statement table's box has no scrollbar of its own: its bars are drawn in the gutters outside its card
+   (ui/GutterScrollbars.tsx), in the same colour and with the same 3 s as the rest; the pointer over a track shows it too
+   (accounts index.css) */
+.scrollbar-hidden { scrollbar-width: none; }
+.scrollbar-hidden::-webkit-scrollbar { display: none; }
+.gutter-bar { position: fixed; z-index: 40; opacity: 0; transition: opacity .2s; touch-action: none; }
+.gutter-bar[data-shown], .gutter-bar:hover { opacity: 1; }
+.gutter-thumb { position: absolute; border-radius: 9999px; background: var(--scroll-thumb); }
+.gutter-bar[data-dir='v'] .gutter-thumb { left: 3px; width: 6px; }
+.gutter-bar[data-dir='h'] .gutter-thumb { top: 3px; height: 6px; }
+/* the totals among the quarters of a Q mode table (ui/MetricTable.tsx, owner 2026-12-03): the fiscal year and TTM
+   columns in the palette's soft colour, their head opaque (the rows scroll under it) and in the palette's ink */
+.col-total { background-color: color-mix(in srgb, var(--brand-soft) 70%, transparent); }
+thead .col-total { background-color: var(--brand-soft); color: var(--brand-ink); }
 
 /* the table cell whose provenance tooltip is open (ui/CellTipHost.tsx marks it, F16) */
 td[data-tip-on]{background-color:rgba(148,163,184,.18)}
@@ -161,7 +175,7 @@ table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
 @page { size: landscape; margin: 10mm; }
 @media print {
   html, body { background: #fff !important; color: #0f172a; }
-  [data-navbar], [data-overlay], footer, #provenance-tip, main button, [data-menu] { display: none !important; }
+  [data-navbar], [data-overlay], footer, #provenance-tip, main button, [data-menu], .gutter-bar { display: none !important; }
   [data-shell] { height: auto !important; display: block !important; }
   [data-scroll] { overflow: visible !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
   [data-scroll] > div { padding-top: 0 !important; gap: 8mm !important; }
@@ -172,7 +186,7 @@ table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
   [data-table-box] table { width: 100% !important; table-layout: auto !important; font-size: 7.5pt !important; }
   [data-table-box] col { width: auto !important; }
   [data-table-box] th, [data-table-box] td { padding: 1.2mm 1.5mm !important; font-size: 7.5pt !important; }
-  /* the pinned names and the head lie flat; a cell keeps its own box for its Δ and ⚠ marks */
+  /* the pinned names and the head lie flat; a cell keeps its own box for its ⚠ mark */
   [data-table-box] th { position: static !important; }
   [data-table-box] th span { font-size: inherit !important; }
   [data-table-box] thead { position: static !important; display: table-header-group; }

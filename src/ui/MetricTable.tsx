@@ -7,14 +7,18 @@
 // as tall as the page's scrolling part allows (ui/TableBox.tsx) and the head sticks to its top, the corner cell to both
 // edges. Table semantics (U19): the periods are column headers, the metric names row headers, the caption (read, not
 // shown) names the section, the company and the unit. On paper the newest PRINT_COLUMNS periods are printed, the older
-// columns are marked `data-print-old` (hidden by index.css in print) and a line under the table says so (app/print.ts)
+// columns are marked `data-print-old` (hidden by index.css in print) and a line under the table says so (app/print.ts).
+// Q mode (owner 2026-12-03): the fiscal year and TTM columns between the quarters are tinted in the palette's soft colour
+// with a bolder head, so they read as totals (index.css .col-total); a derived cell keeps its number exactly where its
+// neighbours have theirs, dotted underneath with the tooltip that says how it was built; the last column keeps the same
+// gap to the box edge as the names on the left
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../app/i18n';
 import { textScale } from '../app/prefs';
 import { printFrom } from '../app/print';
 import type { MetricSource, Processed } from '../app/process';
-import { TTM_KEY } from '../app/quarters';
+import { isYearKey, TTM_KEY } from '../app/quarters';
 import { endScrollLeft } from '../app/scroll-end';
 import { tableFit } from '../app/table-fit';
 import { formatValue, rowUnit } from './format';
@@ -39,15 +43,23 @@ function NotMeaningfulMark({ reason }: { reason: string }) {
   );
 }
 
-/** Mark of a cell no filing reports for its own period (a Q4 as the year minus nine months, a Q4 EPS); the tooltip says how. */
-function DerivedMark({ kind }: { kind: string }) {
-  const how = derivedText(kind);
+/**
+ * The number of a cell no filing reports for its own period (a Q4 as the year minus nine months, a Q4 EPS), dotted
+ * underneath, the tooltip says how. A mark beside the number (the Δ above it before, owner 2026-12-03: it "looks
+ * misaligned") read as part of the column to its left; the underline moves nothing
+ */
+function DerivedValue({ kind, children }: { kind: string; children: React.ReactNode }) {
   return (
-    <span className="absolute left-0.5 top-0 cursor-help text-[10px] opacity-60" title={how} aria-label={how} data-derived={kind}>
-      {kind === 'perShare' ? '÷' : 'Δ'}
+    <span className="cursor-help underline decoration-slate-400 decoration-dotted underline-offset-[3px] dark:decoration-slate-500" title={derivedText(kind)} data-derived={kind}>
+      {children}
     </span>
   );
 }
+
+/** a column of totals among the quarters of Q mode: a fiscal year or the TTM */
+const isTotal = (pk: string): boolean => pk === TTM_KEY || isYearKey(pk);
+/** the last column ends as far from the box edge as the names start on the left (px-4) */
+const cellX = (j: number, count: number): string => (j === count - 1 ? 'pl-3 pr-4' : 'px-3');
 
 /** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
 function RevenueWarn({ warn, unit, source }: { warn: NonNullable<ShownMetric['series'][number]['warn']>; unit: string; source?: MetricSource }) {
@@ -151,10 +163,11 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
               <th
                 key={j}
                 scope="col"
-                className={`text-right px-3 bg-slate-50 dark:bg-slate-800 font-bold uppercase tracking-wide ${MUTED} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
+                className={`text-right ${cellX(j, pks.length)} uppercase tracking-wide whitespace-nowrap ${isTotal(pk) ? 'col-total font-extrabold' : `bg-slate-50 dark:bg-slate-800 font-bold ${MUTED}`} ${pk === TTM_KEY ? 'cursor-help' : ''}`}
                 style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
                 title={pk === TTM_KEY ? t('Trailing twelve months: the sum of the last 4 quarters') : undefined}
                 data-ttm={pk === TTM_KEY ? '' : undefined}
+                data-total={isTotal(pk) ? '' : undefined}
                 data-print-old={old(j)}
               >
                 {pk === TTM_KEY ? t('TTM') : pd.getLabel(pk)}
@@ -183,7 +196,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
               {m.series.map((d, j) => (
                 <td
                   key={j}
-                  className={`px-3 text-right num whitespace-nowrap ${d.warn || d.derived ? 'relative' : ''} ${
+                  className={`${cellX(j, m.series.length)} text-right num whitespace-nowrap ${d.warn ? 'relative' : ''} ${isTotal(d.periodKey) ? 'col-total' : ''} ${
                     d.value != null && d.value < 0 ? 'text-red-600 dark:text-red-400' : INK
                   }`}
                   style={{ paddingTop: CELL_PY, paddingBottom: CELL_PY }}
@@ -192,9 +205,14 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
                   data-col={d.value != null || d.nm ? j : undefined}
                   data-print-old={old(j)}
                 >
-                  {d.nm ? <NotMeaningfulMark reason={d.nm} /> : formatValue(d.value, m.unit)}
+                  {d.nm ? (
+                    <NotMeaningfulMark reason={d.nm} />
+                  ) : d.derived && d.value != null ? (
+                    <DerivedValue kind={d.derived}>{formatValue(d.value, m.unit)}</DerivedValue>
+                  ) : (
+                    formatValue(d.value, m.unit)
+                  )}
                   {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} />}
-                  {d.derived && d.value != null && <DerivedMark kind={d.derived} />}
                 </td>
               ))}
             </tr>
