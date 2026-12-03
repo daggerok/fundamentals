@@ -6,6 +6,8 @@
 // localStorage, nothing but the choices is written on start, and Reset sits in the head of Settings
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const log = console.log;
 beforeAll(() => {
@@ -28,7 +30,13 @@ afterEach(async () => {
 });
 const sectionTitles = () => Array.from(document.querySelectorAll('h3')).map((h) => h.textContent);
 
-// first in this file: main.tsx is imported for the first time here, so its migrate-boot runs on these keys
+test('main.tsx moves the earlier keys before any other module reads its settings: app/migrate-boot is its first import', () => {
+  const main = readFileSync(join(__dirname, 'main.tsx'), 'utf8');
+  expect(main.match(/^import .*$/m)?.[0]).toBe("import './app/migrate-boot';");
+});
+
+// bun test keeps one module registry for all files, so main.tsx (and its migrate-boot) may be loaded already: the move
+// runs here as migrate-boot runs it, then the App is drawn on the moved keys
 test('the earlier sec-* choices are moved once on start: language, theme, palette, ticker and proxy URLs; the facts cache is dropped', async () => {
   const { appKeys, byLabel, press, renderApp, stubFetch, until } = await kit();
   stubFetch();
@@ -37,6 +45,7 @@ test('the earlier sec-* choices are moved once on start: language, theme, palett
   localStorage.setItem('sec-lang', 'ru');
   localStorage.setItem('sec-proxy-data', 'https://data.example.test/proxy');
   localStorage.setItem('other-app.setting', 'kept');
+  (await import('./app/migrate')).migrateEarlierKeys(localStorage);
   unmount = (await renderApp()).unmount;
   expect(appKeys().sort()).toEqual(['fundamentals-palette', 'fundamentals-theme', 'fundamentals.lang', 'fundamentals.prefs', 'fundamentals.proxy-data']);
   expect(localStorage.getItem('other-app.setting')).toBe('kept');
