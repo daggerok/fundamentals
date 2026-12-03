@@ -1,7 +1,9 @@
 /// <reference lib="esnext" />
 // The ticker search of the navbar (moved out of main.tsx, UI review U34, U35): the field, its suggestions and the load
 // button. What is typed is this component's own state, so a keystroke draws neither the App nor the dashboard; the App
-// hears only `onSearch`. The field shows the App's ticker again whenever that changes (a search, the restored company)
+// hears only `onSearch`. The field shows the App's ticker again whenever that changes (a search, the restored company).
+// The field and its list are the ARIA combobox pattern (UI review U25): role combobox with aria-expanded, aria-controls
+// and aria-activedescendant, the list a listbox of options
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
@@ -9,6 +11,10 @@ import { stepIndex, suggestions } from '../app/suggest';
 import { BRAND } from './brand';
 
 type Suggestion = { ticker: string; title: string };
+
+/** the id of the suggestion list and of its options (one search field on the page) */
+const LIST_ID = 'ticker-suggestions';
+const optionId = (i: number): string => `ticker-option-${i}`;
 
 export function TickerSearch({ ticker, tickers, loading, onSearch }: {
   /** the symbol of the App: the last search or the restored company */
@@ -25,7 +31,6 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
   const [selIdx, setSelIdx] = useState(-1);
   const iRef = useRef<HTMLInputElement>(null);
   const loadBtnRef = useRef<HTMLButtonElement>(null);
-  const sRef = useRef<HTMLDivElement>(null);
 
   // after the ticker list arrived: a field that holds a symbol gives the focus to the load button, so Enter loads it
   useEffect(() => {
@@ -45,15 +50,7 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // a press outside the field and its list closes the list
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (showSug && sRef.current && !sRef.current.contains(e.target as Node) && iRef.current && !iRef.current.contains(e.target as Node)) setShowSug(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [showSug]);
-
+  const open = showSug && sug.length > 0;
   const search = (sym: string) => {
     setShowSug(false);
     onSearch(sym);
@@ -71,8 +68,9 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
     setSug(list);
     setShowSug(list.length > 0);
   };
+  // the focus alone does not open the list (typing or Down does, the combobox pattern): a window that loses and gets
+  // back the focus (Chrome did on Escape) must not open what Escape just closed
   const hIF = () => {
-    if (sug.length) setShowSug(true);
     // Select whole ticker so typing replaces it
     requestAnimationFrame(() => {
       try {
@@ -85,22 +83,32 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
     setSug([]);
     search(tk);
   };
+  // the keys of an ARIA combobox (UI review U25): the focus stays in the field, the arrows move the active option
+  // (aria-activedescendant), Enter loads it or what was typed, Escape closes the list and goes no further (an open
+  // panel stays open), Down opens a closed list again
   const hKD = (e: React.KeyboardEvent) => {
-    if (!showSug || !sug.length) {
+    if (!open) {
       if (e.key === 'Enter') search(draft);
+      else if (e.key === 'ArrowDown' && sug.length) {
+        e.preventDefault();
+        setShowSug(true);
+        setSelIdx(0);
+      }
       return;
     }
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelIdx((i) => stepIndex(i, 'ArrowDown', sug.length));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelIdx((i) => stepIndex(i, 'ArrowUp', sug.length));
+      const key = e.key;
+      setSelIdx((i) => stepIndex(i, key, sug.length));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (selIdx >= 0) selS(sug[selIdx]!.ticker);
       else search(draft);
-    } else if (e.key === 'Escape') setShowSug(false);
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      setShowSug(false);
+      setSelIdx(-1);
+    }
   };
 
   return (
@@ -108,10 +116,18 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
       <div className="flex-1 min-w-0 relative" title={t('Search ticker')}>
         <input
           ref={iRef}
+          id="ticker-search"
           type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={LIST_ID}
+          aria-activedescendant={open && selIdx >= 0 ? optionId(selIdx) : undefined}
           value={draft}
           onChange={hIC}
           onFocus={hIF}
+          // the list closes when the focus leaves the field (Tab, a press elsewhere); a press on an option keeps the focus
+          onBlur={() => setShowSug(false)}
           onClick={(e) => {
             // Select all on click so a new symbol can be typed immediately
             (e.target as HTMLInputElement).select();
@@ -120,27 +136,39 @@ export function TickerSearch({ ticker, tickers, loading, onSearch }: {
           placeholder={t('Ticker or company name…')}
           title={t('Search ticker')}
           aria-label={t('Search ticker')}
-          className={`w-full bg-slate-50 border-slate-300 dark:bg-slate-800 dark:border-slate-700 ${BRAND.text} border rounded-lg px-3 py-2 font-mono font-bold text-sm focus:outline-none ${BRAND.focusBorder} transition-colors uppercase`}
+          autoComplete="off"
+          spellCheck={false}
+          className={`w-full bg-slate-50 border-slate-300 dark:bg-slate-800 dark:border-slate-700 ${BRAND.text} border rounded-lg px-3 py-2 font-mono font-bold text-sm ${BRAND.focusBorder} transition-colors uppercase`}
           disabled={!tickers}
         />
-        {showSug && sug.length > 0 && (
-          <div ref={sRef} className="absolute top-full left-0 right-0 mt-1 bg-white border-slate-200 shadow-lg dark:bg-slate-800 dark:border-slate-700 dark:shadow-none border rounded-lg overflow-hidden z-50 max-w-xl">
-            {sug.map((s, i) => (
-              <button
+        {/* the suggestions: a listbox the field controls, always in the page (aria-controls points at it), hidden while closed */}
+        <ul
+          id={LIST_ID}
+          role="listbox"
+          aria-label={t('Companies found')}
+          hidden={!open}
+          // a press on the list keeps the focus in the field, so the field does not close it before the click lands
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute top-full left-0 right-0 mt-1 bg-white border-slate-200 shadow-lg dark:bg-slate-800 dark:border-slate-700 dark:shadow-none border rounded-lg overflow-hidden z-50 max-w-xl m-0 p-0 list-none"
+        >
+          {open &&
+            sug.map((s, i) => (
+              <li
                 key={s.ticker}
-                type="button"
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === selIdx}
                 onClick={() => selS(s.ticker)}
                 onMouseEnter={() => setSelIdx(i)}
-                className={`w-full text-left px-3 py-2 flex items-center gap-3 transition-colors ${
+                className={`w-full text-left px-3 py-2 flex items-center gap-3 cursor-pointer transition-colors ${
                   i === selIdx ? 'bg-slate-100 dark:bg-slate-700' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'
                 }`}
               >
                 <span className={`font-mono font-bold text-sm w-14 flex-shrink-0 ${BRAND.text}`}>{s.ticker}</span>
                 <span className="text-xs truncate text-slate-600 dark:text-slate-300">{s.title}</span>
-              </button>
+              </li>
             ))}
-          </div>
-        )}
+        </ul>
       </div>
 
       <button

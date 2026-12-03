@@ -24,6 +24,11 @@ export const RU: Record<string, string> = {
   'Search ticker': 'Поиск тикера',
   'Ticker or company name…': 'Тикер или название компании…',
   'Load company data': 'Загрузить данные компании',
+  'Companies found': 'Найденные компании',
+  // ui/StatusLine.tsx (read by screen readers)
+  'Loading the ticker list…': 'Загрузка списка тикеров…',
+  'Loading {sym}…': 'Загрузка {sym}…',
+  '{sym} on screen: {title}': '{sym} на экране: {title}',
   'Annual / quarterly / interim reports': 'Годовой / квартальный / промежуточный отчёт',
   'Charts / table': 'Графики / таблица',
   'Open debug panel': 'Открыть панель отладки',

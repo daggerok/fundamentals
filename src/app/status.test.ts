@@ -1,0 +1,21 @@
+/// <reference types="bun" />
+import { expect, test } from 'bun:test';
+import { loadStatus } from './status';
+
+const base = { listLoading: false, loading: false, ticker: '', failed: false, company: null };
+
+test('loading says what loads: the ticker list before any company, then the company searched', () => {
+  expect(loadStatus({ ...base, listLoading: true })).toEqual({ kind: 'list' });
+  expect(loadStatus({ ...base, loading: true, ticker: 'JPM' })).toEqual({ kind: 'company', sym: 'JPM' });
+  // a company already on screen: the list loading behind it is not news
+  expect(loadStatus({ ...base, listLoading: true, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'done', sym: 'AAPL', title: 'Apple Inc.' });
+  // another company loads while one is on screen
+  expect(loadStatus({ ...base, loading: true, ticker: 'JPM', company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'company', sym: 'JPM' });
+});
+
+test('done names the company on screen; a failure and an empty page say nothing (the Banner is the alert)', () => {
+  expect(loadStatus({ ...base, company: { ticker: 'JPM', title: 'JPMorgan Chase & Co' } })).toEqual({ kind: 'done', sym: 'JPM', title: 'JPMorgan Chase & Co' });
+  expect(loadStatus({ ...base, company: { ticker: 'X' } })).toEqual({ kind: 'done', sym: 'X', title: 'X' });
+  expect(loadStatus({ ...base, failed: true, company: { ticker: 'AAPL', title: 'Apple Inc.' } })).toEqual({ kind: 'none' });
+  expect(loadStatus(base)).toEqual({ kind: 'none' });
+});
