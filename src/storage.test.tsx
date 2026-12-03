@@ -1,0 +1,94 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The app's keys in the browser (UI review U28) drawn on happy-dom: the earlier sec-* choices are moved once when the
+// page starts, the last company comes back from the cache (IndexedDB in a browser, memory here), the facts never go to
+// localStorage, nothing but the choices is written on start, and Reset sits in the head of Settings
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+
+const log = console.log;
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://127.0.0.1:1234/' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  console.log = () => {};
+});
+afterAll(async () => {
+  (await import('./app/cache')).setCacheBackend();
+  console.log = log;
+  GlobalRegistrator.unregister();
+});
+
+const kit = () => import('./render-app');
+let unmount: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await unmount?.();
+  unmount = null;
+  (await kit()).removeAppKeys();
+});
+const sectionTitles = () => Array.from(document.querySelectorAll('h3')).map((h) => h.textContent);
+
+// first in this file: main.tsx is imported for the first time here, so its migrate-boot runs on these keys
+test('the earlier sec-* choices are moved once on start: language, theme, palette, ticker and proxy URLs; the facts cache is dropped', async () => {
+  const { appKeys, byLabel, press, renderApp, stubFetch, until } = await kit();
+  stubFetch();
+  localStorage.setItem('sec-dash-prefs', JSON.stringify({ ticker: 'JPM', mode: 'Y', view: 'T', dark: false, colorTheme: 'options-desk', scaleSlider: 50, dataSource: 'cache', preferUsd: false }));
+  localStorage.setItem('sec-dash-cache', JSON.stringify({ company: { ticker: 'JPM' }, facts: {} }));
+  localStorage.setItem('sec-lang', 'ru');
+  localStorage.setItem('sec-proxy-data', 'https://data.example.test/proxy');
+  localStorage.setItem('other-app.setting', 'kept');
+  unmount = (await renderApp()).unmount;
+  expect(appKeys().sort()).toEqual(['fundamentals-palette', 'fundamentals-theme', 'fundamentals.lang', 'fundamentals.prefs', 'fundamentals.proxy-data']);
+  expect(localStorage.getItem('other-app.setting')).toBe('kept');
+  localStorage.removeItem('other-app.setting');
+  // drawn with the moved choices: Russian, light, Indigo Desk, JPM in the field
+  expect(document.documentElement.lang).toBe('ru');
+  expect(document.documentElement.classList.contains('dark')).toBe(false);
+  expect(document.documentElement.dataset.palette).toBe('options-desk');
+  expect((document.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('JPM');
+  // the load button speaks Russian now
+  const load = () => byLabel('Загрузить данные компании');
+  await until(() => !!load() && !load()!.hasAttribute('disabled'), 'the ticker list');
+  await press(load());
+  await until(() => sectionTitles().length > 0, 'the sections of JPM');
+  expect(sectionTitles()[0]).toContain('Отчёт о прибылях и убытках');
+});
+
+test('nothing but the choices is written on start: theme, palette, language and proxy URLs wait for a pick', async () => {
+  const { appKeys, renderApp, stubFetch } = await kit();
+  stubFetch();
+  unmount = (await renderApp()).unmount;
+  expect(appKeys()).toEqual(['fundamentals.prefs']);
+});
+
+test('the last company comes back from the cache on the next start, without a click; the facts stay out of localStorage', async () => {
+  const cache = await import('./app/cache');
+  const memory = cache.memoryCache();
+  cache.setCacheBackend(memory);
+  const { loadSaved, renderApp, savePrefs, settle, stubFetch, until } = await kit();
+  stubFetch();
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
+  unmount = (await renderApp()).unmount;
+  await loadSaved();
+  await settle();
+  expect(JSON.parse(memory.m.get('last') || 'null')?.company?.ticker).toBe('AAPL');
+  expect(Object.values(localStorage).every((v) => String(v).length < 1000)).toBe(true);
+  await unmount();
+  const calls = stubFetch();
+  unmount = (await renderApp()).unmount;
+  await until(() => sectionTitles().length === 4, 'the restored sections');
+  expect(calls.filter((u) => u.endsWith('/AAPL.json'))).toEqual([]);
+  cache.setCacheBackend();
+});
+
+test('Reset and its Full switch sit in the head of Settings', async () => {
+  const { press, renderApp, stubFetch } = await kit();
+  stubFetch();
+  unmount = (await renderApp()).unmount;
+  await press(document.querySelector('[aria-controls="settings-wrap"]'));
+  const resets = document.querySelector('#settings-wrap .panel-head [data-resets]');
+  expect(resets).not.toBeNull();
+  expect(resets!.getAttribute('data-reset-kind')).toBe('view');
+  await press(resets!.querySelector('[data-full-reset-switch]'));
+  expect(resets!.getAttribute('data-reset-kind')).toBe('full');
+});

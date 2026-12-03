@@ -63,7 +63,7 @@
 - **Проверки качества** (порядок CI, каждый PR): `bun test`; `bunx -p typescript@5.9.3 tsc -p tsconfig.json --noEmit --jsx react`; `bun run build`; `bun run build-github-pages`
 - **Тесты:** юнит-тесты каждого чистого правила (`src/app/*.test.ts`, `src/ui/format.test.ts`, тесты данных и показателей на реальных компаниях из кеша) и тесты отрисовки App на happy-dom (`src/*.test.tsx` с набором `src/render-app.tsx`); ни один тест не закрепляет разметку по тексту исходника
 - **Переиспользуемые компоненты:** элемент или правило, использованное дважды, получает свой файл (`src/ui/`, `src/app/`), его правила - чистую функцию с тестом
-- **Хранилище:** страница делит origin с другими приложениями владельца на daggerok.github.io, поэтому никогда не вызывает `localStorage.clear()` и удаляет только свои ключи; сегодня это `sec-dash-prefs`, `sec-dash-cache`, `sec-lang`, `sec-proxy-www`, `sec-proxy-data` (переезд на ключи с префиксом `fundamentals` и IndexedDB запланирован, P4-2)
+- **Хранилище:** страница делит origin с другими приложениями владельца на daggerok.github.io, поэтому никогда не вызывает `localStorage.clear()` и удаляет только свои ключи; каждый ключ начинается с `fundamentals` (`fundamentals.prefs`, `fundamentals-theme`, `fundamentals-palette`, `fundamentals.lang`, `fundamentals.proxy-www`, `fundamentals.proxy-data`), последняя компания хранится в базе IndexedDB `fundamentals`; прежние ключи `sec-*` переносятся один раз при запуске (`src/app/migrate.ts`); полный сброс в Настройках удаляет только эти ключи и эту базу
 - **Прокси:** локальный прокси слушает только 127.0.0.1; Cloudflare Worker отвечает только https://daggerok.github.io и только на пути тикеров и companyfacts
 - **Зависимости:** только то, что импортирует `src`; `bun install -E`
 

@@ -24,7 +24,17 @@ afterEach(async () => {
   unmount = null;
   (await kit()).removeAppKeys();
 });
-beforeEach(async () => (await kit()).removeAppKeys());
+// the last company goes to IndexedDB in a browser (app/cache.ts); happy-dom has none, so these tests keep it in memory
+let memory: Map<string, string> = new Map();
+beforeEach(async () => {
+  (await kit()).removeAppKeys();
+  const cache = await import('./app/cache');
+  const store = cache.memoryCache();
+  memory = store.m;
+  cache.setCacheBackend(store);
+});
+afterAll(async () => (await import('./app/cache')).setCacheBackend());
+const cachedTicker = () => JSON.parse(memory.get('last') || 'null')?.company?.ticker;
 
 const banner = () => document.querySelector('[role="alert"]');
 const retryButton = () => Array.from(banner()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Retry') ?? null;
@@ -46,7 +56,9 @@ test('a company that fails to load leaves the loaded one on screen and saved; Re
   expect(sectionTitles()).toEqual(aapl);
   expect(document.body.textContent).toContain('Total Assets');
   await settle();
-  expect(JSON.parse(localStorage.getItem('sec-dash-cache') || 'null')?.company?.ticker).toBe('AAPL');
+  expect(cachedTicker()).toBe('AAPL');
+  // the facts never go to the localStorage every app of the origin shares
+  expect(Object.keys(localStorage).filter((k) => k.includes('cache'))).toEqual([]);
   expect(count(calls, '/data/fundamentals/GM.json')).toBe(1);
   const lists = count(calls, '/data/fundamentals/company_tickers.json');
   // Retry: GM again, not the ticker list
@@ -71,7 +83,7 @@ test('Retry after a failed search that then works shows the new company and no b
   await until(() => !!banner(), 'the error banner');
   jpmUp = true;
   await press(retryButton());
-  await until(() => !banner() && JSON.parse(localStorage.getItem('sec-dash-cache') || 'null')?.company?.ticker === 'JPM', 'JPM loaded');
+  await until(() => !banner() && cachedTicker() === 'JPM', 'JPM loaded');
   expect(document.body.textContent).not.toBe(aapl);
 });
 

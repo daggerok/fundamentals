@@ -44,7 +44,6 @@ describe('color theme settings', () => {
   test('exposes shared Emerald Ledger / Indigo Desk palettes with fundamentals default', () => {
     expect(main).toContain("type ColorThemeId = 'fundamentals' | 'options-desk'");
     expect(main).toContain("const DEFAULT_COLOR_THEME: ColorThemeId = 'fundamentals'");
-    expect(main).toContain("normalizeColorTheme(prefs.colorTheme)");
     expect(main).toContain('setColorTheme(normalizeColorTheme(id))');
     expect(settings).toContain("t('settings.colorTheme', lang)");
     expect(main).toContain("'colorTheme.fundamentals': 'Emerald Ledger'");
@@ -56,22 +55,7 @@ describe('color theme settings', () => {
   });
 });
 
-describe('companyfacts localStorage cache', () => {
-  test('defers the write to idle time but writes synchronously on beforeunload', () => {
-    expect(main).toContain('requestIdleCallback(run, { timeout: 2000 })');
-    expect(main).toContain('setTimeout(run, 0)');
-    expect(main).toContain('sc({ facts: factsCache, company }, true);');
-    expect(main).toMatch(/function cc\(\) \{\n {2}cancelPendingCacheWrite\?\.\(\);/);
-  });
-});
-
 describe('state safety', () => {
-  test('beforeunload saves the color palette with the other preferences', () => {
-    const effect = main.slice(main.indexOf("window.addEventListener('beforeunload', onLeave);"));
-    const deps = effect.slice(effect.indexOf('}, ['), effect.indexOf(']);'));
-    expect(deps).toContain('colorTheme');
-  });
-
   test('search checks after every await that no newer search began', () => {
     const start = main.indexOf('const search = async');
     const body = main.slice(start, main.indexOf('\n  };\n', start));
