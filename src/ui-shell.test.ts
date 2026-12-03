@@ -1,7 +1,8 @@
-// Checks of config files and of main.tsx source text that have no render test yet; the menus, Prefer USD and the proxy
-// dots are render tests in app-shell.test.tsx (U34: the rest moves there as main.tsx is split)
+// Checks of config files and of main.tsx source text that have no render test yet; the menus, Prefer USD, the proxy
+// dots and the proxy command are render tests (app-shell, search, load-errors .test.tsx; U34: the rest follows)
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { PROXY_COMMAND } from './app/sec-client';
 
 const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
@@ -12,11 +13,10 @@ const updateWorkflow = readFileSync(
 );
 
 describe('proxy guidance', () => {
-  test('uses the single supported command everywhere in the UI', () => {
-    expect(main).toContain("const PROXY_COMMAND = 'bun install -E && bun serve:proxy'");
+  test('the one command the UI shows is the serve:proxy script (drawn by ui/ProxyHelp.tsx, render test in search.test.tsx)', () => {
+    expect(PROXY_COMMAND).toBe('bun install -E && bun serve:proxy');
     expect(main).not.toContain('bunx local-cors-proxy');
-    expect(main).not.toContain('bun ./scripts/fundamentals-local-proxy.ts && bun run serve:app');
-    expect(main).not.toContain('bun start  # dual');
+    expect(main).not.toContain('bun serve:proxy');
   });
 
   test('starts both User-Agent-aware Bun relays without recursive serve scripts', () => {
