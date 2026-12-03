@@ -68,3 +68,36 @@ test('a new mode brings its columns to the right end again; a scroll of the read
   expect(columns(box)).toBeGreaterThan(annual);
   expect(box.scrollLeft).toBe(columns(box) * 100 - 1000);
 });
+
+test('the period row stays in view: the head sticks to the top of a box bounded by the scrolling part (U16); periods and names are headers, a caption names the table (U19)', async () => {
+  const { loadSaved, renderApp, savePrefs } = await kit();
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
+  unmount = (await renderApp()).unmount;
+  await loadSaved();
+  // the scrolling part tells the tables its height
+  expect(document.querySelector<HTMLElement>('main')!.style.getPropertyValue('--main-h')).toMatch(/^\d+px$/);
+  for (const box of boxes()) {
+    expect(box.style.maxHeight).toContain('var(--main-h');
+    expect(box.classList.contains('overflow-auto')).toBe(true);
+    const head = box.querySelector('thead')!;
+    expect(head.classList.contains('sticky')).toBe(true);
+    expect(head.classList.contains('top-0')).toBe(true);
+    // the corner cell stays pinned on the left too, and every head cell paints its own background over the rows
+    const ths = Array.from(head.querySelectorAll('th'));
+    expect(ths[0]!.classList.contains('left-0')).toBe(true);
+    ths.forEach((th) => {
+      expect(th.getAttribute('scope')).toBe('col');
+      expect(th.className).toContain('bg-slate-50');
+    });
+    const rows = Array.from(box.querySelectorAll('tbody tr'));
+    expect(rows.length).toBeGreaterThan(3);
+    rows.forEach((tr) => {
+      expect(tr.firstElementChild!.tagName).toBe('TH');
+      expect(tr.firstElementChild!.getAttribute('scope')).toBe('row');
+      expect(tr.querySelectorAll('td').length).toBe(ths.length - 1);
+    });
+  }
+  const captions = boxes().map((b) => b.querySelector('caption')?.textContent);
+  expect(captions[0]).toBe('📊 Income Statement, AAPL, USD, millions');
+  expect(captions.every((c) => !!c && c.includes('AAPL'))).toBe(true);
+});

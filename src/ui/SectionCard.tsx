@@ -64,7 +64,13 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
       {view === 'C' ? (
         <ChartGrid metrics={shown} mode={mode} color={section.color} dark={dark} />
       ) : (
-        <MetricTable metrics={shown} pd={pd} ticker={ticker} headCurrency={headCurrency} />
+        <MetricTable
+          metrics={shown}
+          pd={pd}
+          ticker={ticker}
+          headCurrency={headCurrency}
+          caption={[title, ticker, headCurrency ? t('{cur}, millions').replace('{cur}', headCurrency) : ''].filter(Boolean).join(', ')}
+        />
       )}
       {missing.length > 0 && (
         <p className={`text-xs ${MUTED}`} data-missing-metrics>

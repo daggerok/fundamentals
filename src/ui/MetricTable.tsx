@@ -3,7 +3,10 @@
 // periods oldest first, the box opened at its right end (ui/TableBox.tsx). The pinned column is sized so the periods
 // next to it show whole (app/table-fit.ts): at 390 px a period half under the names read "…,345". The fit is measured
 // and written straight to the table, without a React render, after every draw, on a width change of the box, on a text
-// size step and once the font arrived
+// size step and once the font arrived. The period row stays in view while the rows scroll under it (U16): the box is
+// as tall as the page's scrolling part allows (ui/TableBox.tsx) and the head sticks to its top, the corner cell to both
+// edges. Table semantics (U19): the periods are column headers, the metric names row headers, the caption (read, not
+// shown) names the section, the company and the unit
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../app/i18n';
@@ -85,7 +88,14 @@ function fitTable(table: HTMLTableElement): void {
   if (atEnd) box.scrollLeft = endScrollLeft(box.scrollWidth, box.clientWidth);
 }
 
-export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: ShownMetric[]; pd: Processed; ticker: string; headCurrency: string | null }) {
+export function MetricTable({ metrics, pd, ticker, headCurrency, caption }: {
+  metrics: ShownMetric[];
+  pd: Processed;
+  ticker: string;
+  headCurrency: string | null;
+  /** what a screen reader hears first: the section, the company and the unit */
+  caption: string;
+}) {
   const pks = pd.periodKeys;
   const table = useRef<HTMLTableElement>(null);
   const refit = useCallback(() => {
@@ -113,13 +123,17 @@ export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: Sh
   return (
     <TableBox columns={`${ticker}|${pks.join(',')}`}>
       <table ref={table} className="w-full text-sm" style={{ fontSize: FS }}>
+        <caption className="sr-only">{caption}</caption>
         <colgroup>
           <col />
           {pks.map((pk) => <col key={pk} />)}
         </colgroup>
-        <thead>
+        {/* sticky to the top of the box (accounts .pos-table thead), above the pinned names; every cell has its own
+            background, so the rows scroll under it unseen */}
+        <thead className="sticky top-0 z-20" data-sticky-head>
           <tr className="bg-slate-50 dark:bg-slate-800">
             <th
+              scope="col"
               className={`text-left px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 font-bold uppercase tracking-wide ${MUTED}`}
               style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
             >
@@ -128,7 +142,8 @@ export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: Sh
             {pks.map((pk, j) => (
               <th
                 key={j}
-                className={`text-right px-3 font-bold uppercase tracking-wide ${MUTED} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
+                scope="col"
+                className={`text-right px-3 bg-slate-50 dark:bg-slate-800 font-bold uppercase tracking-wide ${MUTED} whitespace-nowrap ${pk === TTM_KEY ? 'cursor-help' : ''}`}
                 style={{ fontSize: HEAD_FS, paddingTop: CELL_PY, paddingBottom: CELL_PY }}
                 title={pk === TTM_KEY ? t('Trailing twelve months: the sum of the last 4 quarters') : undefined}
                 data-ttm={pk === TTM_KEY ? '' : undefined}
@@ -141,8 +156,9 @@ export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: Sh
         <tbody>
           {metrics.map((m) => (
             <tr key={m.key} className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-700/20">
-              <td
-                className={`px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}
+              <th
+                scope="row"
+                className={`text-left px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}
                 style={{ paddingTop: CELL_PY, paddingBottom: CELL_PY }}
                 title={m.tip}
                 data-tip={m.tip ? '' : undefined}
@@ -152,7 +168,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency }: { metrics: Sh
                 {rowUnit(m.unit, m.source?.currency, headCurrency) && (
                   <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
                 )}
-              </td>
+              </th>
               {m.series.map((d, j) => (
                 <td
                   key={j}

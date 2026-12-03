@@ -40,10 +40,10 @@ const open = async (ticker: string, view: 'T' | 'C', mode: 'Y' | 'Q' = 'Q') => {
 const headers = (): HTMLElement[] => Array.from(document.querySelector('thead')!.querySelectorAll<HTMLElement>('th')).slice(1);
 /** the cells of the row whose name starts with this text, by column header */
 const row = (name: string): Map<string, HTMLElement> => {
-  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('td')?.textContent?.startsWith(name));
+  const tr = Array.from(document.querySelectorAll('tbody tr')).find((r) => r.querySelector('th')?.textContent?.startsWith(name));
   if (!tr) throw new Error(`no row ${name}`);
   const heads = Array.from(tr.closest('table')!.querySelectorAll('thead th')).slice(1).map((th) => th.textContent ?? '');
-  const cells = Array.from(tr.querySelectorAll<HTMLElement>('td')).slice(1);
+  const cells = Array.from(tr.querySelectorAll<HTMLElement>('td'));
   return new Map(heads.map((head, i) => [head, cells[i]!]));
 };
 const number = (cell: HTMLElement | undefined) => cell?.textContent?.replace(/[^\d.,-]/g, '');
@@ -88,14 +88,14 @@ test('Y mode: no TTM, no Q4; ROE and ROA on average balances, named avg, the sam
   expect(() => row('ROE (TTM)')).toThrow();
   // 132,175 / ((73,733 + 112,093) / 2)
   expect(number(row('ROE (avg)').get('2026'))).toBe('142.3');
-  const name = Array.from(document.querySelectorAll('tbody td')).find((td) => td.textContent?.startsWith('ROE (avg)'))!;
+  const name = Array.from(document.querySelectorAll('tbody th')).find((th) => th.textContent?.startsWith('ROE (avg)'))!;
   expect(name.getAttribute('title')).toContain('average of the opening and closing equity');
   expect(document.querySelector('[data-derived]')).toBeNull();
 });
 
 test('the new rows carry their formula as the tooltip of their name (F15)', async () => {
   await open('AAPL', 'T', 'Y');
-  const tip = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('tbody td[data-tip]')).find((td) => td.textContent?.startsWith(label))?.title;
+  const tip = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('tbody th[data-tip]')).find((th) => th.textContent?.startsWith(label))?.title;
   expect(tip('EBITDA')).toBe('EBITDA = operating income + D&A');
   expect(tip('Net Debt')).toContain('short-term investments (ShortTermInvestments');
   expect(tip('DSO, days')).toContain('receivables / revenue x 365');

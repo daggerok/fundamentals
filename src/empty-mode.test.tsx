@@ -68,7 +68,7 @@ test('a bank names the income metrics it does not report under the section, in t
   expect(income().textContent).toStartWith('No data: ');
   expect(income().textContent).toContain('Cost of Revenue');
   // a named metric has no row of its own
-  const rows = Array.from(document.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent ?? '');
+  const rows = Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent ?? '');
   expect(rows.some((r) => r.startsWith('Cost of Revenue'))).toBe(false);
   const { press } = await kit();
   await press(viewSwitch());

@@ -63,6 +63,7 @@ import { SlidePanel } from './SlidePanel';
 import { StatusLine } from './StatusLine';
 import { TickerSearch } from './TickerSearch';
 import { PHONE_QUERY, useMedia } from './useMedia';
+import { useBoxHeight } from './useBoxHeight';
 import { useScrollbarRoom } from './useScrollbarRoom';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
@@ -157,6 +158,8 @@ export function App() {
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
   const scrollBox = useRef<HTMLElement>(null);
   useScrollbarRoom(scrollBox, true);
+  // its height, for the tables inside: at most that tall, so their period row stays in view (U16, ui/TableBox.tsx)
+  useBoxHeight(scrollBox, '--main-h');
 
   // Processed dashboard data is derived, computed once per facts, mode and currency preference. An unexpected shape of
   // the facts that makes it throw shows the red notice with the resets instead of a blank page (U14)

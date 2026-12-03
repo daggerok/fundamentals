@@ -126,7 +126,7 @@ td[data-tip-on]{background-color:rgba(148,163,184,.18)}
 }
 /* a statement table laid out for its box (ui/MetricTable.tsx, app/table-fit.ts): the pinned names wrap when the fit is
    narrower than they are, and on a touch screen a sideways scroll comes to rest with a period at the pinned edge */
-table[data-fit=wrap] td[data-pin]{white-space:normal;overflow-wrap:break-word}
+table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
 @media (pointer:coarse){
   [data-table-box][data-fitted]{scroll-snap-type:x mandatory}
   [data-table-box][data-fitted] thead th+th{scroll-snap-align:start}
