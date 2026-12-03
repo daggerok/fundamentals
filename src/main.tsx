@@ -30,6 +30,7 @@ import { trackKeys } from './app/focus';
 import { DebugBody } from './ui/DebugPanel';
 import { Pill, type PillOption } from './ui/Pill';
 import { emptyReason, hasInterimReports, splitByData } from './app/section-data';
+import { formatValue, rowUnit, sectionCurrency } from './ui/format';
 import { SettingsBody } from './ui/SettingsPanel';
 import { SlidePanel } from './ui/SlidePanel';
 import { TableBox } from './ui/TableBox';
@@ -148,6 +149,7 @@ const translations: Record<Language, Record<string, string>> = {
     'tip.noInterim': 'No interim (6-K) reports for this company',
     'console.toggle': 'Open debug panel',
     'metric': 'Metric',
+    'unit.millions': '{cur}, millions',
     'section.income': '📊 Income Statement',
     'section.cash': '💰 Cash Flow',
     'section.balance': '🏦 Balance Sheet',
@@ -293,6 +295,7 @@ const translations: Record<Language, Record<string, string>> = {
     'tip.noInterim': 'У компании нет промежуточных отчётов (6-K)',
     'console.toggle': 'Открыть панель отладки',
     'metric': 'Метрика',
+    'unit.millions': '{cur}, млн',
     'section.income': '📊 Отчёт о прибылях и убытках',
     'section.cash': '💰 Денежный поток',
     'section.balance': '🏦 Баланс',
@@ -696,31 +699,6 @@ async function loadStaticManifest(): Promise<{
 
 type MetricSource = { secUnit: string | null; currency: string | null };
 
-const fV = (v: any, u: string, source?: MetricSource) => {
-  if (v == null) return '—';
-  if (u === '$M')
-    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(v / 1e6);
-  if (u === '$') {
-    const value = Number(v).toFixed(2);
-    return source?.currency === 'USD' ? '$' + value : value;
-  }
-  if (u === '%') return v.toFixed(1) + '%';
-  if (u === 'x') return v.toFixed(2) + 'x';
-  if (u === '#M')
-    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(v / 1e6);
-  return String(v);
-};
-
-function displayUnit(unit: string, source?: MetricSource): string {
-  if (unit === '$M' && source?.currency && source.currency !== 'USD') {
-    return `${source.currency} M`;
-  }
-  if (unit === '$' && source?.currency && source.currency !== 'USD') {
-    return source.currency === 'non-USD' ? 'non-USD/share' : `${source.currency}/share`;
-  }
-  return unit;
-}
-
 function metricTitle(label: string, unit: string, source?: MetricSource): string {
   if ((unit === '$M' || unit === '$') && source?.currency && source.currency !== 'USD') {
     return `${label} (${source.currency})`;
@@ -911,7 +889,7 @@ function NotMeaningfulMark({ reason, lang }: { reason: string; lang: Language })
 function RevenueWarn({ warn, unit, source, lang }: { warn: any; unit: string; source?: MetricSource; lang: Language }) {
   const lines = [
     ...(warn.check ? [t(`warn.${warn.check}`, lang)] : []),
-    ...warn.otherTags.map((tag: any) => `${t('warn.otherTag', lang)}: ${tag.concept} = ${fV(tag.val, unit, source)}`),
+    ...warn.otherTags.map((tag: any) => `${t('warn.otherTag', lang)}: ${tag.concept} = ${formatValue(tag.val, unit)} ${rowUnit(unit, source?.currency, null)}`),
   ];
   return (
     <span
@@ -967,10 +945,10 @@ const MiniChart = ({
         >
           {label}
         </div>
-        <div className="mt-3 font-mono font-bold" style={{ color: color.line, fontSize: Math.round(20 * scale) }}>
-          {fV(point.value, unit, source)}
+        <div className="mt-3 num font-bold" style={{ color: color.line, fontSize: Math.round(20 * scale) }}>
+          {formatValue(point.value, unit)}
           <span className={`ml-1 text-xs font-normal ${dark ? 'text-slate-500' : 'text-slate-500'}`}>
-            {displayUnit(unit, source)}
+            {rowUnit(unit, source?.currency, null)}
           </span>
         </div>
         <div className={`mt-1 text-xs ${dark ? 'text-slate-500' : 'text-slate-500'}`}>
@@ -1942,18 +1920,27 @@ export function App() {
                 (m) => hd(m.series),
               );
               const clr = TC[section.color][dark ? 'dark' : 'light'];
+              // the currency of the money rows, said once in the head instead of in every row (U17)
+              const headCurrency = sectionCurrency(allM.filter((m) => m.unit === '$M').map((m) => m.source?.currency));
               const header = (
                 <div
                   className={`px-4 py-2.5 flex items-center justify-between gap-3 bg-gradient-to-r ${
                     dark ? section.hc : section.hcL
                   } border-b ${bdr}`}
                 >
-                  <h3
-                    className={`font-semibold ${clr.text} min-w-0 truncate`}
-                    style={{ fontSize: `${Math.round(16 * scale)}px` }}
-                  >
-                    {t(section.titleKey, lang) || section.title}
-                  </h3>
+                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                    <h3
+                      className={`font-semibold ${clr.text} min-w-0 truncate`}
+                      style={{ fontSize: `${Math.round(16 * scale)}px` }}
+                    >
+                      {t(section.titleKey, lang) || section.title}
+                    </h3>
+                    {headCurrency && (
+                      <span className={`text-xs ${mt} whitespace-nowrap`} data-section-unit>
+                        {t('unit.millions', lang).replace('{cur}', headCurrency)}
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 flex-shrink-0" title={t('settings.scale', lang)}>
                     <span className={`text-[10px] ${mt}`}>A</span>
                     <input
@@ -2041,18 +2028,20 @@ export function App() {
                               className={`px-4 font-medium ${t1} sticky left-0 z-10 ${sB} whitespace-nowrap`}
                               style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                             >
-                              {m.label}{' '}
-                              <span className={`text-xs ${mt}`}>({displayUnit(m.unit, m.source)})</span>
+                              {m.label}
+                              {rowUnit(m.unit, m.source?.currency, headCurrency) && (
+                                <span className={`text-xs ${mt}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
+                              )}
                             </td>
                             {m.series.map((d: any, j: number) => (
                               <td
                                 key={j}
-                                className={`px-3 text-right font-mono ${d.warn ? 'relative' : ''} ${
+                                className={`px-3 text-right num whitespace-nowrap ${d.warn ? 'relative' : ''} ${
                                   d.value != null && d.value < 0 ? nc : t1
                                 }`}
                                 style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                               >
-                                {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : fV(d.value, m.unit, m.source)}
+                                {d.nm ? <NotMeaningfulMark reason={d.nm} lang={lang} /> : formatValue(d.value, m.unit)}
                                 {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
                               </td>
                             ))}

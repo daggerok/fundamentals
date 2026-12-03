@@ -63,6 +63,8 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+/* numbers of the tables (ui/format.ts) with tabular figures, so the digits of a column line up (accounts index.css) */
+.num { font-variant-numeric: tabular-nums; }
 
 .dark-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
 .dark-scroll::-webkit-scrollbar-track { background: transparent; }

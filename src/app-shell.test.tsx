@@ -127,8 +127,8 @@ test('a non-USD filer shows its own currency and offers a Prefer USD checkbox th
   savePrefs({ ticker: 'TSM', dataSource: 'cache', view: 'T', mode: 'Y' });
   await draw();
   await loadSaved();
-  // issuer currency by default: the table says TWD
-  expect(document.body.textContent).toContain('TWD M');
+  // issuer currency by default: the section heads say TWD, once each (ui/format.ts)
+  expect(Array.from(document.querySelectorAll('[data-section-unit]')).map((u) => u.textContent)).toEqual(['TWD, millions', 'TWD, millions', 'TWD, millions']);
   await press(gear());
   const box = preferUsdBox();
   expect(box).not.toBeNull();
