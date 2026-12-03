@@ -4,6 +4,8 @@
 // separator, no rounding): money and share counts in millions as on the screen, per share amounts, percents, ratios and
 // days as they are; the unit is in the column header ("Revenue (USD, millions)"). A value that is not meaningful (n/m)
 // and a derived one (Q4 as the year less nine months) are said in the Notes column of their period, n/m cells empty.
+// The clipboard gets the same table tab-separated (sectionTsv): Google Sheets and Excel split a pasted text into columns
+// only at tabs, a pasted CSV lands in one column. The file stays CSV.
 // Pure: the words come from the caller (ui/SectionExport.tsx), so the file reads in the language of the screen.
 // fundamentals' own; the cell quoting is the one of accounts app/watchlist.ts watchlistCsv
 
@@ -55,8 +57,8 @@ function notesOf(rows: readonly CsvRow[], col: number, w: CsvWords): string {
   return Array.from(groups.entries()).map(([text, labels]) => `${labels.join(', ')} (${text})`).join('; ');
 }
 
-/** the file: a header line, then one line per period column; every line ends with a line break */
-export function sectionCsv(rows: readonly CsvRow[], periods: readonly CsvPeriod[], w: CsvWords): string {
+/** the cells of the table: a header line, then one line per period column */
+export function sectionTable(rows: readonly CsvRow[], periods: readonly CsvPeriod[], w: CsvWords): string[][] {
   const head = [w.period, w.periodEnd, ...rows.map((r) => {
     const unit = w.unitOf(r.unit, r.currency || 'USD');
     return unit ? `${r.label} (${unit})` : r.label;
@@ -67,7 +69,20 @@ export function sectionCsv(rows: readonly CsvRow[], periods: readonly CsvPeriod[
     ...rows.map((r) => (r.series[col]?.nm ? '' : csvValue(r.series[col]?.value, r.unit))),
     notesOf(rows, col, w),
   ]);
-  return [head, ...lines].map((cells) => cells.map(csvCell).join(',')).join('\n') + '\n';
+  return [head, ...lines];
+}
+
+/** the file: a header line, then one line per period column; every line ends with a line break */
+export function sectionCsv(rows: readonly CsvRow[], periods: readonly CsvPeriod[], w: CsvWords): string {
+  return sectionTable(rows, periods, w).map((cells) => cells.map(csvCell).join(',')).join('\n') + '\n';
+}
+
+/** a cell of the clipboard text: a tab or a line break inside it becomes a space, nothing is quoted */
+export const tsvCell = (v: string): string => v.replace(/[\t\r\n]+/g, ' ');
+
+/** the clipboard text: the same table tab-separated, so a spreadsheet pastes it as columns */
+export function sectionTsv(rows: readonly CsvRow[], periods: readonly CsvPeriod[], w: CsvWords): string {
+  return sectionTable(rows, periods, w).map((cells) => cells.map(tsvCell).join('\t')).join('\n') + '\n';
 }
 
 /** the file name: `AAPL-income-Y.csv`; the section is the last part of its key (`section.income`) */

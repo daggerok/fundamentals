@@ -10,13 +10,26 @@ export type TickerList = Record<string, TickerEntry>;
 /** how many suggestions the list shows */
 export const MAX_SUGGESTIONS = 12;
 
-/** the companies whose ticker starts with, or whose name holds, the typed text (case ignored); none for an empty text */
+/** how well an entry matches the typed text (upper case): 0 the exact ticker, 1 a ticker that starts with it, 2 a name
+ * that holds it, -1 no match. Typing "MS" puts MS first, then MSFT, MSI, then the names with "MS" in them */
+export function matchRank(c: TickerEntry, q: string): number {
+  if (c.ticker === q) return 0;
+  if (c.ticker?.startsWith(q)) return 1;
+  if (c.title?.toUpperCase().includes(q)) return 2;
+  return -1;
+}
+
+/** the companies whose ticker is or starts with the typed text, or whose name holds it (case ignored): the exact ticker
+ * first, then the ticker prefixes, then the names, each kind in list order; none for an empty text */
 export function suggestions(tickers: TickerList | null | undefined, typed: string): TickerEntry[] {
   if (!tickers || !typed.trim()) return [];
   const q = typed.trim().toUpperCase();
-  return (Object.values(tickers) as any[])
-    .filter((c) => c.ticker?.startsWith(q) || c.title?.toUpperCase().includes(q))
-    .slice(0, MAX_SUGGESTIONS);
+  const kinds: TickerEntry[][] = [[], [], []];
+  for (const c of Object.values(tickers) as TickerEntry[]) {
+    const r = matchRank(c, q);
+    if (r >= 0) kinds[r]!.push(c);
+  }
+  return kinds.flat().slice(0, MAX_SUGGESTIONS);
 }
 
 /** the active suggestion after an arrow key: down stops at the last, up at the first; -1 means none is active */

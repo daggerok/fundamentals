@@ -283,9 +283,9 @@ export const RU: Record<string, string> = {
   Copied: 'Скопировано',
   'Not copied': 'Не скопировано',
   Export: 'Экспорт',
-  'The table of this section as CSV, in the clipboard or as a file': 'Таблица этого раздела в CSV: в буфер обмена или файлом',
-  'Copy CSV to the clipboard': 'Скопировать CSV в буфер обмена',
-  'One line per period, to paste into a spreadsheet': 'Строка на период, чтобы вставить в таблицу',
+  'The table of this section: into the clipboard for a spreadsheet, or as a CSV file': 'Таблица этого раздела: в буфер обмена для таблицы или файлом CSV',
+  'Copy to the clipboard': 'Скопировать в буфер обмена',
+  'Tab-separated, one line per period: pastes into Google Sheets as columns': 'Через табуляцию, строка на период: в Google Sheets вставится по столбцам',
   'Save as a CSV file': 'Сохранить файлом CSV',
   'Printed: the newest {n} of {total} periods; the CSV export has all of them': 'Напечатаны последние {n} из {total} периодов; в экспорте CSV есть все',
   // ui/CompareView.tsx, ui/CompareChart.tsx, ui/CompanyHeader.tsx (Compare mode)

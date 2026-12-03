@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// ⬇ Export of a section card drawn on happy-dom over the cached AAPL file: the clipboard gets the CSV of exactly the
+// ⬇ Export of a section card drawn on happy-dom over the cached AAPL file: the clipboard gets the table (tab-separated) of exactly the
 // rows and periods of the table, the file has the name <TICKER>-<section>-<Y|Q|I>.csv; the same in Q mode with TTM
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -69,16 +69,19 @@ const tableOf = (key: string) => {
   const rows = Array.from(box.querySelectorAll('tbody tr')).map((tr) => ({ name: tr.querySelector('th')!.textContent, cells: Array.from(tr.querySelectorAll('td')).map((td) => td.textContent) }));
   return { heads, rows };
 };
+const parseTsv = (tsv: string) => tsv.trimEnd().split('\n').map((line) => line.split('\t'));
 const parse = (csv: string) => csv.trimEnd().split('\n').map((line) => (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? []).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')).slice(0, -1));
 
-test('every section card has ⬇ Export; the clipboard gets its table as CSV, one line per period, one column per row', async () => {
+test('every section card has ⬇ Export; the clipboard gets its table tab-separated, one line per period, one column per row', async () => {
   const { until } = await kit();
   await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
   cards.forEach((c) => expect(c.querySelector('[data-menu] [aria-haspopup="menu"]')!.textContent).toBe('⬇ Export'));
   await exportOf('section.income', 'clipboard');
   await until(() => copied.length === 1, 'the copy');
-  const csv = parse(copied[0]!);
+  // tabs, not commas: Google Sheets pastes it as columns
+  expect(copied[0]!.split('\n')[0]).toContain('\t');
+  const csv = parseTsv(copied[0]!);
   const shown = tableOf('section.income');
   // the header: Period, Period end, every row of the table with its unit, Notes
   expect(csv[0]![0]).toBe('Period');
