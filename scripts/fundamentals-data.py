@@ -59,7 +59,7 @@ REQUEST_SLEEP = float(os.environ.get("REQUEST_SLEEP", os.environ.get("REQUEST_SL
 SKIP_FRESH_HOURS = float(os.environ.get("SKIP_FRESH_HOURS", "24"))
 UNIVERSE_SIZE = int(os.environ.get("UNIVERSE_SIZE", "0"))  # 0 = entire company_tickers map
 MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
-# Concepts the dashboard reads (src/main.tsx `const CON`): everything else is dropped from the static files.
+# Concepts the dashboard reads (src/concepts.ts `CON`): everything else is dropped from the static files.
 # Keep in sync: src/concepts-parity.test.ts fails when the two lists differ.
 KEEP_CONCEPTS = frozenset("""
 AccountsPayableCurrent AccountsReceivableNet AccountsReceivableNetCurrent AdjustedWeightedAverageShares

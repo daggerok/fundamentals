@@ -9,6 +9,7 @@ import React, {
   useCallback,
 } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CON, extractRows } from './concepts';
 import {
   detectPrimaryCurrency,
   extractMetric,
@@ -16,9 +17,9 @@ import {
   inspectReporting,
   normalizeFacts,
   periodLabels,
+  revenueCheck,
   staticDataUrl,
   totalDebt,
-  withGrossProfitFallback,
   type ReportingInfo,
 } from './data-utils';
 import { latestOnly } from './request-guard';
@@ -206,7 +207,11 @@ const translations: Record<Language, Record<string, string>> = {
     'm.sga': 'SG&A Expense',
     'm.operatingIncome': 'Operating Income',
     'm.netIncome': 'Net Income',
-    'm.eps': 'EPS',
+    'm.epsDiluted': 'EPS diluted',
+    'm.epsBasic': 'EPS basic',
+    'warn.otherTag': 'Another revenue tag of the same filing',
+    'warn.belowNetIncome': 'Revenue is below net income: it may be a part of the total (fee revenue of a bank) or net income holds a one-time gain. Margins and revenue per share are hidden',
+    'warn.belowGrossProfit': 'Revenue is below gross profit, so it is a part of the total. Margins and revenue per share are hidden',
     'm.grossMargin': 'Gross Margin',
     'm.netMargin': 'Net Margin',
     'm.opMargin': 'Operating Margin',
@@ -330,7 +335,11 @@ const translations: Record<Language, Record<string, string>> = {
     'm.sga': 'SG&A расходы',
     'm.operatingIncome': 'Операционная прибыль',
     'm.netIncome': 'Чистая прибыль',
-    'm.eps': 'EPS',
+    'm.epsDiluted': 'EPS разводнённая',
+    'm.epsBasic': 'EPS базовая',
+    'warn.otherTag': 'Другой тег выручки в том же отчёте',
+    'warn.belowNetIncome': 'Выручка меньше чистой прибыли: это может быть часть итога (комиссионная выручка банка) или в прибыли разовый доход. Маржи и выручка на акцию скрыты',
+    'warn.belowGrossProfit': 'Выручка меньше валовой прибыли, значит это часть итога. Маржи и выручка на акцию скрыты',
     'm.grossMargin': 'Валовая маржа',
     'm.netMargin': 'Чистая маржа',
     'm.opMargin': 'Операционная маржа',
@@ -373,140 +382,6 @@ function metricLabel(key: string, fallback: string, lang: Language): string {
   return t(`m.${key}`, lang) || fallback || key;
 }
 
-const CON: Record<string, string[]> = {
-  revenue: [
-    'RevenueFromContractWithCustomerExcludingAssessedTax',
-    'Revenues',
-    'SalesRevenueNet',
-    'SalesRevenueGoodsNet',
-    'RevenueFromContractWithCustomerIncludingAssessedTax',
-    // IFRS (TSM, ASML, etc — 20-F)
-    'Revenue',
-    'Sales',
-  ],
-  costOfRevenue: [
-    'CostOfGoodsAndServicesSold',
-    'CostOfRevenue',
-    'CostOfGoodsSold',
-    'CostOfSales',
-  ],
-  grossProfit: ['GrossProfit'],
-  operatingIncome: [
-    'OperatingIncomeLoss',
-    // IFRS
-    'OperatingProfitLoss',
-    'ProfitLossFromOperatingActivities',
-    'OperatingIncome',
-  ],
-  netIncome: [
-    'NetIncomeLoss',
-    'NetIncomeLossAvailableToCommonStockholdersBasic',
-    'ProfitLoss',
-  ],
-  eps: [
-    'EarningsPerShareBasic',
-    'EarningsPerShareDiluted',
-    // IFRS
-    'BasicEarningsLossPerShare',
-    'DilutedEarningsLossPerShare',
-  ],
-  ocf: [
-    'NetCashProvidedByUsedInOperatingActivities',
-    'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
-    // IFRS
-    'CashFlowsFromUsedInOperatingActivities',
-    'NetCashFlowsFromUsedInOperatingActivities',
-    'CashGeneratedFromOperatingActivities',
-  ],
-  capex: [
-    'PaymentsToAcquirePropertyPlantAndEquipment',
-    'PaymentsForCapitalImprovements',
-    // IFRS
-    'PurchaseOfPropertyPlantAndEquipment',
-    'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities',
-  ],
-  depreciation: [
-    'DepreciationDepletionAndAmortization',
-    'Depreciation',
-    'DepreciationAndAmortization',
-    'DepreciationAmortizationAndAccretionNet',
-    // IFRS
-    'DepreciationAndAmortisationExpense',
-    'DepreciationExpense',
-    'AmortisationExpense',
-  ],
-  dividendsPaid: [
-    'PaymentsOfDividends',
-    'PaymentsOfDividendsCommonStock',
-    // IFRS
-    'DividendsPaid',
-    'DividendsPaidClassifiedAsFinancingActivities',
-  ],
-  shareRepurchase: [
-    'PaymentsForRepurchaseOfCommonStock',
-    'PaymentsForRepurchaseOfEquity',
-    // IFRS
-    'PaymentsToAcquireOwnEquity',
-  ],
-  assets: ['Assets'],
-  currentAssets: ['AssetsCurrent', 'CurrentAssets'],
-  liabilities: ['Liabilities'],
-  currentLiabilities: ['LiabilitiesCurrent', 'CurrentLiabilities'],
-  equity: [
-    'StockholdersEquity',
-    'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest',
-    // IFRS
-    'Equity',
-    'EquityAttributableToOwnersOfParent',
-  ],
-  cash: [
-    'CashAndCashEquivalentsAtCarryingValue',
-    'CashCashEquivalentsAndShortTermInvestments',
-    'CashAndCashEquivalents',
-  ],
-  // DebtCurrent = short-term borrowings + current maturities of long-term debt
-  shortTermDebt: [
-    'DebtCurrent',
-    'ShortTermBorrowings',
-    'LongTermDebtCurrent',
-    'CommercialPaper',
-    'ShorttermBorrowings',
-  ],
-  // LongTermDebt includes the current maturities, so the noncurrent part comes first
-  longTermDebt: ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongtermBorrowings'],
-  inventory: ['InventoryNet', 'Inventories'],
-  receivables: [
-    'AccountsReceivableNetCurrent',
-    'AccountsReceivableNet',
-    'TradeAndOtherCurrentReceivables',
-    'CurrentTradeReceivables',
-  ],
-  payables: [
-    'AccountsPayableCurrent',
-    'TradeAndOtherCurrentPayables',
-    'TradeAndOtherCurrentPayablesToTradeSuppliers',
-  ],
-  goodwill: ['Goodwill'],
-  intangibles: ['IntangibleAssetsNetExcludingGoodwill', 'IntangibleAssetsOtherThanGoodwill'],
-  ppe: ['PropertyPlantAndEquipmentNet', 'PropertyPlantAndEquipment'],
-  sharesOut: [
-    'CommonStockSharesOutstanding',
-    'WeightedAverageNumberOfShareOutstandingBasicAndDiluted',
-    'WeightedAverageNumberOfDilutedSharesOutstanding',
-    'WeightedAverageShares',
-    'AdjustedWeightedAverageShares',
-  ],
-  rnd: ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost'],
-  sga: ['SellingGeneralAndAdministrativeExpense'],
-};
-
-/**
- * Revenue concepts that may each be a subset of the total: the largest one of a filing is the
- * total. RevenueFromContractWithCustomerIncludingAssessedTax stays out: it adds excise taxes
- * (PM, STZ report net revenues without them), so it is used only when nothing else is tagged.
- */
-const REVENUE_TOTALS = CON.revenue.filter((concept) => concept !== 'RevenueFromContractWithCustomerIncludingAssessedTax');
-
 type MetricDef = { key: string; label: string; unit: string; raw?: boolean };
 type SectionDef = {
   titleKey: string;
@@ -533,7 +408,8 @@ const SEC: SectionDef[] = [
       { key: 'sga', label: 'SG&A Expense', unit: '$M' },
       { key: 'operatingIncome', label: 'Operating Income', unit: '$M' },
       { key: 'netIncome', label: 'Net Income', unit: '$M' },
-      { key: 'eps', label: 'EPS', unit: '$', raw: true },
+      { key: 'epsDiluted', label: 'EPS diluted', unit: '$', raw: true },
+      { key: 'epsBasic', label: 'EPS basic', unit: '$', raw: true },
     ],
     computed: [
       { key: 'grossMargin', label: 'Gross Margin', unit: '%' },
@@ -836,19 +712,9 @@ const fA = (v: any, u: string) => {
 const sliderToScale = (v: number) => 0.7 + (v / 100) * 0.8;
 const DEFAULT_SCALE_SLIDER = 50;
 
-function proc(facts: any, mode: Mode, preferUsd: boolean) {
+function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string) {
   const primaryCurrency = detectPrimaryCurrency(facts, mode);
-  const ex: Record<string, any[]> = {};
-  for (const [key, concepts] of Object.entries(CON)) {
-    ex[key] = exM(
-      facts,
-      concepts,
-      mode,
-      { preferUsd, preferredCurrency: primaryCurrency },
-      { maxOf: key === 'revenue' ? REVENUE_TOTALS : [] },
-    );
-  }
-  ex.grossProfit = withGrossProfitFallback(ex.grossProfit, ex.revenue, ex.costOfRevenue);
+  const ex: Record<string, any[]> = extractRows(facts, mode, { preferUsd, preferredCurrency: primaryCurrency }, ticker);
   // Every debt concept on its own: totalDebt combines them without double counting.
   const debtParts: Record<string, any[]> = {};
   for (const concept of [...CON.longTermDebt, ...CON.shortTermDebt]) {
@@ -881,12 +747,21 @@ function proc(facts: any, mode: Mode, preferUsd: boolean) {
   const ms: any = {};
   const metricKeys = new Set<string>();
   SEC.forEach((section) => section.metrics.forEach((metric) => metricKeys.add(metric.key)));
+  // Revenue that cannot be the total hides the revenue-based ratios of its period (F2).
+  const revenueIssue = (periodKey: any) =>
+    compatible('revenue', 'netIncome', 'grossProfit')
+      ? revenueCheck(gv('revenue', periodKey), gv('netIncome', periodKey), gv('grossProfit', periodKey))
+      : null;
   for (const key of metricKeys) {
-    ms[key] = pK.map((periodKey) => ({
-      label: gl(periodKey),
-      value: gv(key, periodKey),
-      periodKey,
-    }));
+    ms[key] = pK.map((periodKey) => {
+      const point: any = { label: gl(periodKey), value: gv(key, periodKey), periodKey };
+      if (key === 'revenue') {
+        const row = ex.revenue.find((item: any) => item._periodKey === periodKey);
+        point.warn = { check: revenueIssue(periodKey), otherTags: row?._otherTags || [] };
+        if (!point.warn.check && !point.warn.otherTags.length) delete point.warn;
+      }
+      return point;
+    });
   }
 
   const computedSource: Record<string, MetricSource> = {};
@@ -908,7 +783,7 @@ function proc(facts: any, mode: Mode, preferUsd: boolean) {
       currency: computedCurrency(key),
     };
     return pK.map((periodKey) => {
-      const rev = gv('revenue', periodKey),
+      const rev = revenueIssue(periodKey) ? null : gv('revenue', periodKey),
         gp = gv('grossProfit', periodKey),
         ni = gv('netIncome', periodKey),
         oi = gv('operatingIncome', periodKey),
@@ -983,6 +858,23 @@ function proc(facts: any, mode: Mode, preferUsd: boolean) {
     periodKeys: pK,
     getLabel: gl,
   };
+}
+
+/** Warning mark of a revenue cell: the value may not be the total (F1, F2), the tooltip says why. */
+function RevenueWarn({ warn, unit, source, lang }: { warn: any; unit: string; source?: MetricSource; lang: Language }) {
+  const lines = [
+    ...(warn.check ? [t(`warn.${warn.check}`, lang)] : []),
+    ...warn.otherTags.map((tag: any) => `${t('warn.otherTag', lang)}: ${tag.concept} = ${fV(tag.val, unit, source)}`),
+  ];
+  return (
+    <span
+      className="absolute right-0.5 top-0 cursor-help text-[10px] text-amber-500"
+      title={lines.join('\n')}
+      aria-label={lines.join('. ')}
+    >
+      ⚠
+    </span>
+  );
 }
 
 const MiniChart = ({
@@ -1226,8 +1118,8 @@ function App() {
   const scale = sliderToScale(scaleSlider);
   // Processed dashboard data is derived, computed once per facts, mode and currency preference.
   const pd = useMemo(
-    () => (factsCache ? proc(normalizeFacts(factsCache), mode, preferUsd) : null),
-    [factsCache, mode, preferUsd],
+    () => (factsCache ? proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker) : null),
+    [factsCache, mode, preferUsd, company?.ticker],
   );
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const searchGuard = useMemo(() => latestOnly(), []);
@@ -2383,12 +2275,13 @@ function App() {
                             {m.series.map((d: any, j: number) => (
                               <td
                                 key={j}
-                                className={`px-3 text-right font-mono ${
+                                className={`px-3 text-right font-mono ${d.warn ? 'relative' : ''} ${
                                   d.value != null && d.value < 0 ? nc : t1
                                 }`}
                                 style={{ paddingTop: tblCellPy, paddingBottom: tblCellPy }}
                               >
                                 {fV(d.value, m.unit, m.source)}
+                                {d.warn && <RevenueWarn warn={d.warn} unit={m.unit} source={m.source} lang={lang} />}
                               </td>
                             ))}
                           </tr>
