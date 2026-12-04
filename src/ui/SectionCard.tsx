@@ -5,7 +5,7 @@
 // own (ui/MetricChart.tsx, owner 2026-12-03: "we must have it for each individual chart but not for the card"). A
 // section without data keeps its head (and its ⤢ in the Table view) and says why (U12).
 // memo: typing in the search, a log line or an open panel draws no section again; only its own inputs do. `lang` is one
-// of them because the words come from t(). ⬇ Export in the head gives the section's table as CSV (ui/SectionExport.tsx),
+// of them because the words come from t(). The Export icon in the head gives the section's table as CSV (ui/SectionExport.tsx),
 // switched off on a card with nothing to export. Quarters | TTM of the Q mode charts lives in the navbar and in the big view
 // of each chart (ui/QLinePills.tsx), not in the card head
 import * as React from 'react';
