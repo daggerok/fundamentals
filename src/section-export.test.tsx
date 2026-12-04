@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 /// <reference lib="esnext" />
-// ⬇ Export of a section card drawn on happy-dom over the cached AAPL file: the clipboard gets the table (tab-separated) of exactly the
+// Export of a section card drawn on happy-dom over the cached AAPL file: the clipboard gets the table (tab-separated) of exactly the
 // rows and periods of the table, the file has the name <TICKER>-<section>-<Y|Q|I>.csv; the same in Q mode with TTM
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -72,11 +72,18 @@ const tableOf = (key: string) => {
 const parseTsv = (tsv: string) => tsv.trimEnd().split('\n').map((line) => line.split('\t'));
 const parse = (csv: string) => csv.trimEnd().split('\n').map((line) => (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? []).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')).slice(0, -1));
 
-test('every section card has ⬇ Export; the clipboard gets its table tab-separated, one line per period, one column per row', async () => {
+test('every section card has the Export icon with the word in its tooltip; the clipboard gets its table tab-separated, one line per period, one column per row', async () => {
   const { until } = await kit();
   await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
-  cards.forEach((c) => expect(c.querySelector('[data-menu] [aria-haspopup="menu"]')!.textContent).toBe('⬇ Export'));
+  cards.forEach((c) => {
+    const button = c.querySelector<HTMLElement>('[data-menu] [aria-haspopup="menu"]')!;
+    // an icon, no text: the word is the tooltip and the name a screen reader says (owner 2026-12-04)
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button.title).toBe('Export: the table of this section into the clipboard for a spreadsheet, or as a CSV file');
+    expect(button.getAttribute('aria-label')).toBe(button.title);
+  });
   await exportOf('section.income', 'clipboard');
   await until(() => copied.length === 1, 'the copy');
   // tabs, not commas: Google Sheets pastes it as columns
@@ -100,8 +107,8 @@ test('every section card has ⬇ Export; the clipboard gets its table tab-separa
     if (screen === '--') expect(line[2]).toBe('');
     else expect(Math.abs(Number(line[2]) - Number(screen))).toBeLessThan(0.5);
   });
-  // the button says it worked
-  expect(card('section.income').querySelector('[data-menu] [aria-haspopup="menu"]')!.textContent).toBe('✓ Copied');
+  // the button says it worked: ✓ and Copied as its tooltip
+  expect(card('section.income').querySelector<HTMLElement>('[data-menu] [aria-haspopup="menu"]')!.title).toBe('Copied');
 });
 
 test('the file is named <TICKER>-<section>-<Y|Q|I>.csv; Q mode has the TTM line and notes the derived Q4 values', async () => {

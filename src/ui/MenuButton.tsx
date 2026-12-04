@@ -3,13 +3,16 @@
 // again or Esc closes it; ArrowDown and ArrowUp walk the items. A press elsewhere on the page leaves it open: menus here
 // close on Escape and their own button only (owner decision Q2, 2026-12-03, as the Settings and Debug panels)
 // copied from accounts src/viewer/ui/MenuButton.tsx, pattern reusable-components; without the outside click (Q2), plus
-// `disabled` for a card with nothing to export (controls stay on an empty card)
+// `disabled` for a card with nothing to export (controls stay on an empty card). With `icon` it is an icon button
+// (ui/icons.tsx ICON_BUTTON) whose `title` is its tooltip and its name for a screen reader (owner 2026-12-04: an icon
+// for Export, the word in the tooltip)
 import * as React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ICON_BUTTON } from './icons';
 
 export interface MenuItem { key: string; label: string; hint?: string }
 
-export function MenuButton({ label, title, items, active, disabled, onPick, name }: { label: string; title?: string; items: MenuItem[]; active?: boolean; disabled?: boolean; onPick: (key: string) => void; name: string }) {
+export function MenuButton({ label, icon, title, items, active, disabled, onPick, name }: { label?: string; icon?: React.ReactNode; title?: string; items: MenuItem[]; active?: boolean; disabled?: boolean; onPick: (key: string) => void; name: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -32,9 +35,12 @@ export function MenuButton({ label, title, items, active, disabled, onPick, name
     list[at < 0 ? (down ? 0 : list.length - 1) : (at + (down ? 1 : list.length - 1)) % list.length]?.focus();
   };
   return (
-    <div ref={box} className="relative" onKeyDown={onKey} data-menu={name}>
-      <button type="button" className={`btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open} title={title} disabled={disabled} onClick={() => setOpen((v) => !v)}>
-        {label}
+    // an icon button at the far end of a card head takes the corner place of ⤢ (CORNER_BUTTON's -5 px), so it lines up with
+    // the ⤢ of the charts below it
+    <div ref={box} className={`relative${icon ? ' last:-mr-[5px]' : ''}`} onKeyDown={onKey} data-menu={name}>
+      <button type="button" className={icon ? `${ICON_BUTTON}${active || open ? ' !text-[var(--brand)]' : ''}` : `btn sm ${active || open ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={open}
+        title={title} aria-label={icon ? title : undefined} disabled={disabled} onClick={() => setOpen((v) => !v)}>
+        {icon ?? label}
       </button>
       {open && (
         <div ref={menu} role="menu" className={`absolute ${left ? 'left-0' : 'right-0'} top-full z-30 mt-1 min-w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800`} data-align={left ? 'left' : 'right'}>

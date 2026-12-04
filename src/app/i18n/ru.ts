@@ -294,7 +294,7 @@ export const RU: Record<string, string> = {
   Copied: 'Скопировано',
   'Not copied': 'Не скопировано',
   Export: 'Экспорт',
-  'The table of this section: into the clipboard for a spreadsheet, or as a CSV file': 'Таблица этого раздела: в буфер обмена для таблицы или файлом CSV',
+  'the table of this section into the clipboard for a spreadsheet, or as a CSV file': 'таблица этого раздела в буфер обмена для таблицы или файлом CSV',
   'Copy to the clipboard': 'Скопировать в буфер обмена',
   'Tab-separated, one line per period: pastes into Google Sheets as columns': 'Через табуляцию, строка на период: в Google Sheets вставится по столбцам',
   'Save as a CSV file': 'Сохранить файлом CSV',

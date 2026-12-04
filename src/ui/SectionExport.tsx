@@ -1,8 +1,8 @@
 /// <reference lib="esnext" />
-// ⬇ Export of a section card (UI review step 3): the rows and period columns of the section's table as CSV
+// Export of a section card (UI review step 3), an icon with the word in its tooltip (owner 2026-12-04, ui/icons.tsx ExportIcon): the rows and period columns of the section's table as CSV
 // (app/csv.ts), into the clipboard first (tab-separated, so Google Sheets pastes it as columns), as a file `<TICKER>-<section>-<Y|Q|I>.csv` second (the order of accounts
-// Settings Export: "copy and paste and next we would have file"). The button says ✓ Copied for a moment, or that the
-// browser refused. The same file whether the card shows charts or the table: it is the table's data
+// Settings Export: "copy and paste and next we would have file"). The icon turns into ✓ with Copied as its tooltip for a
+// moment, or red with Not copied when the browser refused. The same file whether the card shows charts or the table: it is the table's data
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { csvFileName, sectionCsv, sectionTsv, type CsvWords } from '../app/csv';
@@ -11,6 +11,7 @@ import type { Mode } from '../app/prefs';
 import type { Processed } from '../app/process';
 import { TTM_KEY } from '../app/quarters';
 import { copyText, saveFile } from './download';
+import { CheckIcon, ExportIcon } from './icons';
 import { MenuButton } from './MenuButton';
 import type { ShownMetric } from './rows';
 import { derivedText, notMeaningfulText } from './words';
@@ -53,10 +54,10 @@ export function SectionExport({ sectionKey, metrics, pd, ticker, mode }: { secti
       timer.current = setTimeout(() => setSaid(null), 1500);
     });
   };
-  const label = said === 'copied' ? `✓ ${t('Copied')}` : said === 'refused' ? t('Not copied') : `⬇ ${t('Export')}`;
+  const icon = said === 'copied' ? <span className="text-[var(--brand)]"><CheckIcon /></span> : said === 'refused' ? <span className="text-red-500"><ExportIcon /></span> : <ExportIcon />;
+  const title = said === 'copied' ? t('Copied') : said === 'refused' ? t('Not copied') : `${t('Export')}: ${t('the table of this section into the clipboard for a spreadsheet, or as a CSV file')}`;
   return (
-    <MenuButton name={`export-${sectionKey}`} label={label} disabled={!metrics.length} onPick={pick}
-      title={t('The table of this section: into the clipboard for a spreadsheet, or as a CSV file')}
+    <MenuButton name={`export-${sectionKey}`} icon={icon} disabled={!metrics.length} onPick={pick} title={title}
       items={[
         { key: 'clipboard', label: `📋 ${t('Copy to the clipboard')}`, hint: t('Tab-separated, one line per period: pastes into Google Sheets as columns') },
         { key: 'file', label: `📄 ${t('Save as a CSV file')}`, hint: csvFileName(ticker, sectionKey, mode) },
