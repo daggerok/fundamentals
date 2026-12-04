@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { filingUrl, filingsOf, fiscalYearEnd, provenanceOf } from './provenance';
+import { filingUrl, filingsOf, fiscalYearEnd, newestFiling, provenanceOf } from './provenance';
 
 describe('provenance of a cell (F16)', () => {
   test('a reported row: concept, form, filed date, accession and period', () => {
@@ -85,4 +85,17 @@ describe('fiscal year end of the company header (U4)', () => {
     if (!existsSync(url)) return;
     expect(fiscalYearEnd(JSON.parse(readFileSync(url, 'utf8')).facts)?.slice(5, 7)).toBe('09');
   });
+});
+
+test('newestFiling: the latest filing date of any fact and its form, the date of the data', () => {
+  const facts = {
+    'us-gaap': {
+      Revenues: { units: { USD: [{ filed: '2025-10-31', form: '10-K' }, { filed: '2026-01-30', form: '10-Q' }] } },
+      Assets: { units: { USD: [{ filed: '2025-08-01', form: '10-Q' }] } },
+    },
+    dei: { EntityCommonStockSharesOutstanding: { units: { shares: [{ filed: '2026-01-29', form: '10-Q' }, { form: '10-Q' }] } } },
+  };
+  expect(newestFiling(facts)).toEqual({ filed: '2026-01-30', form: '10-Q' });
+  expect(newestFiling({ 'us-gaap': {} })).toBeNull();
+  expect(newestFiling(null)).toBeNull();
 });

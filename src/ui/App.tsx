@@ -25,7 +25,7 @@ import {
 } from '../app/prefs';
 import { layered } from '../app/overrides';
 import { proc } from '../app/process';
-import { fiscalYearEnd } from '../app/provenance';
+import { fiscalYearEnd, newestFiling } from '../app/provenance';
 import { TTM_KEY } from '../app/quarters';
 import {
   DATA_CANDIDATES,
@@ -186,6 +186,8 @@ export function App() {
   const searchGuard = useMemo(() => latestOnly(), []);
   // the newest fiscal year end of the company header (U4)
   const fye = useMemo(() => (factsCache ? attempt(() => fiscalYearEnd(normalizeFacts(factsCache))).value : null), [factsCache]);
+  // the newest filing, the date of the data in the As of tooltip
+  const filing = useMemo(() => (factsCache ? attempt(() => newestFiling(normalizeFacts(factsCache))).value : null), [factsCache]);
   useEffect(() => {
     document.title = compare
       ? `${t('Compare')} ${compare.join(', ')} - fundamentals`
@@ -747,7 +749,7 @@ export function App() {
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
               onCompare={() => setCompare([company.ticker ?? ticker])} />
           </ErrorBoundary>
         )}

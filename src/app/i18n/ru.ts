@@ -50,6 +50,9 @@ export const RU: Record<string, string> = {
   'Fiscal year end; the newest one in the data:': 'Конец финансового года; последний в данных:',
   Currency: 'Валюта',
   Data: 'Данные',
+  'As of {at}': 'на {at}',
+  'Fetched from SEC: {at}': 'Загружено из SEC: {at}',
+  'Newest filing: {form} filed {date}': 'Последний отчёт: {form} от {date}',
   'The published cache of SEC companyfacts (data/fundamentals)': 'Опубликованный кэш SEC companyfacts (data/fundamentals)',
   'Live from SEC companyfacts through the proxy': 'Напрямую из SEC companyfacts через прокси',
   // ui/DebugPanel.tsx

@@ -13,10 +13,12 @@ import type { CellTipApi } from './CellTipHost';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lang, dim, busy, tipApi, onCompare }: {
+export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, lang, dim, busy, tipApi, onCompare }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
+  /** the newest filing of the facts (app/provenance.ts newestFiling) */
+  newestFiling: { filed: string; form: string } | null;
   mode: Mode;
   view: View;
   interim: boolean;
@@ -37,7 +39,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, mode, view, interim, lan
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
+      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
       {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
       {sectionsFor(pd.industry.kind).map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} ticker={ticker} lang={lang} />
