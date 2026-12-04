@@ -6,6 +6,7 @@
 // adapted from accounts src/viewer/app/prefs.ts, pattern namespaced browser storage
 import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
 import { createStore } from '../shared/store';
+import { cleanOverrides, layered, setGlobal, setOverride, type Layered, type Overrides } from './overrides';
 import { DEFAULT_Q_LINE, Q_LINES, type QLine } from './quarters';
 import { defaultDataSource, type PageLocation } from './source';
 import { reloadClean } from './url-state';
@@ -32,8 +33,10 @@ export type Prefs = {
   scale: number;
   dataSource: DataSource;
   preferUsd: boolean;
-  /** Q mode charts: the TTM line (default) or each quarter (app/quarters.ts QLine) */
+  /** Q mode charts: the TTM line (default) or each quarter (app/quarters.ts QLine), the navbar's choice */
   qLine: QLine;
+  /** a chart's own Quarters | TTM by metric key, set in its big view, cleared by the navbar (app/overrides.ts) */
+  qLineOverrides: Overrides<QLine>;
 };
 
 /** the earlier text size slider (0 to 100) as a factor: 0 is 70%, 50 is 110%, 100 is 150% (app/migrate.ts reads it once) */
@@ -51,6 +54,7 @@ export const snapScale = (v: number): number =>
 export const stepScale = (v: number, dir: 1 | -1): number => SCALE_STEPS[Math.min(SCALE_STEPS.length - 1, Math.max(0, SCALE_STEPS.indexOf(snapScale(v)) + dir))]!;
 
 const MODES: readonly string[] = ['Y', 'Q', 'I'];
+const isQLine = (v: unknown): v is QLine => typeof v === 'string' && (Q_LINES as readonly string[]).includes(v);
 const isScale = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0.7 && v <= 1.5;
 
 /** a stored record cleaned field by field: a field that is missing or junk takes its default */
@@ -63,7 +67,8 @@ export function cleanPrefs(raw: unknown, loc: PageLocation): Prefs {
     scale: isScale(p.scale) ? snapScale(p.scale) : DEFAULT_SCALE,
     dataSource: p.dataSource === 'cache' || p.dataSource === 'live' ? p.dataSource : defaultDataSource(loc),
     preferUsd: p.preferUsd === true,
-    qLine: typeof p.qLine === 'string' && (Q_LINES as readonly string[]).includes(p.qLine) ? (p.qLine as QLine) : DEFAULT_Q_LINE,
+    qLine: isQLine(p.qLine) ? p.qLine : DEFAULT_Q_LINE,
+    qLineOverrides: cleanOverrides(p.qLineOverrides, isQLine),
   };
 }
 
@@ -106,20 +111,31 @@ export function setTextScale(v: number, storage: (Read & Write) | undefined = gl
 }
 
 /**
- * The line of the Q mode charts (Quarters | TTM in a Charts card head and in a chart's big view): one choice for the
- * page, so every card and window follows it at once; App seeds it from the saved prefs and saves it with them
+ * The line of the Q mode charts (owner 2026-12-03): Quarters | TTM in the navbar is the page's choice, the same pills in
+ * the big view of a chart set that chart's own line (app/overrides.ts), and a change in the navbar puts every chart back
+ * on it. App seeds the store from the saved prefs and saves it with them
  */
-export const qLine = createStore<QLine>(DEFAULT_Q_LINE);
+export const qLines = createStore<Layered<QLine>>(layered(DEFAULT_Q_LINE));
 
-/** a click on Quarters or TTM: the store and the saved prefs record */
-export function setQLine(v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
-  qLine.set(v);
+/** the store and both fields of the saved prefs record */
+function saveQLines(next: Layered<QLine>, storage: (Read & Write) | undefined): void {
+  qLines.set(next);
   try {
     const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
-    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), qLine: v }));
+    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), qLine: next.global, qLineOverrides: next.overrides }));
   } catch {
     // private window or junk: the next save of App writes the whole record
   }
+}
+
+/** a click on Quarters or TTM in the navbar: the page's line, every chart's own line cleared */
+export function setQLineGlobal(v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  saveQLines(setGlobal(qLines.get(), v), storage);
+}
+
+/** a click on Quarters or TTM in the big view of chart `id` (its metric key): that chart's own line */
+export function setQLineOverride(id: string, v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  saveQLines(setOverride(qLines.get(), id, v), storage);
 }
 
 /** --scale on <html>: the font sizes of the tables and charts read it (index.css, ui/MetricTable.tsx, ui/MetricChart.tsx) */

@@ -125,11 +125,15 @@ export const RU: Record<string, string> = {
   'Against {period}': 'По сравнению с {period}',
   // ui/MetricChart.tsx: ⤢ of one chart, for a screen reader
   'Open {name} big': 'Открыть крупно: {name}',
-  // ui/QLinePills.tsx: the line of the Q mode charts
+  // ui/QLinePills.tsx: the line of the Q mode charts (navbar and the big view of a chart)
   'Quarterly charts': 'Квартальные графики',
   Quarters: 'Кварталы',
   'Quarters: each quarter on its own': 'Кварталы: каждый квартал отдельно',
   'TTM: the last 4 quarters at each quarter': 'TTM: сумма 4 последних кварталов в каждом квартале',
+  'Only for the Quarterly period': 'Только для квартального периода',
+  'Only for the charts': 'Только для графиков',
+  // ui/OwnChoiceMark.tsx: a chart that draws its own choice instead of the navbar's
+  'Own choice of this chart, the navbar resets it': 'Твой выбор для этого графика, переключатель в шапке его сбросит',
   '{n} pp': '{n} п.п.',
   Derived: 'Расчёт',
   Value: 'Значение',

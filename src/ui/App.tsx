@@ -18,11 +18,12 @@ import {
   saveKey,
   savePrefs,
   textScale,
-  qLine,
+  qLines,
   type DataSource,
   type Mode,
   type View,
 } from '../app/prefs';
+import { layered } from '../app/overrides';
 import { proc } from '../app/process';
 import { fiscalYearEnd } from '../app/provenance';
 import { TTM_KEY } from '../app/quarters';
@@ -58,6 +59,7 @@ import { LangButton, LogButton, ThemeButton } from './IconButtons';
 import { Logo } from './Logo';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { PeriodPills } from './PeriodPills';
+import { NavQLinePills } from './QLinePills';
 import type { CellInfo } from './ProvenanceTip';
 import { ProxyHelp } from './ProxyHelp';
 import { rowLabel, rowTip } from './rows';
@@ -162,7 +164,7 @@ export function App() {
   useLayoutEffect(() => {
     textScale.set(prefs.scale);
     applyTextScale(prefs.scale);
-    qLine.set(prefs.qLine);
+    qLines.set(layered(prefs.qLine, prefs.qLineOverrides));
   }, [prefs]);
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
   const scrollBox = useRef<HTMLElement>(null);
@@ -229,7 +231,7 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: qLine.get() });
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: qLines.get().global, qLineOverrides: qLines.get().overrides });
   }, [ticker, mode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
@@ -583,10 +585,12 @@ export function App() {
             <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={(sym) => { navTo.current = null; setCompare(null); void search(sym); }} />
 
             {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
-                the title and the accessible name */}
-            <div className="ml-auto flex flex-none items-center gap-3 max-sm:w-full max-sm:justify-end">
+                the title and the accessible name. Then Quarters | TTM of the Q mode charts, the page's choice (a chart's
+                own one is set in its big view, ui/QLinePills.tsx); the groups wrap whole, never inside a track */}
+            <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:w-full">
               <PeriodPills mode={mode} setMode={setMode} interim={interim} />
               <ViewToggle view={view} setView={setView} />
+              <NavQLinePills mode={mode} view={view} />
             </div>
           </div>
 
