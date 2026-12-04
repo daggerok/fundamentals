@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { DEFAULT_SCALE, PREFS_KEY, SCALE_STEPS, cleanPrefs, loadPrefs, qLine, resetView, savePrefs, setQLine, setTextScale, sliderToScale, snapScale, stepScale, textScale } from './prefs';
+import { DEFAULT_SCALE, PREFS_KEY, SCALE_STEPS, cleanPrefs, loadPrefs, qLines, resetView, savePrefs, setQLineGlobal, setQLineOverride, setTextScale, sliderToScale, snapScale, stepScale, textScale } from './prefs';
 
 const local = { hostname: '127.0.0.1', pathname: '/' };
 const pages = { hostname: 'daggerok.github.io', pathname: '/fundamentals/' };
@@ -11,7 +11,7 @@ const memory = (init: Record<string, string> = {}) => {
 };
 
 test('defaults: AAPL, annual, charts, 100% text, the data source of the host', () => {
-  expect(loadPrefs(memory(), local)).toEqual({ ticker: 'AAPL', mode: 'Y', view: 'C', scale: DEFAULT_SCALE, dataSource: 'live', preferUsd: false, qLine: 'TTM' });
+  expect(loadPrefs(memory(), local)).toEqual({ ticker: 'AAPL', mode: 'Y', view: 'C', scale: DEFAULT_SCALE, dataSource: 'live', preferUsd: false, qLine: 'TTM', qLineOverrides: {} });
   expect(loadPrefs(memory(), pages).dataSource).toBe('cache');
   expect(DEFAULT_SCALE).toBe(1);
 });
@@ -19,8 +19,9 @@ test('defaults: AAPL, annual, charts, 100% text, the data source of the host', (
 test('junk is cleaned field by field, the good fields stay', () => {
   const junk = { ticker: 7, mode: 'X', view: 'chart', scale: 9, dataSource: 'ftp', preferUsd: 'yes' };
   expect(cleanPrefs(junk, local)).toEqual(cleanPrefs({}, local));
-  expect(cleanPrefs({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', extra: 1 }, local)).toEqual({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q' });
+  expect(cleanPrefs({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', qLineOverrides: { Revenues: 'TTM' }, extra: 1 }, local)).toEqual({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', qLineOverrides: { Revenues: 'TTM' } });
   expect(cleanPrefs({ qLine: 'monthly' }, local).qLine).toBe('TTM');
+  expect(cleanPrefs({ qLineOverrides: { Revenues: 'monthly', Assets: 'Q' } }, local).qLineOverrides).toEqual({ Assets: 'Q' });
   expect(loadPrefs(memory({ [PREFS_KEY]: '{broken' }), local)).toEqual(cleanPrefs({}, local));
   const boom = { getItem: () => { throw new Error('blocked'); } };
   expect(loadPrefs(boom, local).ticker).toBe('AAPL');
@@ -74,11 +75,13 @@ test('Reset view removes the choices, theme, palette and language; the proxy URL
   expect([...s.m.keys()].sort()).toEqual(['accounts.prefs', 'fundamentals.proxy-www']);
 });
 
-test('Quarters | TTM sets the store and keeps the other saved choices', () => {
+test('Quarters | TTM: a chart\'s own line is saved with the page\'s one, the navbar clears it, the other choices stay', () => {
   const s = memory({ [PREFS_KEY]: JSON.stringify({ ticker: 'JPM', mode: 'Q' }) });
-  setQLine('Q', s);
-  expect(qLine.get()).toBe('Q');
-  expect(JSON.parse(s.m.get(PREFS_KEY)!)).toEqual({ ticker: 'JPM', mode: 'Q', qLine: 'Q' });
-  setQLine('TTM', s);
-  expect(JSON.parse(s.m.get(PREFS_KEY)!).qLine).toBe('TTM');
+  setQLineGlobal('TTM', s);
+  setQLineOverride('Revenues', 'Q', s);
+  expect(qLines.get()).toEqual({ global: 'TTM', overrides: { Revenues: 'Q' } });
+  expect(JSON.parse(s.m.get(PREFS_KEY)!)).toEqual({ ticker: 'JPM', mode: 'Q', qLine: 'TTM', qLineOverrides: { Revenues: 'Q' } });
+  setQLineGlobal('Q', s);
+  expect(qLines.get()).toEqual({ global: 'Q', overrides: {} });
+  expect(JSON.parse(s.m.get(PREFS_KEY)!)).toEqual({ ticker: 'JPM', mode: 'Q', qLine: 'Q', qLineOverrides: {} });
 });

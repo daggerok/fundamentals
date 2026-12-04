@@ -145,30 +145,94 @@ test('Q charts draw the TTM line by default: smooth, no FY point, the head and t
     revenue().querySelector('svg[role="img"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 9999, clientY: 50 }));
   });
   expect(revenue().querySelector('[data-chart-tip]')!.textContent).toBe('$478.83B 2026 Q4 TTM');
-  // one Quarters | TTM per Charts card, TTM chosen, one Tab stop
-  const groups = Array.from(document.querySelectorAll('[data-card] .card-head [data-qline]'));
-  expect(groups.length).toBe(4);
-  const radios = Array.from(groups[0]!.querySelectorAll<HTMLElement>('[role="radio"]'));
-  expect(radios.map((r) => [r.textContent, r.getAttribute('aria-checked'), r.tabIndex])).toEqual([['Quarters', 'false', -1], ['TTM', 'true', 0]]);
+  // one Quarters | TTM for the page, in the navbar, TTM chosen, one Tab stop; none in the card heads
+  expect(document.querySelectorAll('[data-card] .card-head [data-qline]').length).toBe(0);
+  const nav = document.querySelector('[data-navbar] [data-qline-scope="page"]')!;
+  const radios = Array.from(nav.querySelectorAll<HTMLElement>('[role="radio"]'));
+  expect(radios.map((r) => [r.textContent, r.getAttribute('aria-checked'), r.tabIndex, (r as HTMLButtonElement).disabled])).toEqual([['Quarters', 'false', -1, false], ['TTM', 'true', 0, false]]);
   await press(radios[0]!);
   expect(revenue().querySelector('[data-ttm-line]')).toBeNull();
   expect(revenue().querySelector('[data-chart-latest]')!.textContent).toStartWith('$114.48B');
-  expect(Array.from(document.querySelectorAll('[data-qline]')).every((g) => g.getAttribute('data-qline') === 'Q')).toBe(true);
-  expect((await kit()).readPrefs().qLine).toBe('Q');
-  // the big view of a chart has the same choice (no Web Animations here, as in dashboard-cards.test.tsx: the window
-  // opens and closes at once)
+  expect(document.querySelectorAll('[data-chart] [data-ttm-line]').length).toBe(0);
+  expect(document.querySelector('[data-own-choice]')).toBeNull();
+  expect((await kit()).readPrefs()).toMatchObject({ qLine: 'Q', qLineOverrides: {} });
+});
+
+/** opens the big view of a chart, runs `fn` on its window and closes it (no Web Animations here, as in
+ * dashboard-cards.test.tsx: the window opens and closes at once) */
+const inBigView = async (chart: Element, fn: (win: Element) => Promise<void>) => {
+  const { key, press } = await kit();
   const animate = Element.prototype.animate;
   (Element.prototype as { animate?: unknown }).animate = undefined;
   try {
-    await press(revenue().querySelector('[data-chart-expand]'));
+    await press(chart.querySelector('[data-chart-expand]'));
     const win = document.querySelector('[role="dialog"]')!;
-    await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="TTM"]'));
-    expect(win.querySelector('[data-chart-big] [data-ttm-line]')).not.toBeNull();
-    expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toStartWith('$478.83B');
-    await (await kit()).key('Escape');
+    await fn(win);
+    await key('Escape');
   } finally {
     (Element.prototype as { animate?: unknown }).animate = animate;
   }
+};
+
+test('Quarters | TTM in the big view of a chart is that chart\'s own line: only its tile changes and is marked, a reload keeps it, the navbar resets it', async () => {
+  const { loadSaved, press, readPrefs, renderApp } = await kit();
+  await open('AAPL', 'C');
+  const chart = (name: string) => document.querySelector(`[data-chart="${name}"]`)!;
+  const ttmLines = () => Array.from(document.querySelectorAll('[data-chart]')).filter((c) => c.querySelector('[data-ttm-line]')).map((c) => c.getAttribute('data-chart'));
+  const before = ttmLines();
+  expect(before).toContain('Revenue');
+  expect(before).toContain('Net Income');
+  await inBigView(chart('Revenue'), async (win) => {
+    expect(win.querySelector('[data-zoom-tools] [data-qline]')!.getAttribute('data-qline')).toBe('TTM');
+    await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="Q"]'));
+    // the window stays open and draws the quarters
+    expect(win.querySelector('[data-chart-big] [data-ttm-line]')).toBeNull();
+    expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toStartWith('$114.48B');
+  });
+  // only Revenue left the TTM line; its tile says Quarters with the tip, the navbar still says TTM
+  expect(ttmLines()).toEqual(before.filter((n) => n !== 'Revenue'));
+  expect(chart('Revenue').querySelector('[data-chart-latest]')!.textContent).toStartWith('$114.48B');
+  const mark = chart('Revenue').querySelector('[data-own-choice]')!;
+  expect(mark.textContent).toBe('Quarters');
+  expect(mark.getAttribute('title')).toBe('Own choice of this chart, the navbar resets it');
+  expect(document.querySelectorAll('[data-own-choice]').length).toBe(1);
+  expect(document.querySelector('[data-qline-scope="page"]')!.getAttribute('data-qline')).toBe('TTM');
+  expect(readPrefs()).toMatchObject({ qLine: 'TTM', qLineOverrides: { revenue: 'Q' } });
+
+  // a reload keeps the chart's own line
+  await unmount?.();
+  unmount = (await renderApp()).unmount;
+  await loadSaved();
+  expect(ttmLines()).toEqual(before.filter((n) => n !== 'Revenue'));
+  expect(chart('Revenue').querySelector('[data-own-choice]')!.textContent).toBe('Quarters');
+
+  // back to the navbar's value in the big view: no own choice, no mark
+  await inBigView(chart('Revenue'), async (win) => {
+    await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="TTM"]'));
+  });
+  expect(document.querySelector('[data-own-choice]')).toBeNull();
+  expect(readPrefs().qLineOverrides).toEqual({});
+
+  // own choices on two charts, then the navbar: every chart follows it again, the marks are gone
+  await inBigView(chart('Revenue'), async (win) => { await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="Q"]')); });
+  await inBigView(chart('Net Income'), async (win) => { await press(win.querySelector('[data-zoom-tools] [data-qline] [data-pill="Q"]')); });
+  expect(document.querySelectorAll('[data-own-choice]').length).toBe(2);
+  await press(document.querySelector('[data-qline-scope="page"] [data-pill="TTM"]'));
+  expect(document.querySelector('[data-own-choice]')).toBeNull();
+  expect(ttmLines()).toEqual(before);
+  expect(readPrefs()).toMatchObject({ qLine: 'TTM', qLineOverrides: {} });
+});
+
+test('the navbar keeps Quarters | TTM in view but switched off with a tip in the annual period and in the table', async () => {
+  await open('AAPL', 'C', 'Y');
+  const pills = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-navbar] [data-qline-scope="page"] [role="radio"]'));
+  expect(pills().length).toBe(2);
+  expect(pills().every((b) => b.disabled && b.title.endsWith(': Only for the Quarterly period'))).toBe(true);
+  // the charts of Y mode have no own choice and no pills in their big view
+  expect(document.querySelector('[data-own-choice]')).toBeNull();
+  await unmount?.();
+  await open('AAPL', 'T', 'Q');
+  expect(pills().every((b) => b.disabled && b.title.endsWith(': Only for the charts'))).toBe(true);
 });
 
 test('the Q table tints its totals (each FY and the TTM), keeps a derived number as plain text in place, and has no scrollbar of its own', async () => {

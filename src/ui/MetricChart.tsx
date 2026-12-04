@@ -13,7 +13,8 @@
 // change next to ✕, the same line with its own crosshair and tip, as tall as the screen allows (app/chart-size.ts).
 // A metric with one value is a number, not a line, and has no ⤢. The TTM line of a Q mode chart (`ttm`, owner
 // 2026-12-03: "we have this jumpings I dont like") is drawn smooth (app/chart-scale.ts smoothPath) with a dot only at its
-// newest point, its tip and name say TTM; Quarters | TTM sits in its big view too (`zoomTools`)
+// newest point, its tip and name say TTM; Quarters | TTM sits in its big view (`zoomTools`) and sets this chart's own line,
+// which its tile then marks next to the latest value (`mark`, ui/OwnChoiceMark.tsx) until the navbar resets it
 import * as React from 'react';
 import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
@@ -49,12 +50,14 @@ type Color = { line: string; fill: string };
 /** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
 type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean };
 
-export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools }: {
+export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark }: {
   data: Point[];
   /** the points are the TTM line of Q mode: a smooth line, TTM in its tip */
   ttm?: boolean;
   /** what the big view shows next to the latest value (Quarters | TTM in Q mode) */
   zoomTools?: React.ReactNode;
+  /** a chart's own choice (ui/OwnChoiceMark.tsx), drawn before the latest value in the tile's head */
+  mark?: React.ReactNode;
   color: Color;
   unit: string;
   label: string;
@@ -102,7 +105,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
       <div className="mb-1 flex items-start gap-2" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
           <span className={`min-w-0 max-w-full truncate font-medium ${NAME} ${tip ? 'cursor-help' : ''}`} title={tip}>{label}</span>
-          <Latest line={line} className="ml-auto" />
+          <span className="ml-auto flex flex-none items-baseline gap-1.5">{mark}<Latest line={line} /></span>
         </div>
         <ZoomButton label={t('Open {name} big', { name: label })} title={t('Open big')} onClick={() => setOpen(true)} data-chart-expand />
       </div>
