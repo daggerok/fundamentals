@@ -6,7 +6,8 @@
 // adapted from accounts src/viewer/app/prefs.ts, pattern namespaced browser storage
 import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
 import { createStore } from '../shared/store';
-import { cleanOverrides, layered, setGlobal, setOverride, type Layered, type Overrides } from './overrides';
+import { cleanOverrides, layered, setOverride, type Overrides } from './overrides';
+import { isPeriod, lineOf, type Period } from './period';
 import { DEFAULT_Q_LINE, Q_LINES, type QLine } from './quarters';
 import { defaultDataSource, type PageLocation } from './source';
 import { reloadClean } from './url-state';
@@ -33,10 +34,10 @@ export type Prefs = {
   scale: number;
   dataSource: DataSource;
   preferUsd: boolean;
-  /** Q mode charts: the TTM line (default) or each quarter (app/quarters.ts QLine), the navbar's choice */
+  /** Q mode charts: the TTM line (default) or each quarter (app/quarters.ts QLine), the navbar's choice with `mode` */
   qLine: QLine;
-  /** a chart's own Quarters | TTM by metric key, set in its big view, cleared by the navbar (app/overrides.ts) */
-  qLineOverrides: Overrides<QLine>;
+  /** a chart's own period by metric key, set in its big view, cleared by the navbar (app/period.ts, app/overrides.ts) */
+  periodOverrides: Overrides<Period>;
 };
 
 /** the earlier text size slider (0 to 100) as a factor: 0 is 70%, 50 is 110%, 100 is 150% (app/migrate.ts reads it once) */
@@ -68,7 +69,8 @@ export function cleanPrefs(raw: unknown, loc: PageLocation): Prefs {
     dataSource: p.dataSource === 'cache' || p.dataSource === 'live' ? p.dataSource : defaultDataSource(loc),
     preferUsd: p.preferUsd === true,
     qLine: isQLine(p.qLine) ? p.qLine : DEFAULT_Q_LINE,
-    qLineOverrides: cleanOverrides(p.qLineOverrides, isQLine),
+    // the earlier qLineOverrides held Quarters or TTM only, both are periods
+    periodOverrides: cleanOverrides(p.periodOverrides ?? p.qLineOverrides, isPeriod),
   };
 }
 
@@ -111,31 +113,36 @@ export function setTextScale(v: number, storage: (Read & Write) | undefined = gl
 }
 
 /**
- * The line of the Q mode charts (owner 2026-12-03): Quarters | TTM in the navbar is the page's choice, the same pills in
- * the big view of a chart set that chart's own line (app/overrides.ts), and a change in the navbar puts every chart back
- * on it. App seeds the store from the saved prefs and saves it with them
+ * The period of the charts (owner 2026-12-04: one switch Annual | Quarters | TTM | Interim, app/period.ts): the page's
+ * line of the quarterly charts (the navbar's Quarters or TTM, the period itself is App's `mode`) and the own period of a
+ * chart set in its big view; a click in the navbar puts every chart back on the page's period. App seeds the store from
+ * the saved prefs and saves it with them
  */
-export const qLines = createStore<Layered<QLine>>(layered(DEFAULT_Q_LINE));
+export type ChartPeriods = Readonly<{ line: QLine; overrides: Overrides<Period> }>;
+export const chartPeriods = createStore<ChartPeriods>({ line: DEFAULT_Q_LINE, overrides: {} });
 
 /** the store and both fields of the saved prefs record */
-function saveQLines(next: Layered<QLine>, storage: (Read & Write) | undefined): void {
-  qLines.set(next);
+function saveChartPeriods(next: ChartPeriods, storage: (Read & Write) | undefined): void {
+  chartPeriods.set(next);
   try {
     const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
-    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), qLine: next.global, qLineOverrides: next.overrides }));
+    const { qLineOverrides: _old, ...rest } = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    storage?.setItem(PREFS_KEY, JSON.stringify({ ...rest, qLine: next.line, periodOverrides: next.overrides }));
   } catch {
     // private window or junk: the next save of App writes the whole record
   }
 }
 
-/** a click on Quarters or TTM in the navbar: the page's line, every chart's own line cleared */
-export function setQLineGlobal(v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
-  saveQLines(setGlobal(qLines.get(), v), storage);
+/** a click in the navbar: Quarters or TTM is the page's line (Annual and Interim keep it), every chart's own period cleared */
+export function setPagePeriod(p: Period, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  saveChartPeriods({ line: lineOf(p, chartPeriods.get().line), overrides: {} }, storage);
 }
 
-/** a click on Quarters or TTM in the big view of chart `id` (its metric key): that chart's own line */
-export function setQLineOverride(id: string, v: QLine, storage: (Read & Write) | undefined = globalThis.localStorage): void {
-  saveQLines(setOverride(qLines.get(), id, v), storage);
+/** a click in the big view of chart `id` (its metric key): its own period; `page` is the page's period as this chart
+ * draws it, choosing it again is no own choice */
+export function setChartPeriod(id: string, p: Period, page: Period, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  const now = chartPeriods.get();
+  saveChartPeriods({ line: now.line, overrides: setOverride(layered(page, now.overrides), id, p).overrides }, storage);
 }
 
 /** --scale on <html>: the font sizes of the tables and charts read it (index.css, ui/MetricTable.tsx, ui/MetricChart.tsx) */

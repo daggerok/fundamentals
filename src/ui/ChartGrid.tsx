@@ -1,43 +1,77 @@
 /// <reference lib="esnext" />
 // The charts of a section in a grid: one, two, three or four columns by the window width, each drawn for the width of
-// its column (ui/useGridColumn.ts, one width observer for the grid, UI review U35). Q mode draws the TTM line or the
-// quarters (app/quarters.ts chartLine): the navbar's Quarters | TTM, or the chart's own choice made in its big view,
-// marked on its tile until the navbar resets it (app/overrides.ts, ui/OwnChoiceMark.tsx)
+// its column (ui/useGridColumn.ts, one width observer for the grid, UI review U35). Each chart draws the navbar's period,
+// or its own one chosen in its big view (the same Annual | Quarters | TTM | Interim switch, ui/PeriodPills.tsx), marked on
+// its tile until the navbar resets it (app/overrides.ts, ui/OwnChoiceMark.tsx). A period of other data than the page's
+// (Annual on a quarterly page) reads the company processed in that mode (`procIn`, App derives each mode once)
 import * as React from 'react';
 import { effective, hasOverride } from '../app/overrides';
+import { hasOwnTtm, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
 import type { Mode } from '../app/prefs';
-import { qLines, setQLineOverride } from '../app/prefs';
+import { chartPeriods, setChartPeriod } from '../app/prefs';
+import { hasValues, type Processed } from '../app/process';
 import { chartLine } from '../app/quarters';
-import type { ShownMetric } from './rows';
+import { rowLabel, rowTip, type ShownMetric } from './rows';
 import { chartColor, MetricChart } from './MetricChart';
 import { metricTitle } from './format';
 import { OwnChoiceMark } from './OwnChoiceMark';
-import { QLinePills, qLineWord } from './QLinePills';
+import { PeriodPills, periodWord } from './PeriodPills';
 import { CHART_GRID, useGridColumn } from './useGridColumn';
 import { useStore } from './useStore';
 
-export function ChartGrid({ metrics, mode, color }: { metrics: ShownMetric[]; mode: Mode; color: string }) {
+/** the company in another mode than the page's, null while it has none */
+export type ProcIn = (mode: Mode) => Processed | null;
+
+/** one metric of `pd`: its line, the TTM line of Q mode and its source */
+function metricIn(pd: Processed | null, key: string): Pick<ShownMetric, 'series' | 'ttm' | 'source'> {
+  return { series: pd?.metricSeries[key] ?? pd?.computedSeries[key] ?? [], ttm: pd?.ttmSeries[key], source: pd?.metricSource[key] ?? pd?.computedSource[key] };
+}
+
+export function ChartGrid({ metrics, mode, color, avail, procIn }: {
+  metrics: ShownMetric[];
+  mode: Mode;
+  color: string;
+  /** what the company files (app/period.ts PeriodScope) */
+  avail: { interim: boolean; quarterly: boolean };
+  procIn: ProcIn;
+}) {
   const { ref, chartWidth } = useGridColumn();
   const clr = chartColor(color);
-  const { global, overrides } = useStore(qLines);
+  const { line, overrides } = useStore(chartPeriods);
+  const page = periodOf(mode, line);
   return (
     <div ref={ref} className={CHART_GRID}>
       {metrics.map((m) => {
-        const line = effective(global, overrides, m.key);
-        const { points, ttm } = chartLine(m.series, m.ttm, mode, line);
-        const q = mode === 'Q';
+        // the data of each period of this chart: the page's mode is on hand, the others are derived when asked
+        const dataIn = (p: Period) => (modeOf(p) === mode ? m : metricIn(procIn(modeOf(p)), m.key));
+        const scope: PeriodScope = {
+          ...avail,
+          chart: {
+            ownTtm: () => { const q = dataIn('Q'); return hasOwnTtm(q.series, q.ttm); },
+            has: (p) => hasValues(dataIn(p).series),
+          },
+        };
+        // the page's period as this chart draws it (a balance under TTM draws its quarters), and the chart's own one when
+        // it still applies (a choice made on another company may not)
+        const pageHere = shownPeriod(page, scope);
+        const own = effective(page, overrides, m.key);
+        const p = hasOverride(overrides, m.key) && !periodOff(own, scope) ? shownPeriod(own, scope) : pageHere;
+        const d = p === pageHere ? m : { ...m, ...dataIn(p) };
+        const pm = modeOf(p);
+        const { points, ttm } = chartLine(d.series, d.ttm, pm, p === 'TTM' ? 'TTM' : 'Q');
+        const label = pm === mode ? m.label : rowLabel(m.key, m.name ?? m.label, pm);
         return (
           <MetricChart
             key={m.key}
             data={points}
             ttm={ttm}
-            zoomTools={q ? <QLinePills value={line} onChange={(v) => setQLineOverride(m.key, v)} data="chart" /> : undefined}
-            mark={q && hasOverride(overrides, m.key) ? <OwnChoiceMark text={qLineWord(line)} /> : undefined}
+            zoomTools={<PeriodPills value={p} onChange={(v) => setChartPeriod(m.key, v, pageHere)} offOf={(v) => periodOff(v, scope)} scope="chart" />}
+            mark={p !== pageHere ? <OwnChoiceMark text={periodWord(p)} /> : undefined}
             color={clr}
             unit={m.unit}
-            label={metricTitle(m.label, m.unit, m.source)}
-            tip={m.tip}
-            source={m.source}
+            label={metricTitle(label, m.unit, d.source)}
+            tip={pm === mode ? m.tip : rowTip(m.key, pm)}
+            source={d.source}
             width={chartWidth}
           />
         );

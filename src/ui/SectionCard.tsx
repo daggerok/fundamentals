@@ -6,8 +6,8 @@
 // section without data keeps its head (and its ⤢ in the Table view) and says why (U12).
 // memo: typing in the search, a log line or an open panel draws no section again; only its own inputs do. `lang` is one
 // of them because the words come from t(). The Export icon in the head gives the section's table as CSV (ui/SectionExport.tsx),
-// switched off on a card with nothing to export. Quarters | TTM of the Q mode charts lives in the navbar and in the big view
-// of each chart (ui/QLinePills.tsx), not in the card head
+// switched off on a card with nothing to export. The period switch lives in the navbar and in the big view of each chart
+// (ui/PeriodPills.tsx), not in the card head
 import * as React from 'react';
 import { memo } from 'react';
 import { t, type Lang } from '../app/i18n';
@@ -16,7 +16,7 @@ import { hasValues, type Processed } from '../app/process';
 import { emptyReason, splitByData } from '../app/section-data';
 import type { SectionDef } from '../app/statements';
 import { Card } from './Card';
-import { ChartGrid } from './ChartGrid';
+import { ChartGrid, type ProcIn } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
 import { rowLabel, rowTip, type ShownMetric } from './rows';
@@ -29,9 +29,9 @@ let draws = 0;
 /** how many times a section card was drawn: the render test proves a keystroke in the search draws none (U35) */
 export const sectionCardDraws = (): number => draws;
 
-type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; ticker: string; lang: Lang };
+type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; quarterly: boolean; procIn: ProcIn; ticker: string; lang: Lang };
 
-export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, ticker }: Props) {
+export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, quarterly, procIn, ticker }: Props) {
   draws += 1;
   const { metricSeries, computedSeries, metricSource, computedSource } = pd;
   const { shown, missing } = splitByData<ShownMetric>(
@@ -40,6 +40,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
       ...(section.computed || []).map((c) => ({ ...c, series: computedSeries[c.key] ?? [], source: computedSource[c.key], ttm: pd.ttmSeries[c.key] })),
     ].map((m) => ({
       ...m,
+      name: m.label,
       // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
       label: rowLabel(m.key, m.label, mode),
       // the formula of the row (F15)
@@ -69,7 +70,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   const body = (
     <>
       {view === 'C' ? (
-        <ChartGrid metrics={shown} mode={mode} color={section.color} />
+        <ChartGrid metrics={shown} mode={mode} color={section.color} avail={{ interim, quarterly }} procIn={procIn} />
       ) : (
         <MetricTable
           metrics={shown}

@@ -24,4 +24,4 @@ export function rowTip(key: string, mode: Mode): string | undefined {
 
 /** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the
  * mode; `color` marks a company's row in Compare mode */
-export type ShownMetric = MetricDef & { series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[] };
+export type ShownMetric = MetricDef & { /** the name before rowLabel gave it the words of the mode (a chart in its own period names itself again) */ name?: string; series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[] };

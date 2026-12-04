@@ -29,7 +29,6 @@ export const RU: Record<string, string> = {
   'Loading the ticker list…': 'Загрузка списка тикеров…',
   'Loading {sym}…': 'Загрузка {sym}…',
   '{sym} on screen: {title}': '{sym} на экране: {title}',
-  'Annual / quarterly / interim reports': 'Годовой / квартальный / промежуточный отчёт',
   'Charts / table': 'Графики / таблица',
   'Open debug panel': 'Открыть панель отладки',
   'Proxy status (www / data)': 'Статус прокси (www / data)',
@@ -82,10 +81,8 @@ export const RU: Record<string, string> = {
   'No activity yet': 'Событий пока нет',
   // ui/IconButtons.tsx
   'Language: English (click for Russian)': 'Язык: русский (нажми для английского)',
-  // ui/PeriodPills.tsx, ui/ViewToggle.tsx, ui/SettingsPanel.tsx (the navbar switches)
+  // ui/PeriodPills.tsx, ui/ViewToggle.tsx (the navbar switches)
   Annual: 'Годовые',
-  Quarterly: 'Квартальные',
-  'Interim (6-K)': 'Промежуточные (6-K)',
   Charts: 'Графики',
   Table: 'Таблица',
   'Show charts': 'Показать графики',
@@ -125,13 +122,18 @@ export const RU: Record<string, string> = {
   'Against {period}': 'По сравнению с {period}',
   // ui/MetricChart.tsx: ⤢ of one chart, for a screen reader
   'Open {name} big': 'Открыть крупно: {name}',
-  // ui/QLinePills.tsx: the line of the Q mode charts (navbar and the big view of a chart)
-  'Quarterly charts': 'Квартальные графики',
+  // ui/PeriodPills.tsx: the one period switch (the navbar and the big view of a chart)
   Quarters: 'Кварталы',
-  'Quarters: each quarter on its own': 'Кварталы: каждый квартал отдельно',
+  Interim: 'Промежуточные',
+  'Annual: each fiscal year (10-K)': 'Годовые: каждый финансовый год (10-K)',
+  'Quarters: each quarter on its own (10-Q)': 'Кварталы: каждый квартал отдельно (10-Q)',
   'TTM: the last 4 quarters at each quarter': 'TTM: сумма 4 последних кварталов в каждом квартале',
-  'Only for the Quarterly period': 'Только для квартального периода',
-  'Only for the charts': 'Только для графиков',
+  'Interim (6-K): the half-year and quarterly reports of a foreign company': 'Промежуточные (6-K): полугодовые и квартальные отчёты иностранной компании',
+  'No quarterly (10-Q) reports for this company': 'У этой компании нет квартальных отчётов (10-Q)',
+  'Only for the charts: the table has its own TTM column': 'Только для графиков: в таблице есть свой столбец TTM',
+  'Only for the charts of one company': 'Только для графиков одной компании',
+  'A balance is a point in time: its TTM is the quarter itself': 'Баланс - это значение на дату: его TTM равен самому кварталу',
+  'No data for this chart in this period': 'Нет данных для этого графика в этом периоде',
   // ui/OwnChoiceMark.tsx: a chart that draws its own choice instead of the navbar's
   'Own choice of this chart, the navbar resets it': 'Твой выбор для этого графика, переключатель в шапке его сбросит',
   '{n} pp': '{n} п.п.',
