@@ -5,6 +5,7 @@
 // back and the focus returns to ⤢ (the accounts a11y test); a keystroke in the search draws no section card again
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { BAR } from './ui/bar';
 
 const log = console.log;
 let animate: unknown;
@@ -43,9 +44,11 @@ const open = async (prefs: Record<string, unknown>) => {
 };
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 
-test('the company and each section are cards; a section card has its title, its unit and ⤢', async () => {
+test('the company header is a bar like the navbar, each section a card; a section card has its title, its unit and ⤢', async () => {
   await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
-  expect(document.querySelector('[data-company-header]')!.classList.contains('card')).toBe(true);
+  // one line of the navbar's look and height (owner 2026-12-03), the same class list as the navbar (ui/bar.ts)
+  expect(document.querySelector('[data-company-header]')!.className).toContain(BAR);
+  expect(document.querySelector('[data-navbar] header')!.className).toContain(BAR);
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
   expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual(['📊 Income Statement', '💰 Cash Flow', '🏦 Balance Sheet', '📈 Per Share & Other']);
   cards.forEach((c) => expect(c.querySelector('[data-expand]')!.getAttribute('title')).toBe('Open big'));

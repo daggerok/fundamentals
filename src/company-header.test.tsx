@@ -68,13 +68,17 @@ test('AAPL: the header names the company and says where and when its numbers com
   const header = document.querySelector('[data-company-header]')!;
   expect(header.querySelector('h2')!.textContent).toBe('Apple Inc.');
   expect(header.textContent).toContain('AAPL');
+  // CIK is the link to the filings on EDGAR (one chip, so the header stays one line)
   expect(chip('cik')!.textContent).toBe('CIK0000320193');
-  expect(chip('filings')!.getAttribute('href')).toBe('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=320193');
+  expect(chip('cik')!.getAttribute('href')).toBe('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=320193');
+  expect(chip('filings')).toBeNull();
   expect(chip('fye')!.textContent).toMatch(/^FY endSep 2\d$/);
   expect(chip('currency')!.textContent).toBe('CurrencyUSD');
-  expect(chip('source')!.textContent).toBe('DataCACHE');
+
   const updated = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'fundamentals', 'AAPL.json'), 'utf8')).updated as string;
-  expect(chip('updated')!.textContent).toBe(`Cache${updated.slice(0, 16).replace('T', ' ')} UTC`);
+  // where and when in one chip
+  expect(chip('source')!.textContent).toBe(`DataCACHE ${updated.slice(0, 16).replace('T', ' ')} UTC`);
+  expect(chip('updated')).toBeNull();
   expect(document.title).toBe('AAPL - Apple Inc. - fundamentals');
 });
 
@@ -137,24 +141,25 @@ test('ABBV: an n/m cell says why in its tooltip', async () => {
   expect(tipRow('note')).toBe('Not meaningful: equity is zero or negative');
 });
 
-test('the industry: the SIC description as a chip, and a line on the statements of a bank, an insurer, a REIT, a utility', async () => {
+test('the industry: the SIC description as a chip, its tooltip says the statements of a bank, an insurer, a REIT, a utility', async () => {
   await open('JPM');
   expect(chip('industry')!.textContent).toBe('IndustryNational commercial banks');
-  expect(chip('industry')!.title).toBe('National commercial banks, SIC 6021. Statements of: Bank');
-  expect(document.querySelector('[data-industry-note="bank"]')!.textContent).toContain('net interest income, provisions, loans and deposits');
+  const bank = chip('industry')!.title.split('\n');
+  expect(bank[0]).toBe('National commercial banks, SIC 6021. Statements of: Bank');
+  expect(bank[1]).toContain('net interest income, provisions, loans and deposits');
   // a bank's row has its formula in the cell tooltip too
   await mouse('mouseover', cell('Efficiency Ratio', '2025'));
   expect(tipRow('how')).toContain('Noninterest expense / revenue');
   await unmount?.();
   await open('NEE');
-  expect(document.querySelector('[data-industry-note="utility"]')!.textContent).toContain('free cash flow is often negative by design');
+  expect(chip('industry')!.title).toContain('free cash flow is often negative by design');
   await unmount?.();
-  // an industrial company: the chip, no line; BLK: a broker code without a bank's rows stays industrial and says so
+  // an industrial company: the chip, no note; BLK: a broker code without a bank's rows stays industrial and says so
   await open('AAPL');
   expect(chip('industry')!.textContent).toBe('IndustryElectronic computers');
-  expect(document.querySelector('[data-industry-note]')).toBeNull();
+  expect(chip('industry')!.title).not.toContain('\n');
   await unmount?.();
   await open('BLK');
   expect(chip('industry')!.title).toContain('Industrial statements: its facts have none of the rows of a bank');
-  expect(document.querySelector('[data-industry-note]')).toBeNull();
+  expect(chip('industry')!.title).not.toContain('\n');
 });

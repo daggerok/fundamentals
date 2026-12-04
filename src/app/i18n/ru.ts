@@ -45,7 +45,6 @@ export const RU: Record<string, string> = {
   Metric: 'Метрика',
   'Enter a ticker (AAPL, MSFT, NVDA…)': 'Введи тикер (AAPL, MSFT, NVDA…)',
   // ui/CompanyHeader.tsx
-  filings: 'отчёты',
   'The company filings on SEC EDGAR': 'Отчёты компании в SEC EDGAR',
   'FY end': 'Конец FY',
   'Fiscal year end; the newest one in the data:': 'Конец финансового года; последний в данных:',
@@ -53,8 +52,6 @@ export const RU: Record<string, string> = {
   Data: 'Данные',
   'The published cache of SEC companyfacts (data/fundamentals)': 'Опубликованный кэш SEC companyfacts (data/fundamentals)',
   'Live from SEC companyfacts through the proxy': 'Напрямую из SEC companyfacts через прокси',
-  Fetched: 'Загружено',
-  Cache: 'Кэш',
   // ui/DebugPanel.tsx
   Overview: 'Обзор',
   Status: 'Статус',

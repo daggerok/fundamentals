@@ -1,7 +1,8 @@
 /// <reference lib="esnext" />
 // The industry of the company in its header (financial review F17): the SIC description of its SEC record as a chip, or
-// the industry its tags show when there is no SIC code (LIVE mode); and one line under the chips that says which
-// statements a bank, an insurer, a REIT or a utility gets. The words come from ui/words.ts, the rules from app/industry.ts
+// the industry its tags show when there is no SIC code (LIVE mode); its tooltip says which statements a bank, an insurer,
+// a REIT or a utility gets (the header is one line since 2026-12-03, so the note moved from a line under the chips into
+// the tooltip). The words come from ui/words.ts, the rules from app/industry.ts
 import * as React from 'react';
 import { t } from '../app/i18n';
 import { industryOfSic, sicName, type IndustryKind } from '../app/industry';
@@ -27,10 +28,7 @@ export function industryChipText(industry: IndustryKind, description: string | u
 
 export const IndustryChip = ({ industry, description }: { industry: IndustryKind; description?: string }) => {
   const text = industryChipText(industry, description);
-  return text ? <Chip name={t('Industry')} value={text.value} title={text.title} data="industry" clip /> : null;
-};
-
-export const IndustryNote = ({ industry }: { industry: IndustryKind }) => {
+  if (!text) return null;
   const note = industry.kind ? industryNote(industry.kind) : '';
-  return note ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" data-industry-note={industry.kind}>{note}</p> : null;
+  return <Chip name={t('Industry')} value={text.value} title={note ? `${text.title}\n${note}` : text.title} data="industry" clip />;
 };

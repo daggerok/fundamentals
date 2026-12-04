@@ -57,6 +57,7 @@ import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
 import { LangButton, LogButton, ThemeButton } from './IconButtons';
 import { Logo } from './Logo';
+import { BAR } from './bar';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { PeriodPills } from './PeriodPills';
 import { NavQLinePills } from './QLinePills';
@@ -573,7 +574,7 @@ export function App() {
             period and view on the next, right-aligned; from sm up the buttons share the logo's row, from xl up everything
             is one row */}
         <div className="relative">
-        <header className="flex flex-wrap items-center gap-x-1 gap-y-0 rounded-2xl border border-slate-200 bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900 sm:gap-x-5 sm:gap-y-2 sm:px-6">
+        <header className={`flex flex-wrap items-center gap-x-1 gap-y-0 sm:gap-x-5 sm:gap-y-2 ${BAR}`}>
           <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
           <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none"><Logo /></h1>
           {phone && <Slot slot={themeHome} />}
