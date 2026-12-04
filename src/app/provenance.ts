@@ -74,3 +74,22 @@ export function fiscalYearEnd(facts: any): string | null {
   }
   return best;
 }
+
+/**
+ * The newest filing among a company's facts: its filing date and form, the date of the data (the As of stamp of the
+ * company header says when we fetched it, its tooltip says this); null without a dated fact
+ */
+export function newestFiling(facts: any): { filed: string; form: string } | null {
+  let best: { filed: string; form: string } | null = null;
+  for (const taxonomy of Object.values<any>(facts || {})) {
+    for (const fact of Object.values<any>(taxonomy || {})) {
+      for (const rows of Object.values<any>(fact?.units || {})) {
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const filed = typeof row?.filed === 'string' ? row.filed : '';
+          if (filed && (!best || filed > best.filed)) best = { filed, form: String(row.form || '') };
+        }
+      }
+    }
+  }
+  return best;
+}

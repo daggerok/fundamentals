@@ -12,13 +12,14 @@ import type { Company } from '../app/sec-client';
 import { Chip } from './Chip';
 import { BAR } from './bar';
 import { IndustryChip } from './IndustryChip';
-import { monthDay, stamp } from './format';
+import { monthDay, readTime, stamp } from './format';
 import { StocksLink } from './StocksLink';
 
 export const CompanyHeader = ({
   company,
   industry,
   fiscalYearEnd,
+  newestFiling,
   currency,
   filingsUrl,
   lang,
@@ -29,6 +30,8 @@ export const CompanyHeader = ({
   industry?: IndustryKind;
   /** the newest fiscal year end, YYYY-MM-DD (app/provenance.ts fiscalYearEnd) */
   fiscalYearEnd: string | null;
+  /** the newest filing of the facts, the date of the data (app/provenance.ts newestFiling) */
+  newestFiling?: { filed: string; form: string } | null;
   currency: string | null;
   /** the company's filing index on EDGAR */
   filingsUrl: string;
@@ -38,7 +41,13 @@ export const CompanyHeader = ({
   onCompare?: () => void;
 }) => {
   const source = company.source;
-  const when = company.updated ? stamp(company.updated) : null;
+  // As of = when we fetched the facts from SEC, in the visitor's time like accounts; the tooltip adds the exact UTC time
+  // and the newest filing, the date of the data itself
+  const asOf = readTime(company.updated, lang);
+  const asOfTip = [
+    company.updated ? t('Fetched from SEC: {at}', { at: stamp(company.updated) }) : '',
+    newestFiling ? t('Newest filing: {form} filed {date}', { form: newestFiling.form, date: newestFiling.filed }) : '',
+  ].filter(Boolean).join('\n');
   return (
     <section className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:flex-nowrap ${BAR}`} aria-labelledby="company-title" data-company-header>
       <span className="flex min-w-0 items-baseline gap-2 xl:shrink-0">
@@ -49,7 +58,7 @@ export const CompanyHeader = ({
       </span>
       {/* from xl up the row never wraps: a long industry name ends with … first (Chip clip) */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">
-        {/* CIK opens the filings on EDGAR, and Data says where and when in one chip: one line from xl up like the navbar */}
+        {/* CIK opens the filings on EDGAR: one line from xl up like the navbar */}
         <Chip name="CIK" value={company.cik} href={filingsUrl} title={t('The company filings on SEC EDGAR')} data="cik" />
         {fiscalYearEnd && (
           <Chip name={t('FY end')} value={monthDay(fiscalYearEnd, lang)} title={`${t('Fiscal year end; the newest one in the data:')} ${fiscalYearEnd}`} data="fye" />
@@ -57,17 +66,18 @@ export const CompanyHeader = ({
         {currency && <Chip name={t('Currency')} value={currency} data="currency" />}
         {industry && <IndustryChip industry={industry} description={company.sicDescription} />}
         {source && (
-          <Chip
-            name={t('Data')}
-            value={`${source === 'cache' ? 'CACHE' : 'LIVE'}${when ? ` ${when}` : ''}`}
-            title={`${source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')}${when ? `: ${when}` : ''}`}
-            data="source"
-          />
+          <Chip name={t('Data')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')} data="source" />
         )}
         {/* scores and valuation live in Stocks (owner 2026-12-03): its ticker page in a new tab or in a window */}
         <StocksLink ticker={company.ticker} />
         {onCompare && <Chip name="⇄" value={t('Compare')} title={t('Compare with up to three other companies')} onClick={onCompare} data="compare" />}
       </div>
+      {/* at the right end like accounts' As of (pattern candidate as-of stamp); on a phone a line of its own, centred */}
+      {asOf && (
+        <span className="ml-auto whitespace-nowrap text-xs leading-none text-slate-500 max-sm:basis-full max-sm:text-center dark:text-slate-400" title={asOfTip || undefined} data-as-of>
+          {t('As of {at}', { at: asOf })}
+        </span>
+      )}
     </section>
   );
 };

@@ -124,6 +124,16 @@ export const stamp = (iso: string | null | undefined): string => {
   return `${new Date(time).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 };
 
+/**
+ * a read time in the app's language and the visitor's time zone, the As of stamp: Dec 3, 11:14 AM (en), 3 дек., 11:14
+ * (ru); "" when it does not parse. Copied from accounts src/viewer/ui/format.ts readTime (one look for As of in both apps)
+ */
+export const readTime = (iso: string | number | null | undefined, lang: 'en' | 'ru'): string => {
+  const time = typeof iso === 'number' ? iso : Date.parse(iso || '');
+  if (!Number.isFinite(time)) return '';
+  return new Date(time).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
 const MONTHS: Record<'en' | 'ru', string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],

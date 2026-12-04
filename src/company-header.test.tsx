@@ -76,9 +76,14 @@ test('AAPL: the header names the company and says where and when its numbers com
   expect(chip('currency')!.textContent).toBe('CurrencyUSD');
 
   const updated = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'fundamentals', 'AAPL.json'), 'utf8')).updated as string;
-  // where and when in one chip
-  expect(chip('source')!.textContent).toBe(`DataCACHE ${updated.slice(0, 16).replace('T', ' ')} UTC`);
-  expect(chip('updated')).toBeNull();
+  expect(chip('source')!.textContent).toBe('DataCACHE');
+  // As of at the right end: when we fetched it, in the visitor's time (accounts readTime); the exact UTC time and the
+  // newest filing, the date of the data, in its tooltip
+  const asOf = document.querySelector<HTMLElement>('[data-company-header] [data-as-of]')!;
+  expect(asOf.textContent).toBe(`As of ${new Date(updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+  const [fetched, filing] = asOf.title.split('\n');
+  expect(fetched).toBe(`Fetched from SEC: ${updated.slice(0, 16).replace('T', ' ')} UTC`);
+  expect(filing).toMatch(/^Newest filing: 10-[QK] filed 20\d\d-\d\d-\d\d$/);
   expect(document.title).toBe('AAPL - Apple Inc. - fundamentals');
 });
 

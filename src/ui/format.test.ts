@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { compact, DASH, days, formatValue, money, monthDay, percent, perShare, ratio, rowUnit, sectionCurrency, shares, stamp } from './format';
+import { compact, DASH, days, formatValue, money, monthDay, percent, perShare, ratio, readTime, rowUnit, sectionCurrency, shares, stamp } from './format';
 
 test('money in millions: no decimals from 1,000 M up, one fixed decimal below', () => {
   expect(money(2_894_307_700_000)).toBe('2,894,308');
@@ -114,4 +114,14 @@ test('indexed growth of Compare mode: one fixed decimal, 100 at the start', () =
   expect(formatValue(100, 'idx')).toBe('100.0');
   expect(formatValue(185.349, 'idx')).toBe('185.3');
   expect(formatValue(null, 'idx')).toBe('--');
+});
+
+test('readTime: the As of stamp in the app language and the visitor time zone, like accounts; empty when it does not parse', () => {
+  const iso = '2026-12-03T16:14:36.537801+00:00';
+  const opts = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
+  expect(readTime(iso, 'en')).toBe(new Date(iso).toLocaleString('en-US', opts));
+  expect(readTime(iso, 'ru')).toBe(new Date(iso).toLocaleString('ru-RU', opts));
+  expect(readTime(Date.parse(iso), 'en')).toBe(readTime(iso, 'en'));
+  expect(readTime(undefined, 'en')).toBe('');
+  expect(readTime('later', 'en')).toBe('');
 });
