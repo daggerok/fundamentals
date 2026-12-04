@@ -18,13 +18,14 @@ import {
   saveKey,
   savePrefs,
   textScale,
-  qLines,
+  chartPeriods,
+  setPagePeriod,
   type DataSource,
   type Mode,
   type View,
 } from '../app/prefs';
-import { layered } from '../app/overrides';
-import { proc } from '../app/process';
+import { hasQuarterlyReports, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
+import { proc, type Processed } from '../app/process';
 import { fiscalYearEnd, newestFiling } from '../app/provenance';
 import { TTM_KEY } from '../app/quarters';
 import {
@@ -60,7 +61,6 @@ import { Logo } from './Logo';
 import { BAR } from './bar';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
 import { PeriodPills } from './PeriodPills';
-import { NavQLinePills } from './QLinePills';
 import type { CellInfo } from './ProvenanceTip';
 import { ProxyHelp } from './ProxyHelp';
 import { rowLabel, rowTip } from './rows';
@@ -165,7 +165,7 @@ export function App() {
   useLayoutEffect(() => {
     textScale.set(prefs.scale);
     applyTextScale(prefs.scale);
-    qLines.set(layered(prefs.qLine, prefs.qLineOverrides));
+    chartPeriods.set({ line: prefs.qLine, overrides: prefs.periodOverrides });
   }, [prefs]);
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
   const scrollBox = useRef<HTMLElement>(null);
@@ -180,6 +180,16 @@ export function App() {
     [factsCache, mode, preferUsd, company?.ticker, company?.sic],
   );
   const pd = processed?.value ?? null;
+  // the company in the other modes, for a chart's own period (owner 2026-12-04: Annual in the big view of a chart on a
+  // quarterly page, ui/ChartGrid.tsx): each mode derived once, when a chart first asks; null when it throws
+  const procIn = useMemo(() => {
+    const done = new Map<Mode, Processed | null>();
+    return (m: Mode): Processed | null => {
+      if (m === mode) return pd;
+      if (!done.has(m)) done.set(m, factsCache ? attempt(() => proc(normalizeFacts(factsCache), m, preferUsd, company?.ticker, company?.sic)).value ?? null : null);
+      return done.get(m)!;
+    };
+  }, [pd, factsCache, mode, preferUsd, company?.ticker, company?.sic]);
   /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
   const [drawFailed, setDrawFailed] = useState(false);
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
@@ -234,7 +244,7 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: qLines.get().global, qLineOverrides: qLines.get().overrides });
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: chartPeriods.get().line, periodOverrides: chartPeriods.get().overrides });
   }, [ticker, mode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
@@ -552,6 +562,16 @@ export function App() {
 
   /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
   const interim = hasInterimReports(reporting?.availableForms);
+  /** Quarters and TTM need 10-Q reports: a 6-K filer has none */
+  const quarterly = hasQuarterlyReports(reporting?.availableForms);
+  // the period switch of the navbar (app/period.ts): the page's mode with the line of its quarterly charts; TTM applies
+  // only to the charts of one company, elsewhere it shows as Quarters, switched off with the reason
+  const { line } = useStore(chartPeriods);
+  const pageScope: PeriodScope = { interim, quarterly, table: view === 'T', compare: !!compare && view === 'C' };
+  const choosePeriod = (p: Period) => {
+    setMode(modeOf(p));
+    setPagePeriod(p);
+  };
   const showCurrencyPreference = Boolean(pd?.primaryCurrency && pd.primaryCurrency !== 'USD');
   const debugStatus = loading || tkL
     ? t('Loading')
@@ -588,12 +608,11 @@ export function App() {
             <TickerSearch ticker={ticker} tickers={tickers} loading={loading} onSearch={(sym) => { navTo.current = null; setCompare(null); void search(sym); }} />
 
             {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
-                the title and the accessible name. Then Quarters | TTM of the Q mode charts, the page's choice (a chart's
-                own one is set in its big view, ui/QLinePills.tsx); the groups wrap whole, never inside a track */}
+                the title and the accessible name. One period switch, Annual | Quarters | TTM | Interim, the page's choice
+                (a chart's own one is set in its big view, ui/PeriodPills.tsx); the groups wrap whole, never inside a track */}
             <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:w-full">
-              <PeriodPills mode={mode} setMode={setMode} interim={interim} />
+              <PeriodPills value={shownPeriod(periodOf(mode, line), pageScope)} onChange={choosePeriod} offOf={(p) => periodOff(p, pageScope)} scope="page" />
               <ViewToggle view={view} setView={setView} />
-              <NavQLinePills mode={mode} view={view} />
             </div>
           </div>
 
@@ -749,7 +768,7 @@ export function App() {
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
               onCompare={() => setCompare([company.ticker ?? ticker])} />
           </ErrorBoundary>
         )}

@@ -48,7 +48,7 @@ test('AAPL in mode I keeps the four section heads, each with the line why, and t
   expect(empties().length).toBe(4);
   empties().forEach((s) => expect(s.textContent).toContain('No interim (6-K) reports for this company'));
   expect(pill('I').disabled).toBe(true);
-  expect(pill('I').title).toBe('Interim (6-K): No interim (6-K) reports for this company');
+  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company: No interim (6-K) reports for this company');
   expect(pill('Y').disabled).toBe(false);
   const { press } = await kit();
   await press(pill('Y'));
@@ -56,10 +56,12 @@ test('AAPL in mode I keeps the four section heads, each with the line why, and t
   expect(document.querySelectorAll('[data-table-box]').length).toBe(4);
 });
 
-test('a 6-K filer keeps mode I open', async () => {
+test('a 6-K filer keeps mode I open and has Quarters and TTM off: it files no 10-Q', async () => {
   await open({ ticker: 'TSM', mode: 'Y' });
   expect(pill('I').disabled).toBe(false);
-  expect(pill('I').title).toBe('Interim (6-K)');
+  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company');
+  expect([pill('Q').disabled, pill('TTM').disabled]).toEqual([true, true]);
+  expect(pill('Q').title).toEndWith(': No quarterly (10-Q) reports for this company');
 });
 
 test('a bank names the income metrics it does not report under the section, in tables and in charts', async () => {

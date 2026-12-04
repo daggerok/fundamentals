@@ -194,30 +194,37 @@ test('the navbar of the sibling apps: the logo, the period as a radiogroup with 
   await draw();
   expect(navbar().querySelector('h1')!.textContent).toBe('Fundamentals');
   const group = navbar().querySelector('[role="radiogroup"]')!;
-  expect(group.getAttribute('aria-label')).toBe('Annual / quarterly / interim reports');
+  expect(group.getAttribute('aria-label')).toBe('Period');
   const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-  expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Annual', 'Quarterly', 'Interim (6-K)']);
-  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+  // one switch for the period (owner 2026-12-04); in the table TTM is off: the table has its own TTM column
+  expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual([
+    'Annual: each fiscal year (10-K)',
+    'Quarters: each quarter on its own (10-Q)',
+    'TTM: the last 4 quarters at each quarter: Only for the charts: the table has its own TTM column',
+    'Interim (6-K): the half-year and quarterly reports of a foreign company',
+  ]);
+  expect(radios.map((r) => r.disabled)).toEqual([false, false, true, false]);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false']);
   await press(radios[1]!);
-  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
   expect(readPrefs().mode).toBe('Q');
-  // one Tab stop, the chosen period; the arrows move the choice around the ends (a switched-off option is skipped:
-  // app/radio-keys.test.ts)
-  expect(radios.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+  // one Tab stop, the chosen period; the arrows move the choice around the ends and skip a switched-off option
+  expect(radios.map((r) => r.tabIndex)).toEqual([-1, 0, -1, -1]);
   radios[1]!.focus();
   await key('ArrowRight', radios[1]!);
   expect(readPrefs().mode).toBe('I');
-  await key('ArrowRight', radios[2]!);
-  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+  await key('ArrowRight', radios[3]!);
+  expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false']);
   expect(document.activeElement).toBe(radios[0]!);
-  expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+  expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1, -1]);
   await key('ArrowLeft', radios[0]!);
-  expect(document.activeElement).toBe(radios[2]!);
-  await key('Home', radios[2]!);
+  expect(document.activeElement).toBe(radios[3]!);
+  await key('Home', radios[3]!);
   expect(readPrefs().mode).toBe('Y');
   await key('End', radios[0]!);
   expect(readPrefs().mode).toBe('I');
-  await key('ArrowUp', radios[2]!);
+  // up from Interim skips the switched-off TTM
+  await key('ArrowUp', radios[3]!);
   expect(readPrefs().mode).toBe('Q');
   const view = navbar().querySelector<HTMLButtonElement>('[role="switch"]')!;
   expect(view.getAttribute('aria-label')).toBe('Charts / table');
