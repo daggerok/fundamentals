@@ -1,3 +1,4 @@
+import { KEPT_CONCEPTS } from './concepts';
 export type DataMode = 'Y' | 'Q' | 'I';
 
 export type ExtractedFact = Record<string, any> & {
@@ -221,9 +222,23 @@ type FilingIndex = {
   quarterly: boolean;
 };
 
+let structureConcepts: ReadonlySet<string> | null = null;
+
+/**
+ * A concept the dashboard reads by name (KEPT_CONCEPTS). Only these define the structure of a filing: its own period
+ * end, the year ends of an annual filing and its split basis (filingIndex, shareScales). The cache also holds alias
+ * candidates and a LIVE response every concept SEC has; they give values, never structure: HL's 10-Q for June 2013
+ * tags DividendsCommonStock for 2013-08-01..2013-08-06, which moved the filing to August and emptied its balance sheet
+ * column, and a typo in one CommonStockSharesIssued of IDR read as a 5-for-4 split.
+ */
+export function isStructureConcept(concept: string): boolean {
+  structureConcepts ??= new Set(KEPT_CONCEPTS);
+  return structureConcepts.has(concept);
+}
+
 const filingIndexCache = new WeakMap<object, FilingIndex>();
 
-/** Facts across every concept of the response, so all metrics agree on each filing's period. */
+/** Facts across the kept concepts of the response (isStructureConcept), so all metrics agree on each filing's period. */
 function filingIndex(facts: any): FilingIndex {
   const key = normalizeFacts(facts);
   const cached = key && typeof key === 'object' ? filingIndexCache.get(key) : undefined;
@@ -238,7 +253,8 @@ function filingIndex(facts: any): FilingIndex {
     if (!map.has(id) || end > map.get(id)!) map.set(id, end);
   };
   for (const [, taxonomy] of taxonomyEntries(facts)) {
-    for (const fact of Object.values(taxonomy) as any[]) {
+    for (const [concept, fact] of Object.entries(taxonomy) as Array<[string, any]>) {
+      if (!isStructureConcept(concept)) continue;
       for (const rows of Object.values(fact?.units || {})) {
         if (!Array.isArray(rows)) continue;
         for (const row of rows) {
@@ -299,7 +315,7 @@ const shareScaleCache = new WeakMap<object, Map<string, number>>();
  * restates the share counts of the periods it repeats, so every share count that two filings
  * report for the same period votes for the ratio between their bases; a ratio that is not
  * 1 or a split ratio (n or n/2) is ignored. A filing that repeats nothing a newer filing
- * reports keeps the basis of the next newer filing.
+ * reports keeps the basis of the next newer filing. Only kept concepts vote (isStructureConcept).
  */
 function shareScales(facts: any): Map<string, number> {
   const key = normalizeFacts(facts);
@@ -311,7 +327,7 @@ function shareScales(facts: any): Map<string, number> {
   for (const [taxonomyName, taxonomy] of taxonomyEntries(facts)) {
     for (const [concept, fact] of Object.entries(taxonomy) as Array<[string, any]>) {
       const rows = fact?.units?.shares;
-      if (!Array.isArray(rows)) continue;
+      if (!Array.isArray(rows) || !isStructureConcept(concept)) continue;
       for (const row of rows) {
         if (!row?.accn || !row?.end || typeof row.val !== 'number' || row.val <= 0) continue;
         filed.set(row.accn, String(row.filed || ''));
