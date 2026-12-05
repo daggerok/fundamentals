@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { chartScale, nearestIndex, niceStep, periodPositions, smoothPath, xLabelIndexes } from './chart-scale';
+import { chartScale, lineRuns, nearestIndex, niceStep, periodPositions, smoothPath, xLabelIndexes } from './chart-scale';
 
 /** `n` points spread evenly over `w` px */
 const even = (n: number, w: number) => Array.from({ length: n }, (_, i) => (n === 1 ? 0 : (i * w) / (n - 1)));
@@ -128,4 +128,22 @@ test('the smooth line never swings past its points: the control points of a segm
   // the flat run from 40 to 50 stays flat
   expect(p[14]![1]).toBe(60);
   expect(p[13]![1]).toBe(60);
+});
+
+test('a line breaks where a period is missing, not where a fiscal year end moves a little', () => {
+  const years = (...ys: number[]) => ys.map((y) => `${y}-12-31|FY`);
+  expect(lineRuns(years(2007, 2008, 2009, 2010, 2011, 2012, 2016, 2017, 2018))).toEqual([[0, 5], [6, 8]]);
+  expect(lineRuns(years(2007, 2008, 2009, 2010))).toEqual([[0, 3]]);
+  // a quarter missing
+  expect(lineRuns(['2023-03-31', '2023-06-30', '2023-09-30', '2024-03-31', '2024-06-30', '2024-09-30'])).toEqual([[0, 2], [3, 5]]);
+  // 52/53-week fiscal years
+  expect(lineRuns(['2020-09-26', '2021-09-25', '2022-09-24', '2023-09-30'])).toEqual([[0, 3]]);
+  // a fiscal year end moved from December to March: one 15-month year, then years again
+  expect(lineRuns(['2018-12-31', '2019-12-31', '2020-12-31', '2022-03-31', '2023-03-31', '2024-03-31'])).toEqual([[0, 5]]);
+  // two points, no date, unparsable
+  expect(lineRuns(['2020-12-31', '2024-12-31'])).toEqual([[0, 1]]);
+  expect(lineRuns(['a', 'b', 'c'])).toEqual([[0, 2]]);
+  expect(lineRuns(['2020-12-31', 'x', '2022-12-31'])).toEqual([[0, 2]]);
+  // an isolated point between two gaps is a run of its own
+  expect(lineRuns(years(2005, 2006, 2007, 2011, 2015, 2016, 2017))).toEqual([[0, 2], [3, 3], [4, 6]]);
 });

@@ -20,7 +20,7 @@
 import * as React from 'react';
 import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
-import { chartScale, nearestIndex, periodPositions, smoothPath, xLabelIndexes } from '../app/chart-scale';
+import { chartScale, lineRuns, nearestIndex, periodPositions, smoothPath, xLabelIndexes } from '../app/chart-scale';
 import { bigHeight, bigWidth, tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
@@ -165,13 +165,23 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
   // by period, not by index: a gap of years stays a gap
   const xs = periodPositions(valid.map((d) => d.periodKey)).map((u) => PAD.l + u * cw);
   const yp = (v: number) => PAD.t + ch - ((v - sc.min) / (sc.max - sc.min)) * ch;
-  const pts = valid.map((d, i) => `${xs[i]},${yp(d.value)}`).join(' ');
+  const ys = valid.map((d) => yp(d.value));
   // the area is filled toward zero, so a loss lies under the zero line instead of looking like a smaller profit
   const y0 = yp(0);
-  const area = `${xs[0]},${y0} ${pts} ${xs[xs.length - 1]},${y0}`;
-  // the TTM line: one smooth path, its area under the same curve
-  const curve = ttm ? smoothPath(xs, valid.map((d) => yp(d.value))) : '';
-  const curveArea = ttm ? `${curve} L${xs[xs.length - 1]},${y0} L${xs[0]},${y0} Z` : '';
+  // a break where the company did not report a period: one line and one area per run, a lone point is only its dot
+  const runs = lineRuns(valid.map((d) => d.periodKey)).map(([from, to]) => {
+    const px = xs.slice(from, to + 1);
+    const py = ys.slice(from, to + 1);
+    const pts = px.map((x, i) => `${x},${py[i]}`).join(' ');
+    const curve = ttm ? smoothPath(px, py) : '';
+    return {
+      from, to, pts,
+      area: `${px[0]},${y0} ${pts} ${px[px.length - 1]},${y0}`,
+      curve,
+      curveArea: `${curve} L${px[px.length - 1]},${y0} L${px[0]},${y0} Z`,
+    };
+  });
+  const joined = runs.filter((r) => r.to > r.from);
   const xLabels = xLabelIndexes(xs, labelW);
   const last = valid[valid.length - 1]!;
   const said = verdict && verdict.verdict !== 'none' ? t(', verdict: {word}, {reason}', { word: verdictWord(verdict.verdict).toLowerCase(), reason: verdictReason(verdict, unit) }) : '';
@@ -197,16 +207,22 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
             </text>
           </g>
         ))}
-        {ttm ? <path d={curveArea} style={{ fill: color.fill }} /> : <polygon points={area} style={{ fill: color.fill }} />}
+        {joined.map((r) => ttm
+          ? <path key={`a-${r.from}`} d={r.curveArea} style={{ fill: color.fill }} />
+          : <polygon key={`a-${r.from}`} points={r.area} style={{ fill: color.fill }} />)}
         {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
         <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
-        {ttm ? (
-          <path d={curve} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" data-ttm-line />
+        {joined.map((r) => ttm ? (
+          <path key={`l-${r.from}`} d={r.curve} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" data-ttm-line data-run={r.from} />
         ) : (
-          <polyline points={pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        )}
+          <polyline key={`l-${r.from}`} points={r.pts} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" data-run={r.from} />
+        ))}
         {/* the smooth TTM line has a dot only at its newest point */}
         {ttm && <circle cx={xs[xs.length - 1]} cy={yp(last.value)} r="3" style={{ fill: color.line }} />}
+        {/* a TTM run of one point has no line: its dot keeps it in sight */}
+        {ttm && runs.filter((r) => r.to === r.from && r.to !== valid.length - 1).map((r) => (
+          <circle key={`d-${r.from}`} cx={xs[r.from]} cy={ys[r.from]} r="3" style={{ fill: color.line }} data-lone />
+        ))}
         {/* a derived point (Q4 as the year minus nine months) is hollow; the tip says how it was derived */}
         {!ttm && valid.map((d, i) =>
           d.derived ? (
