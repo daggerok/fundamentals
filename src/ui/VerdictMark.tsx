@@ -21,19 +21,6 @@ export function VerdictGlyph({ verdict, word = false, title }: { verdict: Verdic
   );
 }
 
-/** the head of a section card: how many of its charts are weak (else so-so) */
-export function VerdictCount({ count }: { count: { verdict: 'weak' | 'soso'; n: number } | null }) {
-  if (!count) return null;
-  const title = count.verdict === 'weak' ? t('Weak charts in this section: {n}', { n: count.n }) : t('So-so charts in this section: {n}', { n: count.n });
-  return (
-    <span className="inline-flex items-baseline gap-1 text-sm font-semibold whitespace-nowrap" style={{ color: verdictColor(count.verdict).ink }} title={title} data-section-verdicts={count.verdict}>
-      <span aria-hidden="true">{GLYPH[count.verdict]}</span>
-      <span aria-hidden="true">{count.n}</span>
-      <span className="sr-only">{title}</span>
-    </span>
-  );
-}
-
 /** the glyph of a row's verdict with its reason and basis as the tooltip */
 export function VerdictMark({ result, unit, word = false }: { result: VerdictResult | undefined; unit: string; word?: boolean }) {
   if (!result || result.verdict === 'none') return null;

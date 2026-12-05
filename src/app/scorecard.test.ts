@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hasQuarterlyReports } from './period';
 import { proc } from './process';
-import { areaScore, LEADS, scorecard, sectionCount, type Area } from './scorecard';
+import { areaScore, LEADS, scorecard, starScore, type Area } from './scorecard';
 import { verdictOf, type Verdict, type VerdictReason, type VerdictResult } from './verdict';
 
 const r = (verdict: Verdict, reason: VerdictReason = 'level'): VerdictResult => ({ verdict, reason, params: {} });
@@ -58,10 +58,14 @@ test('an industry judges only the areas it has rows for: an insurer has no cash 
   expect(sc.verdict).toBe('good');
 });
 
-test('a section head counts its weak charts, else its so-so ones', () => {
-  expect(sectionCount(['good', 'weak', 'soso', 'weak'])).toEqual({ verdict: 'weak', n: 2 });
-  expect(sectionCount(['good', 'soso', undefined])).toEqual({ verdict: 'soso', n: 1 });
-  expect(sectionCount(['good', 'none', undefined])).toBeNull();
+test('stars and n/all: strong 1, so-so half, weak 0, no verdict not counted; stars by 20% steps, the band at 70 and 40', () => {
+  expect(starScore(['good', 'good', 'good', 'good', 'good'])).toMatchObject({ n: 5, all: 5, pct: 100, stars: 5, band: 'good' });
+  // 6 strong, 4 so-so of 10: 8 points, 80% is four stars (five need more than 80%)
+  const mixed = [...Array(6).fill('good'), ...Array(4).fill('soso'), 'none', undefined] as const;
+  expect(starScore(mixed)).toMatchObject({ n: 8, all: 10, pct: 80, stars: 4, band: 'good', good: 6, soso: 4, weak: 0 });
+  expect(starScore(['good', 'soso', 'weak'])).toMatchObject({ n: 1.5, all: 3, pct: 50, stars: 3, band: 'soso' });
+  expect(starScore(['weak', 'weak', 'soso'])).toMatchObject({ pct: 17, stars: 1, band: 'weak' });
+  expect(starScore(['none', undefined])).toBeNull();
 });
 
 // the published cache

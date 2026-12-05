@@ -54,7 +54,8 @@ import { DebugBody } from './DebugPanel';
 import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
 import { LangButton, LogButton, ThemeButton, VerdictNavButton } from './IconButtons';
-import { defaultArea, scorecard, type Area } from '../app/scorecard';
+import { defaultArea, scorecard, starScore, type Area } from '../app/scorecard';
+import { pageVerdicts } from './rows';
 import { goToMetric } from './goToMetric';
 import { VerdictHead } from './VerdictHead';
 import { VerdictPanel } from './VerdictPanel';
@@ -195,6 +196,8 @@ export function App() {
   // and the verdict panel; the panel's chosen area lives until another company, and the panel closes with it and in Compare
   const industryKind = pd?.industry.kind;
   const sc = useMemo(() => (pd ? scorecard(industryKind, verdictFor) : null), [!!pd, industryKind, verdictFor]);
+  // the stars of every chart on the page, for the header and the verdict panel's title line (the sum of the sections' stars)
+  const stars = useMemo(() => (pd ? starScore(pageVerdicts(pd, mode, verdictFor)) : null), [pd, mode, verdictFor]);
   const [area, setArea] = useState<Area | null>(null);
   useEffect(() => { setArea(null); setPanel((open) => (open === 'verdict' ? null : open)); }, [company?.ticker]);
   useEffect(() => { if (compare) setPanel((open) => (open === 'verdict' ? null : open)); }, [compare]);
@@ -698,7 +701,7 @@ export function App() {
           }}
         />
       </SlidePanel>
-      <SlidePanel id="verdict-wrap" open={panel === 'verdict'} title={t('Overview')} tools={sc ? <VerdictHead sc={sc} /> : undefined} onClose={() => setPanel(null)}>
+      <SlidePanel id="verdict-wrap" open={panel === 'verdict'} title={t('Overview')} tools={sc ? <VerdictHead sc={sc} stars={stars} /> : undefined} onClose={() => setPanel(null)}>
         {verdictDrawn && sc && pd && !compare && (
           <VerdictPanel sc={sc} area={area ?? defaultArea(sc) ?? 'growth'} onArea={setArea} pd={pd} mode={mode} procIn={procIn} avail={{ interim, quarterly }} verdictFor={verdictFor} onGo={goFromPanel} />
         )}
@@ -787,7 +790,7 @@ export function App() {
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
             <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
-              onCompare={() => withTransition('vt-compare', () => setCompare([company.ticker ?? ticker]))} scorecard={sc} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
+              onCompare={() => withTransition('vt-compare', () => setCompare([company.ticker ?? ticker]))} scorecard={sc} stars={stars} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
           </ErrorBoundary>
         )}
 

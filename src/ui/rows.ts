@@ -3,10 +3,9 @@
 // out of main.tsx, UI review U34)
 import { t } from '../app/i18n';
 import type { Mode } from '../app/prefs';
-import type { MetricSource, Point } from '../app/process';
-import type { VerdictResult } from '../app/verdict';
-import { TTM_RATIOS, type MetricDef } from '../app/statements';
-import type { Processed } from '../app/process';
+import { hasValues, type MetricSource, type Point, type Processed } from '../app/process';
+import type { Verdict, VerdictResult } from '../app/verdict';
+import { sectionsFor, TTM_RATIOS, type MetricDef, type SectionDef } from '../app/statements';
 import { metricName, metricTip } from './words';
 
 /** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
@@ -45,3 +44,13 @@ export function shownRow(def: MetricDef, computed: boolean, pd: Processed, mode:
     ...(verdictFor ? { verdict: verdictFor(def.key) } : {}),
   };
 }
+
+/** the shown rows of a section: its metrics, then its computed rows, those with values in this mode first split from the
+ * rest by the card (app/section-data.ts splitByData) */
+export const sectionRows = (section: SectionDef, pd: Processed, mode: Mode, verdictFor?: (key: string) => VerdictResult): ShownMetric[] =>
+  [...section.metrics.map((m) => shownRow(m, false, pd, mode, verdictFor)), ...(section.computed || []).map((c) => shownRow(c, true, pd, mode, verdictFor))];
+
+/** the verdicts of every chart with values on the page, section by section: the company's stars are the sum of the stars
+ * of its sections (owner 2026-12-04: "for all sections in total") */
+export const pageVerdicts = (pd: Processed, mode: Mode, verdictFor: (key: string) => VerdictResult): Verdict[] =>
+  sectionsFor(pd.industry.kind).flatMap((s) => sectionRows(s, pd, mode, verdictFor).filter((m) => hasValues(m.series)).map((m) => m.verdict?.verdict ?? 'none'));

@@ -7,7 +7,8 @@ import * as React from 'react';
 import { t } from '../app/i18n';
 import type { Mode } from '../app/prefs';
 import { hasValues, type Processed } from '../app/process';
-import { AREA_WEIGHT, type AreaScore } from '../app/scorecard';
+import { AREA_WEIGHT, starScore, type AreaScore } from '../app/scorecard';
+import { Stars } from './Stars';
 import { rowDef, sectionsFor } from '../app/statements';
 import type { VerdictResult } from '../app/verdict';
 import { ChartGrid, type ProcIn } from './ChartGrid';
@@ -40,9 +41,10 @@ export function AreaDetail({ a, pd, mode, procIn, avail, verdictFor, onGo }: {
   const why = (m: ShownMetric) => (m.verdict ? `${verdictReason(m.verdict, m.unit)} ${basisShort(m.verdict)}`.trim() : '');
   return (
     <div role="tabpanel" id="verdict-area" aria-labelledby={`verdict-tab-${a.area}`} className="flex min-w-0 flex-col gap-3" data-area-detail={a.area}>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {a.verdict === 'none' ? <span className="text-slate-500 dark:text-slate-400">{t('No verdict')}</span> : <VerdictGlyph verdict={a.verdict} word />}
         <span className="font-semibold">{areaName(a.area)}</span>
+        <Stars score={starScore(a.leads.map((l) => l.result.verdict))} what={areaName(a.area)} data="area" />
         <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">{t('Weight in the company verdict: {w}%', { w: AREA_WEIGHT[a.area] })}</span>
       </div>
       <ChartGrid metrics={charts} mode={mode} color="emerald" avail={avail} procIn={procIn} className={GRID} anchors={false}

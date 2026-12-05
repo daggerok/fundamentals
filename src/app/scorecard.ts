@@ -76,12 +76,23 @@ export function scorecard(industry: Industry | null | undefined, verdictFor: (ke
   return { verdict, areas, problems };
 }
 
-/** what the head of a section card says: its weak charts, else its so-so ones, else nothing */
-export function sectionCount(verdicts: ReadonlyArray<Verdict | undefined>): { verdict: 'weak' | 'soso'; n: number } | null {
-  const weak = verdicts.filter((v) => v === 'weak').length;
-  if (weak) return { verdict: 'weak', n: weak };
+/** stars and n/all of a set of charts (owner 2026-12-04: "for all sections in total *** (3 stars) as well as for each
+ * and individual panels its own", "both stars and numberof/all", like tradingview Oh my Value.pine): a strong chart is 1
+ * point, a so-so one half, a weak one 0, a chart without a verdict is not counted; the stars step by 20% like Oh my
+ * Value (more than 80% five, ... at most 20% one); the band colours the badge at Stocks' bounds, 70 and 40 */
+export type StarScore = { n: number; all: number; pct: number; stars: 1 | 2 | 3 | 4 | 5; band: 'good' | 'soso' | 'weak'; good: number; soso: number; weak: number };
+
+export function starScore(verdicts: ReadonlyArray<Verdict | undefined>): StarScore | null {
+  const good = verdicts.filter((v) => v === 'good').length;
   const soso = verdicts.filter((v) => v === 'soso').length;
-  return soso ? { verdict: 'soso', n: soso } : null;
+  const weak = verdicts.filter((v) => v === 'weak').length;
+  const all = good + soso + weak;
+  if (!all) return null;
+  const n = good + soso / 2;
+  const pct = Math.round((n / all) * 100);
+  const stars = pct > 80 ? 5 : pct > 60 ? 4 : pct > 40 ? 3 : pct > 20 ? 2 : 1;
+  const band = pct >= 70 ? 'good' : pct < 40 ? 'weak' : 'soso';
+  return { n, all, pct, stars, band, good, soso, weak };
 }
 
 /** the meter of an area in the verdict panel: the verdict of each of its lead rows, in the order of LEADS */
