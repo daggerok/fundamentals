@@ -74,11 +74,19 @@ test('⤢ opens the section big in a modal window; Esc closes it and gives the f
 });
 
 test('a section without data keeps ⤢ (controls always shown); its big view says why too', async () => {
-  const { press } = await kit();
-  await open({ ticker: 'AAPL', view: 'T', mode: 'I' });
+  const { press, stubFetch } = await kit();
+  // AAPL with its revenue facts only: the cash flow, balance sheet and per share sections have no row
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const aapl = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'fundamentals', 'AAPL.json'), 'utf8'));
+  const gaap = aapl.facts['us-gaap'] as Record<string, unknown>;
+  aapl.facts['us-gaap'] = Object.fromEntries(Object.entries(gaap).filter(([k]) => k.startsWith('Revenue')));
+  stubFetch((url) => (url.endsWith('/AAPL.json') ? new Response(JSON.stringify(aapl), { status: 200 }) : null));
+  await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
   expect(document.querySelectorAll('[data-card] [data-expand]').length).toBe(4);
-  await press(document.querySelector('[data-card] [data-expand]'));
-  expect(dialog()!.querySelector('[data-section-empty]')!.textContent).toContain('No interim (6-K) reports for this company');
+  const empty = document.querySelector('[data-section-empty]')!.closest('[data-card]')!;
+  await press(empty.querySelector('[data-expand]'));
+  expect(dialog()!.querySelector('[data-section-empty]')!.textContent).toContain('The company reports none of these metrics in this mode');
 });
 
 test('typing in the search or opening a panel draws no section card again and processes no facts; a new period does both once', async () => {

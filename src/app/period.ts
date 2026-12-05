@@ -51,6 +51,12 @@ export function periodOff(p: Period, s: PeriodScope): PeriodOff | null {
 /** the option the switch marks: a TTM that does not apply here shows as Quarters, what is drawn then */
 export const shownPeriod = (p: Period, s: PeriodScope): Period => (p === 'TTM' && periodOff('TTM', s) ? 'Q' : p);
 
+/** the mode the page draws (owner 2026-12-04: "we should switch out from non available tab"): the chosen one when the
+ * company has it, else Annual, so a foreign company (20-F, no 10-Q) never shows empty sections under Quarters; the choice
+ * itself stays and comes back with the next company that has it */
+export const pageMode = (mode: Mode, s: { interim: boolean; quarterly: boolean }): Mode =>
+  (mode === 'Q' && !s.quarterly) || (mode === 'I' && !s.interim) ? 'Y' : mode;
+
 /** the company files 10-Q reports; with no company loaded yet every period is open */
 export const hasQuarterlyReports = (forms: readonly string[] | null | undefined): boolean => !forms || forms.includes('10-Q');
 

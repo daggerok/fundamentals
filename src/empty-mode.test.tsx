@@ -42,18 +42,26 @@ const pill = (mode: string) => document.querySelector<HTMLButtonElement>(`[role=
 const viewSwitch = () => document.querySelector<HTMLButtonElement>('[role="switch"][data-toggle]')!;
 const empties = () => Array.from(document.querySelectorAll('[data-section-empty]'));
 
-test('AAPL in mode I keeps the four section heads, each with the line why, and the I pill says it has no 6-K', async () => {
+test('a period the company has not got draws Annual and keeps the choice (owner 2026-12-04: "switch out from non available tab")', async () => {
+  // AAPL files no 6-K: a saved Interim draws Annual, the switch marks Annual, Interim is off with the reason
   await open({ ticker: 'AAPL', mode: 'I' });
-  expect(document.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
-  expect(empties().length).toBe(4);
-  empties().forEach((s) => expect(s.textContent).toContain('No interim (6-K) reports for this company'));
-  expect(pill('I').disabled).toBe(true);
-  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company: No interim (6-K) reports for this company');
-  expect(pill('Y').disabled).toBe(false);
-  const { press } = await kit();
-  await press(pill('Y'));
   expect(empties().length).toBe(0);
   expect(document.querySelectorAll('[data-table-box]').length).toBe(4);
+  expect(pill('Y').getAttribute('aria-checked')).toBe('true');
+  expect(pill('I').disabled).toBe(true);
+  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company: No interim (6-K) reports for this company');
+  // the choice stays for the next company that has it
+  const { readPrefs } = await kit();
+  expect(readPrefs().mode).toBe('I');
+  expect(new URLSearchParams(window.location.search).get('p')).toBe('I');
+});
+
+test('a foreign company with no 10-Q under a saved Quarters draws Annual, not empty sections', async () => {
+  await open({ ticker: 'TSM', mode: 'Q', view: 'C' });
+  expect(empties().length).toBe(0);
+  expect(document.querySelectorAll('[data-card^="section."] canvas, [data-card^="section."] svg[data-chart], [data-card^="section."] [data-metric]').length).toBeGreaterThan(0);
+  expect(pill('Y').getAttribute('aria-checked')).toBe('true');
+  expect(pill('Q').disabled).toBe(true);
 });
 
 test('a 6-K filer keeps mode I open and has Quarters and TTM off: it files no 10-Q', async () => {
