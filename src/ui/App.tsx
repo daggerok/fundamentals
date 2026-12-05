@@ -602,11 +602,13 @@ export function App() {
             (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
             search and the period and view switches, fundamentals' own content. A phone (U1): ☰, the logo and the theme
             button in one row, the icon buttons folded under ☰ (ui/MobileMenu.tsx), the search field on its own row and the
-            period and view on the next, right-aligned; from sm up the buttons share the logo's row, from xl up everything
+            period and view on the next, as wide as the field; from sm up the buttons share the logo's row, from xl up everything
             is one row */}
         <div className="relative">
         <header className={`flex flex-wrap items-center gap-x-1 gap-y-0 sm:gap-x-5 sm:gap-y-2 ${BAR}`}>
-          <MenuToggle open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
+          {/* ✕ of the phone menu closes an open panel too (owner 2026-12-04: Settings opened from the menu had no other way
+              to close on a phone) */}
+          <MenuToggle open={menuOpen} onToggle={() => { if (menuOpen) setPanel(null); setMenuOpen(!menuOpen); }} />
           <h1 className="m-0 flex flex-1 justify-center leading-none sm:flex-none"><Logo /></h1>
           {phone && <Slot slot={themeHome} />}
 
@@ -619,7 +621,9 @@ export function App() {
             {/* period and view: labeled tracks (U25, U31); letters on a phone, words from sm up, the full name always in
                 the title and the accessible name. One period switch, Annual | Quarters | TTM | Interim, the page's choice
                 (a chart's own one is set in its big view, ui/PeriodPills.tsx); the groups wrap whole, never inside a track */}
-            <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:w-full">
+            {/* a phone (owner 2026-12-04: the switches "below input not good designed"): one row exactly as wide as the
+                search row, the period filling it and the view at its right end, so both edges line up with the field */}
+            <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:grid max-sm:w-full max-sm:grid-cols-[minmax(0,1fr)_auto]">
               <PeriodPills value={shownPeriod(periodOf(compare ? chosenMode : mode, line), pageScope)} onChange={choosePeriod} offOf={(p) => periodOff(p, pageScope)} scope="page" />
               <ViewToggle view={view} setView={setView} />
             </div>

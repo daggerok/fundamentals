@@ -41,7 +41,7 @@ export function PeriodPills({ value, onChange, offOf, scope }: {
   scope: 'page' | 'chart';
 }) {
   return (
-    <span className="inline-flex" data-period-choice={value} data-period-scope={scope}>
+    <span className={`inline-flex ${scope === 'page' ? 'max-sm:w-full' : ''}`} data-period-choice={value} data-period-scope={scope}>
       <Pills
         items={PERIODS}
         value={value}
@@ -50,6 +50,7 @@ export function PeriodPills({ value, onChange, offOf, scope }: {
         nameOf={periodName}
         offOf={(p) => { const off = offOf(p); return off ? periodOffText(off) : null; }}
         onChange={onChange}
+        grow={scope === 'page'}
       />
     </span>
   );
