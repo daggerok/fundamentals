@@ -106,33 +106,32 @@ export function CompareView({ list, entries, mode, view, dataSource, tickers, on
   return (
     <div className="flex flex-col gap-4 lg:gap-6" data-compare>
       <section className="card flex flex-col gap-3" aria-labelledby="compare-title" data-compare-bar>
-        <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* one line (owner 2026-12-04: "Compare ticker and input - all could be located on the same line"): the title, the
+            companies, the field that adds one, the section and Values or Indexed, ✕ at the far end; it wraps only when
+            the screen is too narrow. A phone keeps ✕ on the title's line and the rest below (pattern phone-head-corner-first) */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 id="compare-title" className="text-lg font-semibold" style={{ color: 'var(--brand)' }}><span className="inline-flex items-center gap-2"><CompareIcon />{t('Compare')}</span></h2>
           <span className={`text-xs ${MUTED}`}>{t('{n} of {max} companies', { n: list.length, max: MAX_COMPARE })}</span>
-          <span className="card-tools -my-1 ml-auto flex items-center gap-2">
-            <button type="button" className={CORNER_BUTTON} title={t('Close compare')} aria-label={t('Close compare')} onClick={onClose} data-compare-close><CloseIcon /></button>
-          </span>
-        </div>
-        {/* the companies: each in its colour, ✕ takes it out */}
-        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label={t('Companies compared')} data-compare-list>
-          {entries.map((e) => (
-            <li key={e.sym} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 py-0.5 pl-2 pr-1 text-xs dark:border-slate-700 dark:bg-slate-800" data-compare-company={e.sym} data-state={e.state}>
-              <span aria-hidden className="inline-block size-2.5 flex-none rounded-full" style={{ background: colorOf(e.sym) }} />
-              <span className="font-mono font-bold">{e.sym}</span>
-              {e.state === 'ok' && <span className={`min-w-0 truncate ${MUTED}`}>{e.company.title}</span>}
-              {e.state === 'loading' && <span className={MUTED} role="status">{t('Loading {sym}…', { sym: e.sym })}</span>}
-              {e.state === 'error' && <span className="text-rose-700 dark:text-rose-300" data-compare-error={e.error}>{failText(e.sym, e.error)}</span>}
-              <button type="button" className="hit [--hit-y:10px] [--hit-x:6px] grid size-5 flex-none place-items-center rounded text-slate-500 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Remove {sym}', { sym: e.sym })} aria-label={t('Remove {sym}', { sym: e.sym })} onClick={() => onRemove(e.sym)} data-compare-remove={e.sym}><CloseIcon size="size-3.5" /></button>
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className={`${CORNER_BUTTON} max-sm:!ml-auto sm:order-last`} title={t('Close compare')} aria-label={t('Close compare')} onClick={onClose} data-compare-close><CloseIcon /></button>
+          {/* the companies: each in its colour, ✕ takes it out */}
+          <ul className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0 max-sm:order-1 max-sm:w-full" aria-label={t('Companies compared')} data-compare-list>
+            {entries.map((e) => (
+              <li key={e.sym} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 py-0.5 pl-2 pr-1 text-xs dark:border-slate-700 dark:bg-slate-800" data-compare-company={e.sym} data-state={e.state}>
+                <span aria-hidden className="inline-block size-2.5 flex-none rounded-full" style={{ background: colorOf(e.sym) }} />
+                <span className="font-mono font-bold">{e.sym}</span>
+                {e.state === 'ok' && <span className={`min-w-0 max-w-56 truncate ${MUTED}`} title={e.company.title}>{e.company.title}</span>}
+                {e.state === 'loading' && <span className={MUTED} role="status">{t('Loading {sym}…', { sym: e.sym })}</span>}
+                {e.state === 'error' && <span className="text-rose-700 dark:text-rose-300" data-compare-error={e.error}>{failText(e.sym, e.error)}</span>}
+                <button type="button" className="hit [--hit-y:10px] [--hit-x:6px] grid size-5 flex-none place-items-center rounded text-slate-500 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Remove {sym}', { sym: e.sym })} aria-label={t('Remove {sym}', { sym: e.sym })} onClick={() => onRemove(e.sym)} data-compare-remove={e.sym}><CloseIcon size="size-3.5" /></button>
+              </li>
+            ))}
+          </ul>
           {full ? (
-            <span className={`text-xs ${MUTED}`} data-compare-full>{t('Four companies at most: take one out to add another')}</span>
+            <span className={`text-xs ${MUTED} max-sm:order-1`} data-compare-full>{t('Four companies at most: take one out to add another')}</span>
           ) : (
-            <TickerSearch ticker="" tickers={pickList} loading={false} onSearch={(sym) => sym.trim() && onAdd(sym)} idPrefix="compare" focusOnMount={false} action={t('Add')} fieldLabel={t('Company to add')} clearAfter className="sm:max-w-sm sm:basis-72" />
+            <TickerSearch ticker="" tickers={pickList} loading={false} onSearch={(sym) => sym.trim() && onAdd(sym)} idPrefix="compare" focusOnMount={false} action={t('Add')} fieldLabel={t('Company to add')} clearAfter className="max-sm:order-1 sm:max-w-xs sm:basis-56" />
           )}
-          <span className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-3 max-sm:order-1">
             <Pills items={SECTIONS} value={def.titleKey} label={t('Statement section')} labelOf={shortName} nameOf={(k) => sectionTitle(k) ?? k} onChange={setSection} />
             <Toggle value={indexed ? 'I' : 'V'} label={t('Values / indexed growth')} onChange={(v) => setIndexed(v === 'I')}
               a={{ value: 'V', text: t('Values'), title: t('Show the values') }}
