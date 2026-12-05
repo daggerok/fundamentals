@@ -53,6 +53,33 @@ export function periodPositions(keys: readonly string[]): number[] {
 }
 
 /**
+ * the runs of a line without a gap, as index ranges [start, end] inclusive, by the end date each key starts with: a gap
+ * is a step of more than 1.5x the median step between neighbours (a missing year or quarter; a 52/53-week year end or a
+ * fiscal year change of a few months is no gap). One run over all for fewer than 3 points or a key without a date
+ */
+export function lineRuns(keys: readonly string[]): Array<[number, number]> {
+  const n = keys.length;
+  const all: Array<[number, number]> = [[0, Math.max(0, n - 1)]];
+  if (n < 3) return all;
+  const times = keys.map((k) => Date.parse(String(k).split('|')[0]!));
+  if (times.some((t) => !Number.isFinite(t))) return all;
+  const steps = times.slice(1).map((t, i) => t - times[i]!);
+  const sorted = [...steps].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  const runs: Array<[number, number]> = [];
+  let start = 0;
+  for (let i = 1; i < n; i++) {
+    if (steps[i - 1]! > 1.5 * median) {
+      runs.push([start, i - 1]);
+      start = i;
+    }
+  }
+  runs.push([start, n - 1]);
+  return runs;
+}
+
+/**
  * the points that get a period label under a chart, `xs` their x in px, oldest first: counted back from the newest, so
  * the latest period always has its label, and a point gets one only when it is at least a label and a gap left of the
  * last labelled one, so two labels never touch (`labelWidth` is the widest label in px)

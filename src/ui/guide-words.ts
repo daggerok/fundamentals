@@ -28,6 +28,7 @@ export function guideTopics(): GuideTopic[] {
         t('Annual draws each fiscal year (10-K). Quarters draws each quarter on its own (10-Q; for a foreign company its recent 6-K reports). TTM draws the sum of the last 4 quarters at each quarter, in the charts only'),
         t('An option the company has not got stays in view, switched off, and its tip says why; the page then draws Annual and keeps your choice for the next company'),
         t('⤢ on a chart opens it big: its own period switch there changes that chart alone, until the next change in the navbar'),
+        t('A break in a line is a period the company did not report'),
       ],
     },
     {
