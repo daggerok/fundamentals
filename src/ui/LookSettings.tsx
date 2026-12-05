@@ -4,9 +4,11 @@
 // is fundamentals' own (accounts has none)
 import * as React from 'react';
 import { t } from '../app/i18n';
-import { DEFAULT_SCALE, setTextScale, stepScale, textScale } from '../app/prefs';
+import { chartColourBy, DEFAULT_SCALE, setColourBy, setTextScale, stepScale, textScale } from '../app/prefs';
+import { COLOUR_BY } from '../app/verdict-look';
 import type { ThemeMode } from '../shared/theme';
 import { LangButton, ThemeButton } from './IconButtons';
+import { Pills } from './Pills';
 import { SettingRow } from './SettingRow';
 import { useStore } from './useStore';
 
@@ -38,5 +40,22 @@ export function TextSizeSetting() {
           title={t('Text size back to 100%')} aria-label={t('Text size back to 100%')}>↺</button>
       </div>
     }>{t('Text size of the tables and charts')}</SettingRow>
+  );
+}
+
+/**
+ * What colours the charts (owner 2026-12-04, Fable UI/UX): their verdict, the default (good in the palette's colour,
+ * so-so amber, weak red, no verdict grey), or their section as before; the glyphs stay either way (app/verdict-look.ts)
+ */
+export function ColourBySetting() {
+  const by = useStore(chartColourBy);
+  return (
+    <SettingRow control={
+      <span data-colour-by={by}>
+        <Pills items={COLOUR_BY} value={by} label={t('Chart colour')} onChange={(v) => setColourBy(v)}
+          labelOf={(v) => (v === 'verdict' ? t('By verdict') : t('By section'))}
+          nameOf={(v) => (v === 'verdict' ? t('By verdict: good, so-so or weak') : t('By section: the colour of its section'))} />
+      </span>
+    }>{t('Chart colour')}</SettingRow>
   );
 }

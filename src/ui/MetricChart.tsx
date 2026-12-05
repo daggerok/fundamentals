@@ -14,7 +14,9 @@
 // A metric with one value is a number, not a line, and has no ⤢. The TTM line of a Q mode chart (`ttm`, owner
 // 2026-12-03: "we have this jumpings I dont like") is drawn smooth (app/chart-scale.ts smoothPath) with a dot only at its
 // newest point, its tip and name say TTM; Quarters | TTM sits in its big view (`zoomTools`) and sets this chart's own line,
-// which its tile then marks next to the latest value (`mark`, ui/OwnChoiceMark.tsx) until the navbar resets it
+// which its tile then marks next to the latest value (`mark`, ui/OwnChoiceMark.tsx) until the navbar resets it.
+// The colour comes from its verdict or its section (app/verdict-look.ts); the verdict's glyph sits before the latest
+// value, with its word in the big view, and its reason ends the accessible name (ui/VerdictMark.tsx, owner 2026-12-04)
 import * as React from 'react';
 import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
@@ -22,19 +24,15 @@ import { chartScale, nearestIndex, periodPositions, smoothPath, xLabelIndexes } 
 import { bigHeight, bigWidth, tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
+import type { VerdictResult } from '../app/verdict';
+import type { LineColor } from '../app/verdict-look';
 import { compact, formatValue, rowUnit } from './format';
 import { useWidth } from './useWidth';
+import { VerdictMark } from './VerdictMark';
+import { verdictReason, verdictWord } from './verdict-words';
 import { derivedText } from './words';
 import { Zoom } from './Zoom';
 import { ZoomButton } from './ZoomButton';
-
-/** the section colours (app/statements.ts `color`) of the charts; their values per theme are CSS variables (index.css
- * --chart-*), so a theme switch recolours the charts without drawing them again (U29, U35) */
-const COLORS = ['emerald', 'blue', 'purple', 'amber'];
-export const chartColor = (color: string): { line: string; fill: string } => {
-  const c = COLORS.indexOf(color) >= 0 ? color : 'emerald';
-  return { line: `var(--chart-${c})`, fill: `var(--chart-${c}-fill)` };
-};
 
 /** the box, the name colour and the axis text of a chart, shared with the Compare charts (ui/CompareChart.tsx) */
 export const BOX = 'bg-white/60 border-slate-200 dark:bg-slate-900/50 dark:border-slate-700/30';
@@ -46,11 +44,11 @@ export const CHAR_W = FS * 0.62;
 const signed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 type Valid = Point & { value: number };
-type Color = { line: string; fill: string };
+type Color = LineColor;
 /** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
-type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean };
+type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean; verdict?: VerdictResult };
 
-export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark }: {
+export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark, verdict }: {
   data: Point[];
   /** the points are the TTM line of Q mode: a smooth line, TTM in its tip */
   ttm?: boolean;
@@ -58,6 +56,8 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
   zoomTools?: React.ReactNode;
   /** a chart's own choice (ui/OwnChoiceMark.tsx), drawn before the latest value in the tile's head */
   mark?: React.ReactNode;
+  /** the verdict of the metric (app/verdict.ts): its glyph in the head, its word in the big view */
+  verdict?: VerdictResult;
   color: Color;
   unit: string;
   label: string;
@@ -84,7 +84,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
         >
           {label}
         </div>
-        <div className="mt-3 num font-bold" style={{ color: color.line, fontSize: 'calc(20px * var(--scale, 1))' }}>
+        <div className="mt-3 num font-bold" style={{ color: color.ink, fontSize: 'calc(20px * var(--scale, 1))' }}>
           {formatValue(point.value, unit)}
           <span className={`ml-1 text-xs font-normal text-slate-500`}>
             {rowUnit(unit, source?.currency, null)}
@@ -96,7 +96,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
       </div>
     );
   }
-  const line: Line = { valid, unit, currency: source?.currency, color, label, ttm };
+  const line: Line = { valid, unit, currency: source?.currency, color, label, ttm, verdict };
   const W = Math.max(200, Math.floor(width));
   return (
     <div ref={box} className={`rounded-lg p-3 border ${BOX}`} data-chart={label}>
@@ -105,13 +105,13 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
       <div className="mb-1 flex items-start gap-2" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
           <span className={`min-w-0 max-w-full truncate font-medium ${NAME} ${tip ? 'cursor-help' : ''}`} title={tip}>{label}</span>
-          <span className="ml-auto flex flex-none items-baseline gap-1.5">{mark}<Latest line={line} /></span>
+          <span className="ml-auto flex flex-none items-baseline gap-1.5">{mark}<VerdictMark result={verdict} unit={unit} /><Latest line={line} /></span>
         </div>
         <ZoomButton label={t('Open {name} big', { name: label })} title={t('Open big')} onClick={() => setOpen(true)} data-chart-expand />
       </div>
       <Plot line={line} width={W} height={tileHeight(W)} />
       <Zoom open={open} title={label} origin={box} onClose={() => setOpen(false)}
-        tools={<>{zoomTools}<Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
+        tools={<>{zoomTools}<VerdictMark result={verdict} unit={unit} word /><Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
         <BigPlot line={line} />
       </Zoom>
     </div>
@@ -126,7 +126,7 @@ function Latest({ line, className = '', style }: { line: Line; className?: strin
   const changeFrom = change ? valid.find((d) => d.periodKey === change.from)?.label : undefined;
   return (
     <span className={`flex flex-none items-baseline gap-1.5 whitespace-nowrap ${className}`} style={style} title={t('Latest: {period}', { period: last.label })} data-chart-latest>
-      <span className="num font-semibold" style={{ color: color.line }}>{compact(last.value, unit, currency)}</span>
+      <span className="num font-semibold" style={{ color: color.ink }}>{compact(last.value, unit, currency)}</span>
       {change && (
         <span className={`num ${MUTED}`} title={changeFrom ? t('Against {period}', { period: changeFrom }) : undefined} data-chart-change>
           {change.kind === 'pp' ? t('{n} pp', { n: signed.format(change.value) }) : `${signed.format(change.value)}%`}
@@ -151,7 +151,7 @@ function BigPlot({ line }: { line: Line }) {
 /** the drawing of a line: axes, area, points, period labels, the crosshair and the tip under the pointer */
 function Plot({ line, width: W, height: H }: { line: Line; width: number; height: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const { valid, unit, currency, color, label, ttm } = line;
+  const { valid, unit, currency, color, label, ttm, verdict } = line;
   const basis = ttm ? t('TTM') : '';
   const sc = chartScale(valid.map((d) => d.value));
   const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
@@ -172,7 +172,8 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
   const curveArea = ttm ? `${curve} L${xs[xs.length - 1]},${y0} L${xs[0]},${y0} Z` : '';
   const xLabels = xLabelIndexes(xs, labelW);
   const last = valid[valid.length - 1]!;
-  const name = t('{name}, {from} to {to}, latest {value}', { name: basis ? `${label}, ${basis}` : label, from: valid[0]!.label, to: last.label, value: compact(last.value, unit, currency) });
+  const said = verdict && verdict.verdict !== 'none' ? t(', verdict: {word}, {reason}', { word: verdictWord(verdict.verdict).toLowerCase(), reason: verdictReason(verdict, unit) }) : '';
+  const name = t('{name}, {from} to {to}, latest {value}', { name: basis ? `${label}, ${basis}` : label, from: valid[0]!.label, to: last.label, value: compact(last.value, unit, currency) }) + said;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setHover(nearestIndex(xs, e.clientX - r.left));

@@ -10,11 +10,12 @@ import type { Processed } from '../app/process';
 import type { Company } from '../app/sec-client';
 import { sectionsFor } from '../app/statements';
 import type { CellTipApi } from './CellTipHost';
+import type { VerdictResult } from '../app/verdict';
 import type { ProcIn } from './ChartGrid';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, lang, dim, busy, tipApi, onCompare }: {
+export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
@@ -27,6 +28,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   quarterly: boolean;
   /** the company in another mode, for a chart's own period (ui/ChartGrid.tsx) */
   procIn: ProcIn;
+  /** the verdict of a row of this company (app/verdict.ts), worked out once per row */
+  verdictFor: (key: string) => VerdictResult;
   lang: Lang;
   /** another company loads or the last search failed */
   dim: boolean;
@@ -47,7 +50,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
       <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
       {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
       {sectionsFor(pd.industry.kind).map((section) => (
-        <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} ticker={ticker} lang={lang} />
+        <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} ticker={ticker} lang={lang} />
       ))}
     </div>
   );

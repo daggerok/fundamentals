@@ -100,7 +100,8 @@ test('a chart names itself, shows its latest value and the change against a year
   const revenue = chart('Revenue');
   const svg = revenue.querySelector('svg[role="img"]')!;
   expect(svg.getAttribute('role')).toBe('img');
-  expect(svg.getAttribute('aria-label')).toMatch(/^Revenue, \d{4} to 2026, latest \$\d+(\.\d+)?B$/);
+  // the verdict and its reason end the name (app/verdict.ts, ui/verdict-words.ts)
+  expect(svg.getAttribute('aria-label')).toMatch(/^Revenue, \d{4} to 2026, latest \$\d+(\.\d+)?B, verdict: good, \+\d+\.\d% on the year, \+\d+\.\d% a year over 3 years$/);
   expect(revenue.querySelector('[data-chart-latest] .num')!.textContent).toMatch(/^\$\d+(\.\d+)?B$/);
   expect(revenue.querySelector('[data-chart-change]')!.textContent).toMatch(/^[+-]\d+\.\d%$/);
   expect(revenue.querySelector('[data-chart-change]')!.getAttribute('title')).toBe('Against 2025');

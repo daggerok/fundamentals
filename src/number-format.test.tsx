@@ -67,7 +67,8 @@ test('negatives have an ASCII minus; the money unit is in the head and only per 
   expect(negative.length).toBeGreaterThan(0);
   negative.forEach((c) => expect(c).toMatch(/^-\d{1,3}(,\d{3})*$/));
   expect(Array.from(document.querySelectorAll('[data-section-unit]')).map((u) => u.textContent)).toEqual(['USD, millions', 'USD, millions', 'USD, millions']);
-  const names = Array.from(document.querySelectorAll('tbody tr th')).map((th) => th.textContent ?? '');
+  // the names without the verdict glyph after them (ui/VerdictMark.tsx)
+  const names = Array.from(document.querySelectorAll('tbody tr th')).map((th) => (th.textContent ?? '').replace(th.querySelector('[data-verdict]')?.textContent ?? '\u0000', ''));
   expect(names).toContain('Revenue');
   expect(names).toContain('EPS diluted (USD)');
   expect(names).toContain('Net Margin');

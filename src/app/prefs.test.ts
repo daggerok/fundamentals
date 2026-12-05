@@ -11,7 +11,7 @@ const memory = (init: Record<string, string> = {}) => {
 };
 
 test('defaults: AAPL, annual, charts, 100% text, the data source of the host', () => {
-  expect(loadPrefs(memory(), local)).toEqual({ ticker: 'AAPL', mode: 'Y', view: 'C', scale: DEFAULT_SCALE, dataSource: 'live', preferUsd: false, qLine: 'TTM', periodOverrides: {} });
+  expect(loadPrefs(memory(), local)).toEqual({ ticker: 'AAPL', mode: 'Y', view: 'C', scale: DEFAULT_SCALE, dataSource: 'live', preferUsd: false, qLine: 'TTM', periodOverrides: {}, colourBy: 'verdict' });
   expect(loadPrefs(memory(), pages).dataSource).toBe('cache');
   expect(DEFAULT_SCALE).toBe(1);
 });
@@ -19,7 +19,8 @@ test('defaults: AAPL, annual, charts, 100% text, the data source of the host', (
 test('junk is cleaned field by field, the good fields stay', () => {
   const junk = { ticker: 7, mode: 'X', view: 'chart', scale: 9, dataSource: 'ftp', preferUsd: 'yes' };
   expect(cleanPrefs(junk, local)).toEqual(cleanPrefs({}, local));
-  expect(cleanPrefs({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', periodOverrides: { Revenues: 'Y' }, extra: 1 }, local)).toEqual({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', periodOverrides: { Revenues: 'Y' } });
+  expect(cleanPrefs({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', periodOverrides: { Revenues: 'Y' }, colourBy: 'section', extra: 1 }, local)).toEqual({ ticker: 'JPM', mode: 'Q', view: 'T', scale: 0.9, dataSource: 'cache', preferUsd: true, qLine: 'Q', periodOverrides: { Revenues: 'Y' }, colourBy: 'section' });
+  expect(cleanPrefs({ colourBy: 'rainbow' }, local).colourBy).toBe('verdict');
   expect(cleanPrefs({ qLine: 'monthly' }, local).qLine).toBe('TTM');
   // the earlier Quarters | TTM own choices are periods too
   expect(cleanPrefs({ qLineOverrides: { Revenues: 'monthly', Assets: 'Q' } }, local).periodOverrides).toEqual({ Assets: 'Q' });

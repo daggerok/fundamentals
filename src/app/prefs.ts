@@ -8,6 +8,7 @@ import { PALETTE_KEY, THEME_KEY } from '../shared/theme';
 import { createStore } from '../shared/store';
 import { cleanOverrides, layered, setOverride, type Overrides } from './overrides';
 import { isPeriod, lineOf, type Period } from './period';
+import { isColourBy, type ColourBy } from './verdict-look';
 import { DEFAULT_Q_LINE, Q_LINES, type QLine } from './quarters';
 import { defaultDataSource, type PageLocation } from './source';
 import { reloadClean } from './url-state';
@@ -38,6 +39,8 @@ export type Prefs = {
   qLine: QLine;
   /** a chart's own period by metric key, set in its big view, cleared by the navbar (app/period.ts, app/overrides.ts) */
   periodOverrides: Overrides<Period>;
+  /** the charts coloured by their verdict (default) or by their section (Settings, app/verdict-look.ts) */
+  colourBy: ColourBy;
 };
 
 /** the earlier text size slider (0 to 100) as a factor: 0 is 70%, 50 is 110%, 100 is 150% (app/migrate.ts reads it once) */
@@ -71,6 +74,7 @@ export function cleanPrefs(raw: unknown, loc: PageLocation): Prefs {
     qLine: isQLine(p.qLine) ? p.qLine : DEFAULT_Q_LINE,
     // the earlier qLineOverrides held Quarters or TTM only, both are periods
     periodOverrides: cleanOverrides(p.periodOverrides ?? p.qLineOverrides, isPeriod),
+    colourBy: isColourBy(p.colourBy) ? p.colourBy : 'verdict',
   };
 }
 
@@ -143,6 +147,19 @@ export function setPagePeriod(p: Period, storage: (Read & Write) | undefined = g
 export function setChartPeriod(id: string, p: Period, page: Period, storage: (Read & Write) | undefined = globalThis.localStorage): void {
   const now = chartPeriods.get();
   saveChartPeriods({ line: now.line, overrides: setOverride(layered(page, now.overrides), id, p).overrides }, storage);
+}
+
+/** what colours the charts (Settings): App seeds it from the saved prefs; a choice is saved at once */
+export const chartColourBy = createStore<ColourBy>('verdict');
+
+export function setColourBy(v: ColourBy, storage: (Read & Write) | undefined = globalThis.localStorage): void {
+  chartColourBy.set(v);
+  try {
+    const raw: unknown = JSON.parse(storage?.getItem(PREFS_KEY) || '{}');
+    storage?.setItem(PREFS_KEY, JSON.stringify({ ...(raw && typeof raw === 'object' ? raw : {}), colourBy: v }));
+  } catch {
+    // private window or junk: the next save of App writes the whole record
+  }
 }
 
 /** --scale on <html>: the font sizes of the tables and charts read it (index.css, ui/MetricTable.tsx, ui/MetricChart.tsx) */

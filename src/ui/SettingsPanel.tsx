@@ -14,7 +14,7 @@ import { readSections, saveSection, sectionOpen } from '../app/sections';
 import type { ThemeMode } from '../shared/theme';
 import { BRAND } from './brand';
 import { Check } from './Check';
-import { ThemeLanguageSetting, TextSizeSetting } from './LookSettings';
+import { ColourBySetting, ThemeLanguageSetting, TextSizeSetting } from './LookSettings';
 import { PalettePicker } from './PalettePicker';
 import { ProxyHelp } from './ProxyHelp';
 import { Section } from './Section';
@@ -74,6 +74,7 @@ export function SettingsBody(p: SettingsBodyProps) {
         <div className="flex flex-col gap-4">
           <ThemeLanguageSetting theme={theme} />
           <PalettePicker />
+          <ColourBySetting />
           <TextSizeSetting />
         </div>
       </Section>
