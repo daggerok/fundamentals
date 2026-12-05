@@ -26,7 +26,8 @@
     "stop": "pm2 kill",
     "kill": "pm2 kill",
     "data:fetch": "uv run python scripts/fundamentals-data.py",
-    "data:fetch:pip": "python scripts/fundamentals-data.py"
+    "data:fetch:pip": "python scripts/fundamentals-data.py",
+    "verdicts:report": "bun scripts/verdict-distribution.ts"
   },
   "keywords": [
     "sec",
