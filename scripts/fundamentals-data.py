@@ -62,7 +62,8 @@ REQUEST_SLEEP = float(os.environ.get("REQUEST_SLEEP", os.environ.get("REQUEST_SL
 SKIP_FRESH_HOURS = float(os.environ.get("SKIP_FRESH_HOURS", "24"))
 UNIVERSE_SIZE = int(os.environ.get("UNIVERSE_SIZE", "0"))  # 0 = entire company_tickers map
 MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
-# Concepts the dashboard reads (src/concepts.ts `CON` and `PART_CON`): everything else is dropped from the static files.
+# Concepts the dashboard reads (src/concepts.ts `CON`, `PART_CON`, `FILL_CON` and `REVENUE_FILL_BY_TICKER`) plus the alias
+# candidates (alias_candidates): everything else is dropped from the static files.
 # Keep in sync: src/concepts-parity.test.ts fails when the two lists differ.
 KEEP_CONCEPTS = frozenset("""
 AccountsPayableCurrent AccountsReceivableNet AccountsReceivableNetCurrent AdjustedWeightedAverageShares
@@ -79,11 +80,12 @@ DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerSh
 EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent
 FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss GainLossOnDispositionOfAssets
 GainLossOnSaleOfProperties GainLossOnSaleOfPropertyPlantEquipment GainLossOnSaleOfRealEstateInvestmentProperty
-GainsLossesOnSalesOfInvestmentRealEstate Goodwill GrossProfit IncurredClaimsPropertyCasualtyAndLiability
-IntangibleAssetsNetExcludingGoodwill IntangibleAssetsOtherThanGoodwill InterestAndDebtExpense InterestExpense
-InterestExpenseDebt InterestExpenseNonoperating InterestIncomeExpenseNet Inventories InventoryNet Liabilities
-LiabilitiesCurrent LineOfCredit LoansAndLeasesReceivableNetOfDeferredIncome LoansAndLeasesReceivableNetReportedAmount
-LongTermDebt LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent LongTermDebtCurrent
+GainsLossesOnSalesOfInvestmentRealEstate Goodwill GrossInvestmentIncomeOperating GrossProfit
+IncurredClaimsPropertyCasualtyAndLiability IntangibleAssetsNetExcludingGoodwill IntangibleAssetsOtherThanGoodwill
+InterestAndDebtExpense InterestExpense InterestExpenseDebt InterestExpenseNonoperating InterestExpenseOperating
+InterestIncomeExpenseNet Inventories InventoryNet InvestmentBankingRevenue Liabilities LiabilitiesCurrent LineOfCredit
+LoansAndLeasesReceivableNetOfDeferredIncome LoansAndLeasesReceivableNetReportedAmount LongTermDebt
+LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent LongTermDebtCurrent
 LongTermDebtNoncurrent LongtermBorrowings MarketableSecuritiesCurrent NetCashFlowsFromUsedInOperatingActivities
 NetCashProvidedByUsedInOperatingActivities NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
 NetIncomeLoss NetIncomeLossAttributableToNoncontrollingInterest NetIncomeLossAvailableToCommonStockholdersBasic
@@ -95,29 +97,101 @@ PolicyholderBenefitsAndClaimsIncurredHealthCare PolicyholderBenefitsAndClaimsInc
 ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
 ProvisionForLoanAndLeaseLosses ProvisionForLoanLeaseAndOtherLosses ProvisionForLoanLossesExpensed
 PurchaseOfPropertyPlantAndEquipment PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities
-RealEstateAccumulatedDepreciationDepreciationExpense RealEstateInvestmentPropertyNet ResearchAndDevelopmentExpense
+RealEstateAccumulatedDepreciationDepreciationExpense RealEstateInvestmentPropertyNet RealEstateRevenueNet
+RegulatedAndUnregulatedOperatingRevenue ResearchAndDevelopmentExpense
 ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost Revenue
-RevenueFromContractWithCustomerExcludingAssessedTax RevenueFromContractWithCustomerIncludingAssessedTax Revenues
-RevenuesNetOfInterestExpense SECScheduleIIIRealEstateAccumulatedDepreciationDepreciationExpense Sales
-SalesRevenueGoodsNet SalesRevenueNet SecuredDebt SellingGeneralAndAdministrativeExpense SeniorNotes
-ShareBasedCompensation ShortTermBorrowings ShortTermInvestments ShorttermBorrowings StockholdersEquity
+RevenueFromContractWithCustomerExcludingAssessedTax RevenueFromContractWithCustomerIncludingAssessedTax
+RevenueFromContractsWithCustomers RevenueMineralSales Revenues RevenuesNetOfInterestExpense
+SECScheduleIIIRealEstateAccumulatedDepreciationDepreciationExpense Sales SalesRevenueGoodsNet SalesRevenueNet
+SecuredDebt SellingGeneralAndAdministrativeExpense SeniorNotes ShareBasedCompensation ShortTermBorrowings
+ShortTermInvestments ShorttermBorrowings StockholdersEquity
 StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest TradeAndOtherCurrentPayables
 TradeAndOtherCurrentPayablesToTradeSuppliers TradeAndOtherCurrentReceivables UnsecuredDebt
 WeightedAverageNumberOfDilutedSharesOutstanding WeightedAverageNumberOfShareOutstandingBasicAndDiluted
 WeightedAverageShares
 """.split())
 KEEP_FORMS = frozenset({"10-K", "10-Q", "20-F", "40-F", "6-K"})  # the forms data-utils.ts reads (annual, quarterly, interim); /A amendments kept too
+# Every concept of a CON row (src/concepts.ts ALIAS_BASE_CONCEPTS): what candidate concepts are compared with
+ALIAS_BASE_CONCEPTS = frozenset("""
+AccountsPayableCurrent AccountsReceivableNet AccountsReceivableNetCurrent AdjustedWeightedAverageShares
+AmortisationExpense Assets AssetsCurrent BasicEarningsLossPerShare CashAndCashEquivalents
+CashAndCashEquivalentsAtCarryingValue CashCashEquivalentsAndShortTermInvestments
+CashFlowsFromUsedInOperatingActivities CashGeneratedFromOperatingActivities CommercialPaper
+CommonStockSharesOutstanding CostOfGoodsAndServicesSold CostOfGoodsSold CostOfRevenue CostOfSales CurrentAssets
+CurrentLiabilities CurrentTradeReceivables DebtCurrent Depreciation DepreciationAmortizationAndAccretionNet
+DepreciationAmortizationAndOther DepreciationAndAmortisationExpense DepreciationAndAmortization
+DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare DividendsPaid
+DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerShareBasicAndDiluted
+EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent Goodwill GrossProfit
+IntangibleAssetsNetExcludingGoodwill IntangibleAssetsOtherThanGoodwill Inventories InventoryNet Liabilities
+LiabilitiesCurrent LongTermDebt LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent
+LongTermDebtCurrent LongTermDebtNoncurrent LongtermBorrowings NetCashFlowsFromUsedInOperatingActivities
+NetCashProvidedByUsedInOperatingActivities NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
+NetIncomeLoss NetIncomeLossAvailableToCommonStockholdersBasic OperatingIncome OperatingIncomeLoss OperatingProfitLoss
+PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity PaymentsOfDividends
+PaymentsOfDividendsCommonStock PaymentsToAcquireOtherPropertyPlantAndEquipment PaymentsToAcquireOwnEquity
+PaymentsToAcquireProductiveAssets PaymentsToAcquirePropertyPlantAndEquipment ProfitLoss
+ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
+PurchaseOfPropertyPlantAndEquipment PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities
+ResearchAndDevelopmentExpense ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost Revenue
+RevenueFromContractWithCustomerExcludingAssessedTax RevenueFromContractWithCustomerIncludingAssessedTax Revenues
+RevenuesNetOfInterestExpense Sales SalesRevenueGoodsNet SalesRevenueNet SellingGeneralAndAdministrativeExpense
+ShortTermBorrowings ShorttermBorrowings StockholdersEquity
+StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest TradeAndOtherCurrentPayables
+TradeAndOtherCurrentPayablesToTradeSuppliers TradeAndOtherCurrentReceivables
+WeightedAverageNumberOfDilutedSharesOutstanding WeightedAverageNumberOfShareOutstandingBasicAndDiluted
+WeightedAverageShares
+""".split())
+ALIAS_MIN_PERIODS = 3
+
+
+def _kept_form(row) -> bool:
+    return isinstance(row, dict) and str(row.get("form", "")).replace("/A", "") in KEEP_FORMS
+
+
+def _fact_rows(facts: dict):
+    """(concept, unit, row) of every kept-form fact with a nonzero number and an end date."""
+    for concepts in facts.values():
+        if not isinstance(concepts, dict):
+            continue
+        for concept, fact in concepts.items():
+            units = fact.get("units") if isinstance(fact, dict) and isinstance(fact.get("units"), dict) else {}
+            for unit, rows in units.items():
+                if not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    val = row.get("val") if _kept_form(row) else None
+                    if isinstance(val, bool) or not isinstance(val, (int, float)) or val == 0 or not row.get("end"):
+                        continue
+                    yield concept, unit, row
+
+
+def alias_candidates(facts: dict) -> frozenset:
+    """Concepts outside KEEP_CONCEPTS that repeat, in at least ALIAS_MIN_PERIODS distinct period ends, the exact
+    value a concept of a dashboard row (ALIAS_BASE_CONCEPTS) has for the same unit, start and end. The app proves
+    its aliases among them (provenAliases in src/data-utils.ts): a filer that moves a line to another tag repeats
+    the old numbers under the new one (NEE: RegulatedAndUnregulatedOperatingRevenue = Revenues in 2009-2012)."""
+    base = set()
+    for concept, unit, row in _fact_rows(facts):
+        if concept in ALIAS_BASE_CONCEPTS:
+            base.add((unit, row.get("start") or "", row["end"], row["val"]))
+    ends: dict = {}
+    for concept, unit, row in _fact_rows(facts):
+        if concept not in KEEP_CONCEPTS and (unit, row.get("start") or "", row["end"], row["val"]) in base:
+            ends.setdefault(concept, set()).add(row["end"])
+    return frozenset(concept for concept, seen in ends.items() if len(seen) >= ALIAS_MIN_PERIODS)
 
 
 def trim_facts(facts: dict) -> dict:
-    """Keep only the concepts and filing forms the dashboard reads; row fields are kept verbatim."""
+    """Keep only the concepts the dashboard reads, the alias candidates and the filing forms it reads; row fields are kept verbatim"""
+    extra = alias_candidates(facts)
     out: dict = {}
     for taxonomy, concepts in facts.items():
         if not isinstance(concepts, dict):
             continue
         kept: dict = {}
         for concept, fact in concepts.items():
-            if concept not in KEEP_CONCEPTS or not isinstance(fact, dict):
+            if (concept not in KEEP_CONCEPTS and concept not in extra) or not isinstance(fact, dict):
                 continue
             units_in = fact.get("units") if isinstance(fact.get("units"), dict) else {}
             units_out = {}

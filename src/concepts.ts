@@ -198,8 +198,8 @@ export const PART_CON: Record<string, string[]> = {
 export const EXTRA_CON: Record<string, string[]> = {
   sbc: ['ShareBasedCompensation'],
   // InterestExpense first; the aliases only fill a period it leaves empty (EXTRA_OPTIONS): AAPL stops tagging
-  // InterestExpense after FY2023, MSFT after FY2024
-  interestExpense: ['InterestExpense', 'InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt'],
+  // InterestExpense after FY2023, MSFT after FY2024. InterestExpenseOperating is the 2024 taxonomy tag
+  interestExpense: ['InterestExpense', 'InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt', 'InterestExpenseOperating'],
   dilutedShares: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfShareOutstandingBasicAndDiluted'],
   // the balance sheet line first, then the current marketable securities (AAPL), then the debt securities available for sale
   shortTermInvestments: ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
@@ -279,13 +279,55 @@ export function extractIndustry(facts: any, mode: DataMode, preference: Currency
 
 /** How extractExtras chooses between the concepts of one EXTRA_CON row. */
 const EXTRA_OPTIONS: Record<string, ExtractOptions> = {
-  interestExpense: { fallbackOnly: ['InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt'] },
+  interestExpense: { fallbackOnly: ['InterestExpenseNonoperating', 'InterestAndDebtExpense', 'InterestExpenseDebt', 'InterestExpenseOperating'] },
 };
 
-/** Every concept the static cache keeps (KEEP_CONCEPTS of scripts/fundamentals-data.py). */
+/**
+ * Total lines of an industry or taxonomy that are no alias of CON: a second tier that only fills a period the row
+ * leaves empty or holds a WEAK_CON concept (withAliases). NEE tags its operating revenues as
+ * RegulatedAndUnregulatedOperatingRevenue (FY2009-2025), IFRS filers the first line as RevenueFromContractsWithCustomers
+ * (TTE, FNV, KGC, AU, TEAM), O as RealEstateRevenueNet (FY2012-2015), AEM as RevenueMineralSales (FY2010-2013), a BDC
+ * its total investment income as GrossInvestmentIncomeOperating (MAIN).
+ */
+export const FILL_CON: Record<string, string[]> = {
+  revenue: [
+    'RegulatedAndUnregulatedOperatingRevenue',
+    'RevenueFromContractsWithCustomers',
+    'RealEstateRevenueNet',
+    'RevenueMineralSales',
+    'GrossInvestmentIncomeOperating',
+  ],
+};
+
+/** Filers whose only revenue line is a tag that is a sub-line for others: MC tags total revenues as InvestmentBankingRevenue (GS: 9,348 of 58,283). */
+export const REVENUE_FILL_BY_TICKER: Record<string, string[]> = {
+  MC: ['InvestmentBankingRevenue'],
+};
+
+/** Concepts of a row that count as "nothing tagged" for the aliases: an alias replaces them and they prove nothing. */
+export const WEAK_CON: Record<string, string[]> = {
+  revenue: ['RevenueFromContractWithCustomerIncludingAssessedTax'],
+};
+
+/**
+ * Every concept the static cache keeps by name (KEEP_CONCEPTS of scripts/fundamentals-data.py): the rows, the parts,
+ * FILL_CON and REVENUE_FILL_BY_TICKER. The fetcher also keeps the alias candidates it finds in the facts.
+ */
 export const KEPT_CONCEPTS: string[] = [
-  ...new Set([...Object.values(CON), ...Object.values(PART_CON), ...Object.values(EXTRA_CON), ...Object.values(INDUSTRY_CON)].flat()),
+  ...new Set(
+    [
+      ...Object.values(CON),
+      ...Object.values(PART_CON),
+      ...Object.values(EXTRA_CON),
+      ...Object.values(INDUSTRY_CON),
+      ...Object.values(FILL_CON),
+      ...Object.values(REVENUE_FILL_BY_TICKER),
+    ].flat(),
+  ),
 ].sort();
+
+/** Every concept of a CON row: what the fetcher compares candidate concepts with (ALIAS_BASE_CONCEPTS of scripts/fundamentals-data.py). */
+export const ALIAS_BASE_CONCEPTS: string[] = [...new Set(Object.values(CON).flat())].sort();
 
 /**
  * Revenue concepts of one filing compete as totals (`maxOf`).

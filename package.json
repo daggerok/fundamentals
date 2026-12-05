@@ -27,7 +27,9 @@
     "kill": "pm2 kill",
     "data:fetch": "uv run python scripts/fundamentals-data.py",
     "data:fetch:pip": "python scripts/fundamentals-data.py",
-    "verdicts:report": "bun scripts/verdict-distribution.ts"
+    "verdicts:report": "bun scripts/verdict-distribution.ts",
+    "values:snapshot": "bun scripts/values-snapshot.ts",
+    "values:diff": "bun scripts/values-diff.ts"
   },
   "keywords": [
     "sec",
