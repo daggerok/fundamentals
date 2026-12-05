@@ -15,6 +15,7 @@ export const Chip = ({
   title,
   data,
   clip,
+  dataSource,
 }: {
   name: React.ReactNode;
   value: string;
@@ -25,19 +26,21 @@ export const Chip = ({
   data?: string;
   /** a long value (an industry name) ends with … at the width of the header instead of running out of it; the title says it whole */
   clip?: boolean;
+  /** a data-source attribute (cache or live) of the Data chip, for tests and styling */
+  dataSource?: string;
 }) => {
   const box = `${CHIP_BOX}${clip ? ' max-w-full min-w-0' : ''}`;
   const label = <span className="text-slate-500 dark:text-slate-400">{name}</span>;
   const text = value && <span className={`num font-semibold text-slate-800 dark:text-slate-100${clip ? ' truncate min-w-0' : ''}`}>{value}</span>;
   if (href)
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={`${box} hover:underline`} data-chip={data}>
+      <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={`${box} hover:underline`} data-chip={data} data-source={dataSource}>
         {label}
         {text}
       </a>
     );
   return (
-    <span title={title} className={box} data-chip={data}>
+    <span title={title} className={box} data-chip={data} data-source={dataSource}>
       {label}
       {text}
     </span>

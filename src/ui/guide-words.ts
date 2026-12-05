@@ -84,7 +84,7 @@ export function guideTopics(): GuideTopic[] {
       id: 'data',
       title: t('Data: CACHE and LIVE'),
       body: [
-        t('CACHE (the default) reads the published copy of the SEC data; As of in the header says when it was fetched from SEC, its tip names the newest filing. LIVE asks SEC itself through a local proxy (Settings, data source); the dots in the navbar show whether the proxies answer'),
+        t('CACHE (the default) reads the published copy of the SEC data; the Data chip of the header names the newest SEC filing the numbers come from (form and filed date), its tip also says the source and when it was fetched, and As of at the right end is that fetch time. LIVE asks SEC itself through a local proxy (Settings, data source); the dots in the navbar show whether the proxies answer'),
       ],
     },
     {

@@ -21,7 +21,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   pd: Processed;
   fiscalYearEnd: string | null;
   /** the newest filing of the facts (app/provenance.ts newestFiling) */
-  newestFiling: { filed: string; form: string } | null;
+  newestFiling: { filed: string; form: string; end?: string } | null;
   mode: Mode;
   view: View;
   interim: boolean;

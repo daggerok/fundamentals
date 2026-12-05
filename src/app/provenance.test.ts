@@ -96,6 +96,9 @@ test('newestFiling: the latest filing date of any fact and its form, the date of
     dei: { EntityCommonStockSharesOutstanding: { units: { shares: [{ filed: '2026-01-29', form: '10-Q' }, { form: '10-Q' }] } } },
   };
   expect(newestFiling(facts)).toEqual({ filed: '2026-01-30', form: '10-Q' });
+  expect(newestFiling({ dei: { X: { units: { USD: [{ filed: '2026-02-01', form: '10-K', end: '2025-12-31' }] } } } })).toEqual({ filed: '2026-02-01', form: '10-K', end: '2025-12-31' });
+  // a filing's older comparative rows do not set its period end: the latest end among its rows does
+  expect(newestFiling({ a: { X: { units: { USD: [{ filed: '2026-02-01', form: '10-K', end: '2024-12-31' }, { filed: '2026-02-01', form: '10-K', end: '2025-12-31' }, { filed: '2026-02-01', form: '10-K', end: '2023-12-31' }] } } } })).toEqual({ filed: '2026-02-01', form: '10-K', end: '2025-12-31' });
   expect(newestFiling({ 'us-gaap': {} })).toBeNull();
   expect(newestFiling(null)).toBeNull();
 });
