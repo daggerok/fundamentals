@@ -14,7 +14,8 @@ import { t } from '../app/i18n';
 import { Banner } from './Banner';
 import { SettingsResets } from './SettingsResets';
 
-interface Props { resetKey: string; children: React.ReactNode; onFail?: (failed: boolean) => void }
+/** `fallback`: drawn in place of the red notice (the embed mode has no resets, ui/EmbedApp.tsx) */
+interface Props { resetKey: string; children: React.ReactNode; onFail?: (failed: boolean) => void; fallback?: React.ReactNode }
 interface State { error: Error | null }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -43,7 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): React.ReactNode {
     const { error } = this.state;
     if (!error) return this.props.children;
-    return <DrawFailed error={error} />;
+    return this.props.fallback !== undefined ? this.props.fallback : <DrawFailed error={error} />;
   }
 }
 
