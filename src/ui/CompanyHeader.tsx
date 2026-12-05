@@ -9,7 +9,9 @@ import * as React from 'react';
 import { t } from '../app/i18n';
 import type { IndustryKind } from '../app/industry';
 import type { Company } from '../app/sec-client';
+import { ActionChip } from './ActionChip';
 import { Chip } from './Chip';
+import { CompareIcon } from './icons';
 import { BAR } from './bar';
 import { IndustryChip } from './IndustryChip';
 import { monthDay, readTime, stamp } from './format';
@@ -79,8 +81,10 @@ export const CompanyHeader = ({
           <Chip name={t('Data')} value={source === 'cache' ? 'CACHE' : 'LIVE'} title={source === 'cache' ? t('The published cache of SEC companyfacts (data/fundamentals)') : t('Live from SEC companyfacts through the proxy')} data="source" />
         )}
         {/* scores and valuation live in Stocks (owner 2026-12-03): its ticker page in a new tab or in a window */}
+        {/* a thin line between the facts and the actions (Stocks, Compare) */}
+        <span aria-hidden className="mx-0.5 h-4 w-px self-center bg-slate-300 dark:bg-slate-700" data-header-split />
         <StocksLink ticker={company.ticker} />
-        {onCompare && <Chip name="⇄" value={t('Compare')} title={t('Compare with up to three other companies')} onClick={onCompare} data="compare" />}
+        {onCompare && <ActionChip icon={<CompareIcon size="size-[14px]" />} text={t('Compare')} title={t('Compare with up to three other companies')} onClick={onCompare} data="compare" />}
       </div>
       {/* at the right end like accounts' As of (pattern candidate as-of stamp); on a phone a line of its own, centred */}
       {asOf && (

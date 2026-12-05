@@ -65,7 +65,7 @@ async function show(sym: string, prefs: Record<string, unknown>, meta: number | 
   return { asked, calls };
 }
 
-test('the company header links its Stocks ticker page, and ⤢ opens the Stocks app in a window in the dark theme and Russian', async () => {
+test('the company header links its Stocks ticker page, and its window button opens the Stocks app in a window in the dark theme and Russian', async () => {
   const { asked } = await show('JPM', {}, 200);
   // Russian after the load (loadSaved presses the English load button); the header follows the language at once
   const { act } = await import('react');
@@ -81,7 +81,12 @@ test('the company header links its Stocks ticker page, and ⤢ opens the Stocks 
   await press(document.querySelector('[data-stocks-window]'));
   expect(frame()!.getAttribute('src')).toBe('https://daggerok.github.io/Stocks/?embed=1&theme=dark&lang=ru#ticker=JPM');
   expect(chip()!.textContent).toContain('рейтинги, оценка');
-  expect(document.querySelector('[data-stocks-window]')!.getAttribute('aria-label')).toBe('Открыть Stocks в окне');
+  expect(document.querySelector('[data-stocks-window]')!.getAttribute('aria-label')).toBe('Открыть Stocks в окне поверх страницы');
+  // one split chip: the link and the window button in one box, the button draws a window (a rect), not ⤢
+  const box = document.querySelector('[data-stocks]')!;
+  expect(box.contains(chip())).toBe(true);
+  expect(box.contains(document.querySelector('[data-stocks-window]'))).toBe(true);
+  expect(document.querySelector('[data-stocks-window] svg rect')).not.toBeNull();
   expect(document.querySelector<HTMLAnchorElement>('[data-stocks-tab]')!.href).toBe('https://daggerok.github.io/investments/#stocks/ticker=JPM');
 });
 
