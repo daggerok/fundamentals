@@ -76,14 +76,19 @@ test('AAPL: the header names the company and says where and when its numbers com
   expect(chip('currency')!.textContent).toBe('CurrencyUSD');
 
   const updated = JSON.parse(readFileSync(join(__dirname, '..', 'data', 'fundamentals', 'AAPL.json'), 'utf8')).updated as string;
-  expect(chip('source')!.textContent).toBe('DataCACHE');
+  // the Data chip says the newest report the numbers come from, its tooltip the source, the fetch time and that report
+  expect(chip('source')!.textContent).toMatch(/^DataSEC 10-[QK] 20\d\d-\d\d-\d\d$/);
+  expect(chip('source')!.getAttribute('data-source')).toBe('cache');
+  const [src, fetchedLine, newest] = chip('source')!.title.split('\n');
+  expect(src).toBe('The published cache of SEC companyfacts (data/fundamentals)');
+  expect(fetchedLine).toBe(`Fetched: ${new Date(updated).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+  expect(newest).toMatch(/^Newest filing: 10-[QK] filed 20\d\d-\d\d-\d\d(, period ended 20\d\d-\d\d-\d\d)?$/);
   // As of at the right end: when we fetched it, in the visitor's time (accounts readTime); the exact UTC time and the
   // newest filing, the date of the data, in its tooltip
   const asOf = document.querySelector<HTMLElement>('[data-company-header] [data-as-of]')!;
   expect(asOf.textContent).toBe(`As of ${new Date(updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
-  const [fetched, filing] = asOf.title.split('\n');
-  expect(fetched).toBe(`Fetched from SEC: ${updated.slice(0, 16).replace('T', ' ')} UTC`);
-  expect(filing).toMatch(/^Newest filing: 10-[QK] filed 20\d\d-\d\d-\d\d$/);
+  // the stamp's tip is the exact UTC fetch time only: the filing is the Data chip's
+  expect(asOf.title).toBe(`Fetched from SEC: ${updated.slice(0, 16).replace('T', ' ')} UTC`);
   expect(document.title).toBe('AAPL - Apple Inc. - fundamentals');
 });
 

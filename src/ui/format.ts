@@ -134,6 +134,13 @@ export const readTime = (iso: string | number | null | undefined, lang: 'en' | '
   return new Date(time).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
+/** a read time with the year, for a tooltip: Dec 5, 2026, 04:55 AM (en), 5 дек. 2026 г., 04:55 (ru); "" when it does not parse */
+export const readDateTime = (iso: string | null | undefined, lang: 'en' | 'ru'): string => {
+  const time = Date.parse(iso || '');
+  if (!Number.isFinite(time)) return '';
+  return new Date(time).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
 const MONTHS: Record<'en' | 'ru', string[]> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],

@@ -51,6 +51,8 @@ export const RU: Record<string, string> = {
   'As of {at}': 'на {at}',
   'Fetched from SEC: {at}': 'Загружено из SEC: {at}',
   'Newest filing: {form} filed {date}': 'Последний отчёт: {form} от {date}',
+  'Newest filing: {form} filed {date}, period ended {end}': 'Последний отчёт: {form} от {date}, период по {end}',
+  'Fetched: {at}': 'Загружено: {at}',
   'The published cache of SEC companyfacts (data/fundamentals)': 'Опубликованный кэш SEC companyfacts (data/fundamentals)',
   'Live from SEC companyfacts through the proxy': 'Напрямую из SEC companyfacts через прокси',
   // ui/DebugPanel.tsx
@@ -222,7 +224,7 @@ export const RU: Record<string, string> = {
   'Banks, insurers, REITs, utilities': 'Банки, страховщики, REIT, коммунальные',
   'A bank, an insurer and a REIT get their own rows (net interest income, loans and deposits; premiums and the loss ratio; FFO) in place of the industrial ones that mean nothing for them, and some rows have their own bounds. A utility keeps the industrial rows: its free cash flow is negative by design. The industry chip of the header names it': 'Банк, страховщик и REIT получают свои строки (чистый процентный доход, кредиты и депозиты; премии и коэффициент убыточности; FFO) вместо промышленных, которые для них ничего не значат, и у части строк свои границы. Коммунальная компания сохраняет промышленные строки: её свободный денежный поток отрицателен по устройству. Чип отрасли в шапке называет её',
   'Data: CACHE and LIVE': 'Данные: CACHE и LIVE',
-  'CACHE (the default) reads the published copy of the SEC data; As of in the header says when it was fetched from SEC, its tip names the newest filing. LIVE asks SEC itself through a local proxy (Settings, data source); the dots in the navbar show whether the proxies answer': 'CACHE (по умолчанию) читает опубликованную копию данных SEC; «На» в шапке говорит, когда она получена из SEC, подсказка называет свежий отчёт. LIVE спрашивает сам SEC через локальный прокси (Настройки, источник данных); точки в навбаре показывают, отвечают ли прокси',
+  'CACHE (the default) reads the published copy of the SEC data; the Data chip of the header names the newest SEC filing the numbers come from (form and filed date), its tip also says the source and when it was fetched, and As of at the right end is that fetch time. LIVE asks SEC itself through a local proxy (Settings, data source); the dots in the navbar show whether the proxies answer': 'CACHE (по умолчанию) читает опубликованную копию данных SEC; чип «Данные» в шапке называет самый свежий отчёт SEC, из которого взяты цифры (форма и дата подачи), его подсказка добавляет источник и время загрузки, а «На» справа - это время загрузки. LIVE спрашивает сам SEC через локальный прокси (Настройки, источник данных); точки в навбаре показывают, отвечают ли прокси',
   'Stocks: scores and valuation': 'Stocks: баллы и оценка стоимости',
   'The Stocks chip opens the company in the Stocks app: Piotroski, Altman, ROIC, DCF and multiples; ⤢ beside it opens Stocks in a window over this page': 'Чип Stocks открывает компанию в приложении Stocks: Piotroski, Altman, ROIC, DCF и мультипликаторы; ⤢ рядом открывает Stocks в окне поверх этой страницы',
   'Settings, language, theme': 'Настройки, язык, тема',
