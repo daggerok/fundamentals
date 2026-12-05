@@ -5,8 +5,12 @@
 import type * as React from 'react';
 import { radioStep } from '../app/radio-keys';
 
-export function onRadioKey(e: React.KeyboardEvent<HTMLElement>): void {
-  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+export const onRadioKey = (e: React.KeyboardEvent<HTMLElement>): void => step(e, '[role="radio"]');
+/** the same keys for a list of tabs (the areas of the verdict panel, ui/AreaRow.tsx): the choice follows the focus */
+export const onTabKey = (e: React.KeyboardEvent<HTMLElement>): void => step(e, '[role="tab"]');
+
+function step(e: React.KeyboardEvent<HTMLElement>, selector: string): void {
+  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(selector));
   const at = radios.indexOf(e.target as HTMLButtonElement);
   if (at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
   const next = radioStep(radios.length, at, e.key, (i) => radios[i]!.disabled);

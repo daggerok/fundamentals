@@ -6,6 +6,7 @@ import type { Mode } from '../app/prefs';
 import type { MetricSource, Point } from '../app/process';
 import type { VerdictResult } from '../app/verdict';
 import { TTM_RATIOS, type MetricDef } from '../app/statements';
+import type { Processed } from '../app/process';
 import { metricName, metricTip } from './words';
 
 /** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
@@ -25,4 +26,22 @@ export function rowTip(key: string, mode: Mode): string | undefined {
 
 /** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the
  * mode; `color` marks a company's row in Compare mode */
-export type ShownMetric = MetricDef & { /** the name before rowLabel gave it the words of the mode (a chart in its own period names itself again) */ name?: string; series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[]; /** its verdict (app/verdict.ts), none in Compare */ verdict?: VerdictResult };
+export type ShownMetric = MetricDef & { /** the name before rowLabel gave it the words of the mode (a chart in its own period names itself again) */ name?: string; series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[]; /** its verdict (app/verdict.ts), none in Compare */ verdict?: VerdictResult; /** the colour of its section where a grid mixes sections (the verdict panel) */ section?: string };
+
+/** a row as a section card and the verdict panel draw it: its line, TTM line and source in `pd`, the name and formula of
+ * the mode and its verdict (one builder for both, rules/reusable-components.md) */
+export function shownRow(def: MetricDef, computed: boolean, pd: Processed, mode: Mode, verdictFor?: (key: string) => VerdictResult): ShownMetric {
+  return {
+    ...def,
+    series: (computed ? pd.computedSeries[def.key] : pd.metricSeries[def.key]) ?? [],
+    source: computed ? pd.computedSource[def.key] : pd.metricSource[def.key],
+    ttm: pd.ttmSeries[def.key],
+    name: def.label,
+    // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
+    label: rowLabel(def.key, def.label, mode),
+    // the formula of the row (F15)
+    tip: rowTip(def.key, mode),
+    // good, so-so or weak, the same in every period (app/verdict.ts)
+    ...(verdictFor ? { verdict: verdictFor(def.key) } : {}),
+  };
+}

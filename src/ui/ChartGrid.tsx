@@ -28,8 +28,17 @@ function metricIn(pd: Processed | null, key: string): Pick<ShownMetric, 'series'
   return { series: pd?.metricSeries[key] ?? pd?.computedSeries[key] ?? [], ttm: pd?.ttmSeries[key], source: pd?.metricSource[key] ?? pd?.computedSource[key] };
 }
 
-export function ChartGrid({ metrics, mode, color, avail, procIn }: {
+export function ChartGrid({ metrics, mode, color, avail, procIn, className = CHART_GRID, footer, anchors = true, after }: {
   metrics: ShownMetric[];
+  /** the grid's own columns (the verdict panel has less room than a section card) */
+  className?: string;
+  /** a line under each chart (the verdict panel: the reason and Show on the page) */
+  footer?: (m: ShownMetric) => React.ReactNode;
+  /** marks each chart with its row's key for a jump from the verdict panel (ui/goToMetric.ts); off for the panel's own
+   * copies, so a jump finds the chart of the page */
+  anchors?: boolean;
+  /** tiles after the charts in the same grid (the verdict panel: a lead row with no data) */
+  after?: React.ReactNode;
   mode: Mode;
   color: string;
   /** what the company files (app/period.ts PeriodScope) */
@@ -41,7 +50,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
   const { line, overrides } = useStore(chartPeriods);
   const page = periodOf(mode, line);
   return (
-    <div ref={ref} className={CHART_GRID}>
+    <div ref={ref} className={className}>
       {metrics.map((m) => {
         // the data of each period of this chart: the page's mode is on hand, the others are derived when asked
         const dataIn = (p: Period) => (modeOf(p) === mode ? m : metricIn(procIn(modeOf(p)), m.key));
@@ -61,16 +70,16 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
         const pm = modeOf(p);
         const { points, ttm } = chartLine(d.series, d.ttm, pm, p === 'TTM' ? 'TTM' : 'Q');
         const label = pm === mode ? m.label : rowLabel(m.key, m.name ?? m.label, pm);
-        return (
+        const chart = (
           <MetricChart
             key={m.key}
             data={points}
             ttm={ttm}
             zoomTools={<PeriodPills value={p} onChange={(v) => setChartPeriod(m.key, v, pageHere)} offOf={(v) => periodOff(v, scope)} scope="chart" />}
             mark={p !== pageHere ? <OwnChoiceMark text={periodWord(p)} /> : undefined}
-            color={lineColor(m.verdict?.verdict, by, color)}
+            color={lineColor(m.verdict?.verdict, by, m.section ?? color)}
             verdict={m.verdict}
-            metricKey={m.key}
+            metricKey={anchors ? m.key : undefined}
             unit={m.unit}
             label={metricTitle(label, m.unit, d.source)}
             tip={pm === mode ? m.tip : rowTip(m.key, pm)}
@@ -78,7 +87,9 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
             width={chartWidth}
           />
         );
+        return footer ? <div key={m.key} className="flex min-w-0 flex-col gap-1.5" data-area-chart={m.key}>{chart}{footer(m)}</div> : chart;
       })}
+      {after}
     </div>
   );
 }

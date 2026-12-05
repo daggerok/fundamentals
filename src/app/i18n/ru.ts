@@ -184,6 +184,11 @@ export const RU: Record<string, string> = {
   'Business quality from the filings, not the price; not investment advice': 'Качество бизнеса по отчётам, а не цена; не инвестиционный совет',
   '(TTM {label})': '(TTM {label})',
   '(FY {label})': '(FY {label})',
+  Areas: 'Области',
+  'Weight in the company verdict': 'Вес в оценке компании',
+  'Weight in the company verdict: {w}%': 'Вес в оценке компании: {w}%',
+  'Show on the page': 'Показать на странице',
+  'Why: the five areas behind the verdict': 'Почему: пять областей оценки',
   'Weak charts in this section: {n}': 'Слабых графиков в разделе: {n}',
   'So-so charts in this section: {n}': 'Средних графиков в разделе: {n}',
   // ui/LookSettings.tsx ScrollbarsSetting (copied from accounts)

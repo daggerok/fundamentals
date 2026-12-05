@@ -80,32 +80,52 @@ test('Settings: chart colour by section puts the section colours back, the glyph
   expect(readPrefs().colourBy).toBe('section');
 });
 
-test('the Overview comes first: the company verdict with its areas; the header chip names it and its problem areas', async () => {
+test('the header chip opens the verdict panel: the verdict on the title line, five areas, the problem area chosen first with its lead charts', async () => {
   await open('C', { ticker: 'NEE' });
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]')).map((c) => c.getAttribute('data-card'));
-  expect(cards[0]).toBe('overview');
-  const overview = document.querySelector<HTMLElement>('[data-card="overview"]')!;
-  expect(overview.querySelector('[data-overview-headline]')!.textContent).toBe('≈So-soStrong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
-  // one chip per area, its glyph and name; the tooltip lists the lead rows with their reasons
-  const areas = Array.from(overview.querySelectorAll<HTMLElement>('[data-chip^="area-"]'));
-  expect(areas.map((a) => a.textContent)).toEqual(['✓GoodGrowth', '✓GoodProfitability', '✓GoodCash flow', '!WeakBalance sheet', '≈So-soShareholders']);
-  expect(areas[3]!.title).toStartWith('Balance sheet: Weak\n');
-  // the problem lines: the weak balance sheet first, its worst row and why
-  const problems = Array.from(overview.querySelectorAll<HTMLElement>('[data-overview-problems] li')).map((li) => li.textContent);
-  expect(problems[0]).toStartWith('!WeakBalance sheet: ');
-  expect(overview.querySelector('[data-overview-legend]')!.textContent).toContain('not investment advice');
-  const chip = document.querySelector<HTMLElement>('[data-chip="verdict"]')!;
+  const { act } = await import('react');
+  // no Overview card on the page any more
+  expect(document.querySelector('[data-card="overview"]')).toBeNull();
+  const chip = document.querySelector<HTMLButtonElement>('[data-chip="verdict"]')!;
   expect(chip.textContent).toBe('≈So-soBalance sheet, Shareholders');
-  expect(chip.tagName).toBe('BUTTON');
+  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  // a closed panel draws no charts
+  expect(document.querySelector('[data-verdict-panel]')).toBeNull();
+  await act(async () => chip.click());
+  expect(chip.getAttribute('aria-expanded')).toBe('true');
+  const panel = document.getElementById('verdict-wrap')!;
+  expect(panel.hasAttribute('inert')).toBe(false);
+  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-soStrong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  const tabs = Array.from(panel.querySelectorAll<HTMLElement>('[role="tab"]'));
+  expect(tabs.map((tab) => tab.getAttribute('data-area'))).toEqual(['growth', 'profitability', 'cash', 'balance', 'shareholders']);
+  // it opens on the first problem area: the balance sheet, its lead charts together with their reasons
+  expect(tabs[3]!.getAttribute('aria-selected')).toBe('true');
+  const detail = panel.querySelector<HTMLElement>('[data-area-detail]')!;
+  expect(detail.getAttribute('data-area-detail')).toBe('balance');
+  expect(Array.from(detail.querySelectorAll('[data-area-chart]')).map((c) => c.getAttribute('data-area-chart'))).toEqual(['netDebtToEbitda']);
+  // a lead row with no data keeps a tile that says why, so no row of the area goes missing
+  expect(detail.querySelector('[data-area-empty="interestCoverage"]')!.textContent).toContain('Interest Coverage');
+  expect(detail.querySelector('[data-area-reason="netDebtToEbitda"]')!.textContent).toBe('!Weak6.70x: good from 4.50x, weak past 6.00x (TTM 2026 Q1)Show on the page');
+  // the panel's copies carry no anchor, so a jump finds the chart of the page
+  expect(detail.querySelector('[data-metric]')).toBeNull();
+  // another area: its charts in place of the others
+  await act(async () => tabs[2]!.click());
+  expect(panel.querySelector('[data-area-detail]')!.getAttribute('data-area-detail')).toBe('cash');
+  expect(panel.querySelector('[data-verdict-legend]')!.textContent).toContain('not investment advice');
 });
 
-test('a click on a problem line rings its chart; a section head counts its weak charts', async () => {
+test('Show on the page closes the panel and rings the chart of the page; the navbar button opens the panel at any scroll', async () => {
   await open('C', { ticker: 'NEE' });
-  const line = document.querySelector<HTMLButtonElement>('[data-overview-problems] button')!;
   const { act } = await import('react');
-  await act(async () => line.click());
+  const nav = document.querySelector<HTMLButtonElement>('[data-verdict-button]')!;
+  expect(nav.getAttribute('data-verdict-button')).toBe('soso');
+  await act(async () => nav.click());
+  const go = document.querySelector<HTMLButtonElement>('#verdict-wrap [data-go="netDebtToEbitda"]')!;
+  await act(async () => go.click());
+  await act(async () => new Promise((r) => requestAnimationFrame(() => r(null))));
+  expect(document.getElementById('verdict-wrap')!.hasAttribute('inert')).toBe(true);
   const ringed = document.querySelector<HTMLElement>('.verdict-ring')!;
   expect(ringed.getAttribute('data-metric')).toBe('netDebtToEbitda');
+  expect(ringed.closest('#verdict-wrap')).toBeNull();
   const count = document.querySelector<HTMLElement>('[data-card="section.balance"] [data-section-verdicts]');
   expect(count?.getAttribute('data-section-verdicts')).toBe('weak');
 });

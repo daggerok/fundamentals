@@ -15,6 +15,3 @@ function goTo(el: HTMLElement | null): boolean {
 
 /** to the chart or the table row of `key`; false when the page does not show it */
 export const goToMetric = (key: string, root: ParentNode = document): boolean => goTo(root.querySelector<HTMLElement>(`[data-metric="${key}"]`));
-
-/** to the Overview card */
-export const goToOverview = (root: ParentNode = document): boolean => goTo(root.querySelector<HTMLElement>('[data-card="overview"]'));

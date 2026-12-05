@@ -98,3 +98,12 @@ describe.skipIf(!cached)('the cache', () => {
     expect(sc.problems[0]).toMatchObject({ area: 'balance', verdict: 'weak', worst: { key: 'netDebtToEbitda' } });
   });
 });
+
+test('the verdict panel: a meter segment per lead row, and it opens on the first problem area, else the first area', async () => {
+  const { areaMeter, defaultArea } = await import('./scorecard');
+  const sc = scorecard(null, company({ ...ALL_GOOD, balance: 'weak', growth: 'soso' }, {}));
+  expect(areaMeter(sc.areas.find((a) => a.area === 'balance')!)).toEqual(['weak', 'weak', 'weak']);
+  expect(defaultArea(sc)).toBe('balance');
+  expect(defaultArea(scorecard(null, company(ALL_GOOD)))).toBe('growth');
+  expect(defaultArea({ verdict: 'none', areas: [], problems: [] })).toBeNull();
+});

@@ -9,6 +9,8 @@ import { themeIcon, themeTitle } from '../shared/theme';
 import type { Theme } from './useTheme';
 import { ProxyDots, type ProxyState } from './ProxyDots';
 import { useStore } from './useStore';
+import type { Verdict } from '../app/verdict';
+import { GLYPH, verdictColor } from '../app/verdict-look';
 
 /** the theme: light -> dark -> system, the icon of shared/theme themeIcon (system carries an "A") */
 export function ThemeButton({ theme }: { theme: Pick<Theme, 'mode' | 'systemDark' | 'cycle'> }) {
@@ -36,6 +38,18 @@ export function LogButton({ open, state, onToggle }: { open: boolean; state: Pro
     <button type="button" onClick={onToggle} title={`${t('Open debug panel')}. ${words}`} aria-label={t('Open debug panel')} aria-expanded={open}
       aria-controls="debug-wrap" className={`tb ${open ? 'on' : ''}`} data-log-button>
       <ProxyDots {...state} />
+    </button>
+  );
+}
+
+/** the verdict panel from the sticky navbar, at any scroll position (Fable UI/UX spec 2026-12-04): the company verdict's
+ * glyph in its colour; off with no company on screen and in Compare */
+export function VerdictNavButton({ verdict, open, onToggle }: { verdict: Verdict | null; open: boolean; onToggle: () => void }) {
+  const text = t('Why: the five areas behind the verdict');
+  return (
+    <button type="button" onClick={onToggle} disabled={!verdict} title={text} aria-label={text} aria-expanded={open} aria-controls="verdict-wrap"
+      className={`tb ${open ? 'on' : ''} disabled:cursor-not-allowed disabled:opacity-40`} data-verdict-button={verdict ?? 'off'}>
+      <span aria-hidden="true" className="text-base font-bold leading-none" style={{ color: verdict && verdict !== 'none' ? verdictColor(verdict).ink : 'var(--verdict-none)' }}>{verdict && verdict !== 'none' ? GLYPH[verdict] : GLYPH.good}</span>
     </button>
   );
 }

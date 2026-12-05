@@ -83,3 +83,9 @@ export function sectionCount(verdicts: ReadonlyArray<Verdict | undefined>): { ve
   const soso = verdicts.filter((v) => v === 'soso').length;
   return soso ? { verdict: 'soso', n: soso } : null;
 }
+
+/** the meter of an area in the verdict panel: the verdict of each of its lead rows, in the order of LEADS */
+export const areaMeter = (a: AreaScore): Verdict[] => a.leads.map((l) => l.result.verdict);
+
+/** the area the verdict panel opens on: the first one with a problem, else the first one; null with no area at all */
+export const defaultArea = (sc: Scorecard): Area | null => sc.problems[0]?.area ?? sc.areas[0]?.area ?? null;

@@ -189,6 +189,8 @@ table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
 @media print {
   html, body { background: #fff !important; color: #0f172a; }
   [data-navbar], [data-overlay], footer, #provenance-tip, main button, [data-menu], .gutter-bar { display: none !important; }
+  [data-chip="verdict"] { display: inline-flex !important; }
+  [data-chip="verdict"] svg { display: none; }
   [data-shell] { height: auto !important; display: block !important; }
   [data-scroll] { overflow: visible !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
   [data-scroll] > div { padding-top: 0 !important; gap: 8mm !important; }
