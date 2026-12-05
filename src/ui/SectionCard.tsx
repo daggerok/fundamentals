@@ -22,7 +22,7 @@ import { VerdictCount } from './VerdictMark';
 import { ChartGrid, type ProcIn } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
-import { rowLabel, rowTip, type ShownMetric } from './rows';
+import { shownRow, type ShownMetric } from './rows';
 import { SectionExport } from './SectionExport';
 import { emptyText, sectionTitle } from './words';
 
@@ -36,21 +36,8 @@ type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; inter
 
 export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, quarterly, procIn, verdictFor, ticker }: Props) {
   draws += 1;
-  const { metricSeries, computedSeries, metricSource, computedSource } = pd;
   const { shown, missing } = splitByData<ShownMetric>(
-    [
-      ...section.metrics.map((m) => ({ ...m, series: metricSeries[m.key] ?? [], source: metricSource[m.key], ttm: pd.ttmSeries[m.key] })),
-      ...(section.computed || []).map((c) => ({ ...c, series: computedSeries[c.key] ?? [], source: computedSource[c.key], ttm: pd.ttmSeries[c.key] })),
-    ].map((m) => ({
-      ...m,
-      name: m.label,
-      // Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6): the name says so
-      label: rowLabel(m.key, m.label, mode),
-      // the formula of the row (F15)
-      tip: rowTip(m.key, mode),
-      // good, so-so or weak, the same in every period (app/verdict.ts)
-      verdict: verdictFor(m.key),
-    })),
+    [...section.metrics.map((m) => shownRow(m, false, pd, mode, verdictFor)), ...(section.computed || []).map((c) => shownRow(c, true, pd, mode, verdictFor))],
     (m) => hasValues(m.series),
   );
   const title = sectionTitle(section.titleKey) ?? section.title;

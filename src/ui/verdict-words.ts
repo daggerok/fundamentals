@@ -2,7 +2,7 @@
 // The words of a verdict (app/verdict.ts): its name, one line of reason with its numbers, and the basis it was judged
 // on; the tooltip of the glyph and the tail of a chart's accessible name. EN and RU through t()
 import { t } from '../app/i18n';
-import type { Area, AreaScore, Scorecard } from '../app/scorecard';
+import type { Area, Scorecard } from '../app/scorecard';
 import type { Verdict, VerdictResult } from '../app/verdict';
 import { days, percent, ratio } from './format';
 
@@ -97,9 +97,4 @@ export function problemAreas(sc: Scorecard): string {
 export function basisShort(r: VerdictResult): string {
   if (!r.basis) return '';
   return r.basis.kind === 'ttm' ? t('(TTM {label})', { label: r.basis.label }) : t('(FY {label})', { label: r.basis.label });
-}
-
-/** a problem line: the area, its worst row and why, and when (`label` and `unit` of that row) */
-export function problemLine(a: AreaScore, label: string, unit: string): string {
-  return a.worst ? [`${areaName(a.area)}: ${label} - ${verdictReason(a.worst.result, unit)}`, basisShort(a.worst.result)].filter(Boolean).join(' ') : areaName(a.area);
 }

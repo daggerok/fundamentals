@@ -53,7 +53,11 @@ import { Dashboard } from './Dashboard';
 import { DebugBody } from './DebugPanel';
 import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
-import { LangButton, LogButton, ThemeButton } from './IconButtons';
+import { LangButton, LogButton, ThemeButton, VerdictNavButton } from './IconButtons';
+import { defaultArea, scorecard, type Area } from '../app/scorecard';
+import { goToMetric } from './goToMetric';
+import { VerdictHead } from './VerdictHead';
+import { VerdictPanel } from './VerdictPanel';
 import { Logo } from './Logo';
 import { BAR } from './bar';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
@@ -111,8 +115,8 @@ export function App() {
   const [failed, setFailed] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   // The open panel (one at a time, like accounts): session UI only, closed after a reload
-  const [panel, setPanel] = useState<'settings' | 'debug' | null>(null);
-  const togglePanel = (which: 'settings' | 'debug') => setPanel((open) => (open === which ? null : which));
+  const [panel, setPanel] = useState<'settings' | 'debug' | 'verdict' | null>(null);
+  const togglePanel = (which: 'settings' | 'debug' | 'verdict') => setPanel((open) => (open === which ? null : which));
   // the phone toolbar: its buttons fold under ☰ (ui/MobileMenu.tsx), the theme button travels between two slots
   const phone = useMedia(PHONE_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -185,6 +189,22 @@ export function App() {
 
   // the dashboard's data worked out of the facts (ui/useCompanyModel.ts, shared with the embed mode)
   const { processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, mode, preferUsd, company?.ticker, company?.sic);
+  // the company verdict over its five areas (app/scorecard.ts), once per company, for the header chip, the navbar button
+  // and the verdict panel; the panel's chosen area lives until another company, and the panel closes with it and in Compare
+  const industryKind = pd?.industry.kind;
+  const sc = useMemo(() => (pd ? scorecard(industryKind, verdictFor) : null), [!!pd, industryKind, verdictFor]);
+  const [area, setArea] = useState<Area | null>(null);
+  useEffect(() => { setArea(null); setPanel((open) => (open === 'verdict' ? null : open)); }, [company?.ticker]);
+  useEffect(() => { if (compare) setPanel((open) => (open === 'verdict' ? null : open)); }, [compare]);
+  const goFromPanel = (key: string) => { setPanel(null); requestAnimationFrame(() => goToMetric(key)); };
+  // its charts are drawn only while it is open and while it slides up (index.css .slide-wrap, 0.35 s): a closed panel
+  // draws nothing and leaves no second copy of the page's charts
+  const [verdictDrawn, setVerdictDrawn] = useState(false);
+  useEffect(() => {
+    if (panel === 'verdict') { setVerdictDrawn(true); return undefined; }
+    const done = setTimeout(() => setVerdictDrawn(false), 400);
+    return () => clearTimeout(done);
+  }, [panel]);
   /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
   const [drawFailed, setDrawFailed] = useState(false);
   const searchGuard = useMemo(() => latestOnly(), []);
@@ -608,6 +628,7 @@ export function App() {
           <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
           <div className="flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end sm:-ml-[9px]">
             {/* order (accounts): the log, settings, language, then the theme last on the right */}
+            <VerdictNavButton verdict={!compare && sc ? sc.verdict : null} open={panel === 'verdict'} onToggle={() => togglePanel('verdict')} />
             <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
             <button
               type="button"
@@ -670,6 +691,11 @@ export function App() {
             init();
           }}
         />
+      </SlidePanel>
+      <SlidePanel id="verdict-wrap" open={panel === 'verdict'} title={t('Overview')} tools={sc ? <VerdictHead sc={sc} /> : undefined} onClose={() => setPanel(null)}>
+        {verdictDrawn && sc && pd && !compare && (
+          <VerdictPanel sc={sc} area={area ?? defaultArea(sc) ?? 'growth'} onArea={setArea} pd={pd} mode={mode} procIn={procIn} avail={{ interim, quarterly }} verdictFor={verdictFor} onGo={goFromPanel} />
+        )}
       </SlidePanel>
       <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
         <DebugBody
@@ -755,7 +781,7 @@ export function App() {
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
             <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
-              onCompare={() => setCompare([company.ticker ?? ticker])} />
+              onCompare={() => setCompare([company.ticker ?? ticker])} scorecard={sc} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
           </ErrorBoundary>
         )}
 
