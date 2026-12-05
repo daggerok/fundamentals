@@ -1,0 +1,96 @@
+/// <reference lib="esnext" />
+// The embed mode (app/embed.ts): only the company and its sections, for a frame in another app (the Overview tab of the
+// Stocks ticker page). No navbar, panels, footer or anything that changes the saved choices: the company comes from the
+// published cache only (never a proxy), the theme and the language of the address were set for this page only before
+// it drew (src/index.html, main.tsx), ⤢ is hidden (index.css html.embed; its big view stores a chart's own period). The
+// page around it learns the height of the content on every change and, once, when the company has no data, so it
+// sizes the frame and the frame never scrolls
+// shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED, accounts' Fundamentals window); fundamentals' own
+import * as React from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lang as langStore } from '../app/i18n';
+import { heightPoster, missingMessage, type Embed } from '../app/embed';
+import { loadStaticFacts, type Company } from '../app/sec-client';
+import type { CellTipApi } from './CellTipHost';
+import { Dashboard } from './Dashboard';
+import { ErrorBoundary } from './ErrorBoundary';
+import { EmbedLoading } from './EmbedLoading';
+import { useCompanyModel } from './useCompanyModel';
+import { useStore } from './useStore';
+
+/** where the messages go: the page around the frame (the page itself outside a frame) */
+const parentWindow = (): Window => {
+  try {
+    return window.parent ?? window;
+  } catch {
+    return window;
+  }
+};
+
+export function EmbedApp({ embed }: { embed: Embed }) {
+  const lang = useStore(langStore);
+  const { ticker, mode, view } = embed;
+  const [loaded, setLoaded] = useState<{ facts: any; company: Company } | null>(null);
+  const [missing, setMissing] = useState(false);
+  const { processed, pd, procIn, fye, filing, interim, quarterly, verdictFor } = useCompanyModel(loaded?.facts ?? null, mode, false, loaded?.company.ticker, loaded?.company.sic);
+  const tipApi = useRef<CellTipApi>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const post = useMemo(() => heightPoster(ticker, parentWindow()), [ticker]);
+
+  // the published file of the company, nothing else: a missing file, a failed load or facts without a usable taxonomy
+  // all answer missing
+  useEffect(() => {
+    if (!ticker) {
+      setMissing(true);
+      return undefined;
+    }
+    let live = true;
+    void loadStaticFacts(ticker).then((file) => {
+      if (!live) return;
+      if (file) setLoaded(file);
+      else setMissing(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ticker]);
+
+  // facts that could not be processed are no data either
+  const failed = missing || !!processed?.error;
+  const told = useRef(false);
+  useEffect(() => {
+    if (!failed || told.current) return;
+    told.current = true;
+    parentWindow().postMessage(missingMessage(ticker), '*');
+  }, [failed, ticker]);
+
+  useEffect(() => {
+    if (loaded?.company.ticker) document.title = `${loaded.company.ticker} - fundamentals`;
+  }, [loaded]);
+
+  // the full height of the content, on every change of its size (fonts, charts, a narrower frame) and of what is drawn
+  const ready = !!(loaded && pd);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || failed) return undefined;
+    const measure = () => post(el.getBoundingClientRect().height);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [post, failed, ready]);
+
+  if (failed) return null;
+  return (
+    <div ref={root} className="flex flex-col gap-4 lg:gap-6" data-embed={ready ? 'ready' : 'loading'}>
+      {loaded && pd ? (
+        <ErrorBoundary resetKey={`${loaded.company.ticker}|${mode}|${view}`} onFail={(on) => on && setMissing(true)} fallback={null}>
+          <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} />
+        </ErrorBoundary>
+      ) : (
+        <EmbedLoading />
+      )}
+    </div>
+  );
+}

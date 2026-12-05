@@ -7,7 +7,6 @@ import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lang as langStore, t } from '../app/i18n';
 import { edgarUrl, isLocalHost, loadErrorKind, shouldProbeLocal, type LoadFailure } from '../app/load-error';
-import { attempt } from '../app/attempt';
 import { LAST, cacheGet, cacheSet } from '../app/cache';
 import {
   PROXY_DATA_KEY,
@@ -25,10 +24,7 @@ import {
   type Mode,
   type View,
 } from '../app/prefs';
-import { hasQuarterlyReports, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
-import { proc, type Processed } from '../app/process';
-import { verdictOf, type VerdictResult } from '../app/verdict';
-import { fiscalYearEnd, newestFiling } from '../app/provenance';
+import { modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
 import { TTM_KEY } from '../app/quarters';
 import {
   DATA_CANDIDATES,
@@ -41,14 +37,13 @@ import {
   probe,
   type Company,
 } from '../app/sec-client';
-import { hasInterimReports } from '../app/section-data';
 import { rowDef } from '../app/statements';
 import { findTicker } from '../app/suggest';
 import { loadStatus } from '../app/status';
 import { addCompany, removeCompany } from '../app/compare';
 import { loadCompareCompany } from '../app/compare-load';
 import { readUrlState, writeUrlState } from '../app/url-state';
-import { hasUsableFacts, normalizeFacts, staticDataUrl, type ReportingInfo } from '../data-utils';
+import { hasUsableFacts, normalizeFacts, staticDataUrl } from '../data-utils';
 import { latestOnly } from '../request-guard';
 import { Banner } from './Banner';
 import { BRAND } from './brand';
@@ -74,6 +69,7 @@ import { TickerSearch } from './TickerSearch';
 import { useCompareData } from './useCompareData';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useBoxHeight } from './useBoxHeight';
+import { useCompanyModel } from './useCompanyModel';
 import { useScrollbarRoom } from './useScrollbarRoom';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
@@ -176,36 +172,11 @@ export function App() {
   // its height, for the tables inside: at most that tall, so their period row stays in view (U16, ui/TableBox.tsx)
   useBoxHeight(scrollBox, '--main-h');
 
-  // Processed dashboard data is derived, computed once per facts, mode and currency preference. An unexpected shape of
-  // the facts that makes it throw shows the red notice with the resets instead of a blank page (U14)
-  const processed = useMemo(
-    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, company?.ticker, company?.sic)) : null),
-    [factsCache, mode, preferUsd, company?.ticker, company?.sic],
-  );
-  const pd = processed?.value ?? null;
-  // the company in every mode, each derived once per facts: the page's mode is `processed` above, the others when a
-  // chart's own period (owner 2026-12-04: Annual in the big view of a chart on a quarterly page, ui/ChartGrid.tsx) or a
-  // verdict (annual and quarterly, app/verdict.ts) first asks; null when it throws
-  const modes = useMemo(() => {
-    const done = new Map<Mode, Processed | null>();
-    const get = (m: Mode): Processed | null => {
-      if (!done.has(m)) done.set(m, factsCache ? attempt(() => proc(normalizeFacts(factsCache), m, preferUsd, company?.ticker, company?.sic)).value ?? null : null);
-      return done.get(m)!;
-    };
-    return { done, get };
-  }, [factsCache, preferUsd, company?.ticker, company?.sic]);
-  const procIn = useMemo(() => {
-    if (pd) modes.done.set(mode, pd);
-    return (m: Mode): Processed | null => (m === mode ? pd : modes.get(m));
-  }, [pd, mode, modes]);
+  // the dashboard's data worked out of the facts (ui/useCompanyModel.ts, shared with the embed mode)
+  const { processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, mode, preferUsd, company?.ticker, company?.sic);
   /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
   const [drawFailed, setDrawFailed] = useState(false);
-  const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const searchGuard = useMemo(() => latestOnly(), []);
-  // the newest fiscal year end of the company header (U4)
-  const fye = useMemo(() => (factsCache ? attempt(() => fiscalYearEnd(normalizeFacts(factsCache))).value : null), [factsCache]);
-  // the newest filing, the date of the data in the As of tooltip
-  const filing = useMemo(() => (factsCache ? attempt(() => newestFiling(normalizeFacts(factsCache))).value : null), [factsCache]);
   useEffect(() => {
     document.title = compare
       ? `${t('Compare')} ${compare.join(', ')} - fundamentals`
@@ -568,19 +539,6 @@ export function App() {
   const proxyStatusLabel = (ok: boolean) =>
     !proxyLive ? t('● n/a') : ok ? t('● online') : t('● offline');
 
-  /** mode I needs 6-K reports: switched off with a tip for a company that has none (U12) */
-  const interim = hasInterimReports(reporting?.availableForms);
-  /** Quarters and TTM need 10-Q reports: a 6-K filer has none */
-  const quarterly = hasQuarterlyReports(reporting?.availableForms);
-  // the verdict of each row (good, so-so, weak), the same in every period: worked out once per company and row, on its
-  // fiscal years and, with 10-Q reports, its quarters (app/verdict.ts)
-  const verdictFor = useMemo(() => {
-    const done = new Map<string, VerdictResult>();
-    return (key: string): VerdictResult => {
-      if (!done.has(key)) done.set(key, verdictOf(key, { annual: modes.get('Y'), quarterly: quarterly ? modes.get('Q') : null }));
-      return done.get(key)!;
-    };
-  }, [modes, quarterly]);
   // the period switch of the navbar (app/period.ts): the page's mode with the line of its quarterly charts; TTM applies
   // only to the charts of one company, elsewhere it shows as Quarters, switched off with the reason
   const { line } = useStore(chartPeriods);

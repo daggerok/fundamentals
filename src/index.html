@@ -8,8 +8,14 @@
     <script id="theme-boot">
       // No flash: set .dark and the color palette before the first paint. Same logic as shared/theme
       // (src/theme-inline.test.ts). The earlier sec-dash-prefs is read once more here: the bundle moves it (app/migrate.ts)
-      // only after this paint
+      // only after this paint. Embed mode (?embed=1, app/embed.ts): ?theme=dark|light is the theme of the page around it,
+      // the saved one untouched, and the page background is the theme's own from the first paint, before any CSS or data
       (function () {
+        var u = null;
+        try { u = new URLSearchParams(window.location.search); } catch (e) {}
+        var embed = !!u && u.get('embed') === '1';
+        var forced = embed ? u.get('theme') : null;
+        if (forced !== 'dark' && forced !== 'light') forced = null;
         var o = null;
         try { o = JSON.parse(localStorage.getItem('sec-dash-prefs') || 'null'); } catch (e) {}
         var m = 'system';
@@ -21,8 +27,19 @@
         } catch (e) {}
         var sys = false;
         try { sys = window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) {}
-        var dark = m === 'system' ? sys : m === 'dark';
+        var dark = forced ? forced === 'dark' : m === 'system' ? sys : m === 'dark';
         document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.classList.toggle('embed', embed);
+        // in a frame the page around it sizes the frame to the content (the height message), so it never scrolls inside;
+        // the same address opened in a tab of its own still scrolls
+        var framed = false;
+        try { framed = window.self !== window.top; } catch (e) { framed = true; }
+        document.documentElement.classList.toggle('embed-framed', embed && framed);
+        if (embed) {
+          // slate-950 and slate-100, the page colours of index.html's <body>
+          document.documentElement.style.backgroundColor = dark ? '#020617' : '#f1f5f9';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        }
         document.documentElement.dataset.themeMode = m;
         var p = 'green';
         try {

@@ -205,3 +205,12 @@ table[data-fit=wrap] [data-pin]{white-space:normal;overflow-wrap:break-word}
   [data-chart] { break-inside: avoid; }
   [data-chart] svg { max-width: 100%; height: auto; }
 }
+
+/* embed mode (?embed=1, app/embed.ts, ui/EmbedApp.tsx): the page is only the company and its sections. The body is
+   see-through to the theme's background that the boot script of index.html put on <html> before the first paint; in a
+   frame nothing scrolls inside (the page around it takes the full height from the height message); ⤢ and the Stocks link
+   are hidden (a big view stores a chart's own period, and the page around it is Stocks); a table grows to its rows */
+html.embed body { background: transparent; }
+html.embed-framed, html.embed-framed body { overflow: hidden; }
+html.embed [data-expand], html.embed [data-chart-expand], html.embed [data-stocks] { display: none !important; }
+html.embed [data-table-box] { max-height: none !important; }

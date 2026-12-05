@@ -11,14 +11,18 @@ import { PALETTE_KEY, THEME_KEY, isDarkTheme, readPalette, readThemeMode } from 
 const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
 const code = html.match(/<script id="theme-boot">([\s\S]*?)<\/script>/)![1]!;
 
-const run = (items: Record<string, string | null>, sys: boolean) => {
+const run = (items: Record<string, string | null>, sys: boolean, search = '', framed = false) => {
   const classes = new Set<string>();
   const dataset: Record<string, string> = {};
-  const store = { getItem: (k: string) => items[k] ?? null, setItem() {} };
-  const fakeWindow = { matchMedia: () => ({ matches: sys }) };
-  const fakeDocument = { documentElement: { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) }, dataset } };
+  const style: Record<string, string> = {};
+  const written: string[] = [];
+  const store = { getItem: (k: string) => items[k] ?? null, setItem: (k: string) => written.push(k) };
+  const fakeWindow: Record<string, unknown> = { matchMedia: () => ({ matches: sys }), location: { search } };
+  fakeWindow.self = fakeWindow;
+  fakeWindow.top = framed ? {} : fakeWindow;
+  const fakeDocument = { documentElement: { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) }, dataset, style } };
   new Function('localStorage', 'window', 'document', code)(store, fakeWindow, fakeDocument);
-  return { dark: classes.has('dark'), mode: dataset.themeMode, palette: dataset.palette };
+  return { dark: classes.has('dark'), mode: dataset.themeMode, palette: dataset.palette, embed: classes.has('embed'), framed: classes.has('embed-framed'), style, written };
 };
 const theme = (items: Record<string, string | null>, sys: boolean) => {
   const { dark, mode } = run(items, sys);
@@ -55,4 +59,28 @@ test('before the bundle moves it, the earlier Indigo Desk still picks the first 
   expect(run({ 'sec-dash-prefs': '{"colorTheme":"fundamentals"}' }, false).palette).toBe('green');
   expect(run({ 'sec-dash-prefs': '{broken' }, false).palette).toBe('green');
   expect(run({ [PALETTE_KEY]: 'blue', 'sec-dash-prefs': '{"colorTheme":"options-desk"}' }, false).palette).toBe('blue');
+});
+
+test('embed mode: the theme of the address wins for this page, the saved one is neither changed nor needed', () => {
+  const dark = run({ [THEME_KEY]: 'light' }, false, '?t=NFLX&embed=1&theme=dark');
+  expect(dark).toMatchObject({ dark: true, embed: true, mode: 'light', written: [] });
+  expect(dark.style).toEqual({ backgroundColor: '#020617', colorScheme: 'dark' });
+  const light = run({ [THEME_KEY]: 'dark' }, true, '?t=NFLX&embed=1&theme=light');
+  expect(light).toMatchObject({ dark: false, embed: true, mode: 'dark', written: [] });
+  expect(light.style).toEqual({ backgroundColor: '#f1f5f9', colorScheme: 'light' });
+  // no or a junk theme: the saved one, still with the background from the first paint
+  expect(run({ [THEME_KEY]: 'dark' }, false, '?embed=1&theme=blue')).toMatchObject({ dark: true, embed: true, style: { backgroundColor: '#020617' } });
+  expect(run({}, true, '?embed=1')).toMatchObject({ dark: true, embed: true });
+});
+
+test('the full page ignores a theme in the address and keeps its own background', () => {
+  const page = run({ [THEME_KEY]: 'light' }, false, '?t=NFLX&theme=dark');
+  expect(page).toMatchObject({ dark: false, embed: false, style: {} });
+  expect(run({ [THEME_KEY]: 'light' }, false, '?t=NFLX&embed=0&theme=dark')).toMatchObject({ dark: false, embed: false });
+});
+
+test('only an embed page in a frame stops its own scrolling; opened in a tab of its own it scrolls', () => {
+  expect(run({}, false, '?embed=1&t=NFLX', true).framed).toBe(true);
+  expect(run({}, false, '?embed=1&t=NFLX', false).framed).toBe(false);
+  expect(run({}, false, '?t=NFLX', true).framed).toBe(false);
 });

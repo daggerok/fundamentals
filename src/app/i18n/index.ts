@@ -23,6 +23,12 @@ export function setLang(next: Lang): void {
   lang.set(next);
 }
 
+/** the language of this page only (embed mode, app/embed.ts: the page around it chose it), the saved choice untouched */
+export function showLang(next: Lang): void {
+  try { document.documentElement.lang = next; } catch { /* tests */ }
+  lang.set(next);
+}
+
 /** reads the stored language again (the App mounts after app/migrate-boot moved sec-lang; tests reuse the module) */
 export const reloadLang = (): void => lang.set(read());
 
