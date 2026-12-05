@@ -79,7 +79,7 @@ export const CompanyHeader = ({
     <section className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 2xl:flex-nowrap ${BAR}`} aria-labelledby="company-title" data-company-header>
       {/* the title and the ticker share a baseline; that pair and the verdict chip are centred on the bar's line (owner
           2026-12-04: "spacing not fixed": a baseline shared with the taller chip lifted the title 4.5 px off the middle) */}
-      <span className="flex min-w-0 items-center gap-2 2xl:shrink-0">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 2xl:shrink-0 2xl:flex-nowrap">
         <span className="flex min-w-0 items-baseline gap-2">
           <h2 id="company-title" className="min-w-0 text-lg font-bold leading-tight break-words">
             {company.title}
