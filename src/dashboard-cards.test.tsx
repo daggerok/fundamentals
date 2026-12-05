@@ -49,7 +49,7 @@ test('the company header is a bar like the navbar, each section a card; a sectio
   // one line of the navbar's look and height (owner 2026-12-03), the same class list as the navbar (ui/bar.ts)
   expect(document.querySelector('[data-company-header]')!.className).toContain(BAR);
   expect(document.querySelector('[data-navbar] header')!.className).toContain(BAR);
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."]'));
   expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual(['📊 Income Statement', '💰 Cash Flow', '🏦 Balance Sheet', '📈 Per Share & Other']);
   cards.forEach((c) => expect(c.querySelector('[data-expand]')!.getAttribute('title')).toBe('Open big'));
   expect(cards[0]!.querySelector('[data-section-unit]')!.textContent).toBe('USD, millions');
@@ -108,7 +108,7 @@ test('typing in the search or opening a panel draws no section card again and pr
 
 test('Charts view: no ⤢ in a section card head, a ⤢ at the end of every chart head (owner 2026-12-03)', async () => {
   await open({ ticker: 'AAPL', view: 'C', mode: 'Y' });
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."]'));
   expect(cards.length).toBe(4);
   cards.forEach((c) => expect(c.querySelector('.card-head [data-expand]')).toBeNull());
   const charts = Array.from(document.querySelectorAll<HTMLElement>('[data-chart]'));

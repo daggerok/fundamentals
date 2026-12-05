@@ -17,6 +17,8 @@ import { emptyReason, splitByData } from '../app/section-data';
 import type { SectionDef } from '../app/statements';
 import { Card } from './Card';
 import type { VerdictResult } from '../app/verdict';
+import { sectionCount } from '../app/scorecard';
+import { VerdictCount } from './VerdictMark';
 import { ChartGrid, type ProcIn } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
@@ -64,11 +66,14 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   // the currency of the money rows of a table, said once in the head instead of in every row (U17); a chart says its
   // unit on its own axis ($400B)
   const headCurrency = view === 'T' ? sectionCurrency(shown.filter((m) => m.unit === '$M').map((m) => m.source?.currency)) : null;
-  const lead = headCurrency && (
+  const unitLead = headCurrency && (
     <span className={`text-xs ${MUTED} whitespace-nowrap`} data-section-unit>
       {t('{cur}, millions').replace('{cur}', headCurrency)}
     </span>
   );
+  // its weak charts (else so-so ones) counted after the title, so a glance down the page finds the problems
+  const count = sectionCount(shown.map((m) => m.verdict?.verdict));
+  const lead = count || unitLead ? <>{count && <VerdictCount count={count} />}{unitLead}</> : null;
   // the metrics of the section the company does not report, named once under it (U12)
   const body = (
     <>

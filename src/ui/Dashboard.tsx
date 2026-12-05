@@ -14,6 +14,8 @@ import type { VerdictResult } from '../app/verdict';
 import type { ProcIn } from './ChartGrid';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
+import { scorecard } from '../app/scorecard';
+import { VerdictSummary } from './VerdictSummary';
 
 export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare }: {
   company: Company;
@@ -39,6 +41,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   onCompare?: () => void;
 }) {
   const ticker = company.ticker ?? '';
+  // the company verdict over its five areas (app/scorecard.ts), worked out once per company
+  const sc = React.useMemo(() => scorecard(pd.industry.kind, verdictFor), [pd.industry.kind, verdictFor]);
   return (
     <div
       className={`flex flex-col gap-4 lg:gap-6 animate-fade-in transition-opacity ${dim ? 'opacity-50' : ''}`}
@@ -47,7 +51,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} />
+      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} scorecard={sc} />
+      <VerdictSummary sc={sc} mode={mode} />
       {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
       {sectionsFor(pd.industry.kind).map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} ticker={ticker} lang={lang} />

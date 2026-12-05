@@ -70,6 +70,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
             mark={p !== pageHere ? <OwnChoiceMark text={periodWord(p)} /> : undefined}
             color={lineColor(m.verdict?.verdict, by, color)}
             verdict={m.verdict}
+            metricKey={m.key}
             unit={m.unit}
             label={metricTitle(label, m.unit, d.source)}
             tip={pm === mode ? m.tip : rowTip(m.key, pm)}

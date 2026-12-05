@@ -41,6 +41,9 @@ html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn
 :root { --verdict-good: var(--brand); --verdict-good-fill: color-mix(in srgb, var(--brand) 12%, transparent); --verdict-soso: #d97706; --verdict-soso-ink: #b45309; --verdict-soso-fill: rgba(217,119,6,.12); --verdict-weak: #dc2626; --verdict-weak-fill: rgba(220,38,38,.12); --verdict-none: #64748b; --verdict-none-fill: rgba(100,116,139,.12); }
 @media screen { :root.dark { --verdict-good-fill: color-mix(in srgb, var(--brand) 15%, transparent); --verdict-soso: #fbbf24; --verdict-soso-ink: #fbbf24; --verdict-soso-fill: rgba(251,191,36,.15); --verdict-weak: #f87171; --verdict-weak-fill: rgba(248,113,113,.15); --verdict-none: #94a3b8; --verdict-none-fill: rgba(148,163,184,.15); } }
 
+/* a chart or a table row reached from the Overview (ui/goToMetric.ts): ringed for 1.5 s */
+.verdict-ring{outline:2px solid var(--brand-ring);outline-offset:2px;border-radius:.5rem}
+
 /* toolbar icon buttons and slide-down panels, copied from accounts src/viewer/index.css (pattern slide-down-panels): the
    same look as daggerok/accounts, twitter and youtube */
 .tb{width:2.25rem;height:2.25rem;border-radius:.5rem;border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:1.125rem;color:#64748b;transition:background-color .15s,color .15s,transform .1s;flex:none;cursor:pointer}

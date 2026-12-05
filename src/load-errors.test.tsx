@@ -52,7 +52,7 @@ test('a company missing from the published cache: plain words, a link to SEC EDG
   expect(local(calls)).toEqual([]);
   expect(document.querySelectorAll('[data-proxy-help]').length).toBe(0);
   // the company on screen stays
-  expect(document.querySelectorAll('[data-card] h2').length).toBe(4);
+  expect(document.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
 });
 
 test('a ticker SEC does not know says so', async () => {

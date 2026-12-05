@@ -49,7 +49,7 @@ const startFocus = async () => {
   });
   await until(() => document.activeElement === byLabel('Load company data'), 'the focus on the load button after the start');
 };
-const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
+const sectionTitles = () => Array.from(document.querySelectorAll('[data-card^="section."] h2')).map((h) => h.textContent);
 
 test('the ticker field is a combobox: Down and Up move the active option, Enter loads it, Escape closes the list', async () => {
   const { key, renderApp, savePrefs, stubFetch, typeTicker, until } = await kit();

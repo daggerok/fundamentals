@@ -44,7 +44,7 @@ const empties = () => Array.from(document.querySelectorAll('[data-section-empty]
 
 test('AAPL in mode I keeps the four section heads, each with the line why, and the I pill says it has no 6-K', async () => {
   await open({ ticker: 'AAPL', mode: 'I' });
-  expect(document.querySelectorAll('[data-card] h2').length).toBe(4);
+  expect(document.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
   expect(empties().length).toBe(4);
   empties().forEach((s) => expect(s.textContent).toContain('No interim (6-K) reports for this company'));
   expect(pill('I').disabled).toBe(true);

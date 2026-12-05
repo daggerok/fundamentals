@@ -27,7 +27,7 @@ afterEach(async () => {
   unmount = null;
   (await kit()).removeAppKeys();
 });
-const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
+const sectionTitles = () => Array.from(document.querySelectorAll('[data-card^="section."] h2')).map((h) => h.textContent);
 
 test('main.tsx moves the earlier keys before any other module reads its settings: a page that kept sec-lang=ru starts in Russian', () => {
   // a fresh Bun with its own module registry and window loads main.tsx the way the page does (no #root: nothing drawn);

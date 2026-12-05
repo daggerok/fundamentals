@@ -79,3 +79,33 @@ test('Settings: chart colour by section puts the section colours back, the glyph
   expect(chart('Revenue').querySelector('[data-verdict]')).not.toBeNull();
   expect(readPrefs().colourBy).toBe('section');
 });
+
+test('the Overview comes first: the company verdict with its areas; the header chip names it and its problem areas', async () => {
+  await open('C', { ticker: 'NEE' });
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]')).map((c) => c.getAttribute('data-card'));
+  expect(cards[0]).toBe('overview');
+  const overview = document.querySelector<HTMLElement>('[data-card="overview"]')!;
+  expect(overview.querySelector('[data-overview-headline]')!.textContent).toBe('≈So-soStrong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  // one chip per area, its glyph and name; the tooltip lists the lead rows with their reasons
+  const areas = Array.from(overview.querySelectorAll<HTMLElement>('[data-chip^="area-"]'));
+  expect(areas.map((a) => a.textContent)).toEqual(['✓GoodGrowth', '✓GoodProfitability', '✓GoodCash flow', '!WeakBalance sheet', '≈So-soShareholders']);
+  expect(areas[3]!.title).toStartWith('Balance sheet: Weak\n');
+  // the problem lines: the weak balance sheet first, its worst row and why
+  const problems = Array.from(overview.querySelectorAll<HTMLElement>('[data-overview-problems] li')).map((li) => li.textContent);
+  expect(problems[0]).toStartWith('!WeakBalance sheet: ');
+  expect(overview.querySelector('[data-overview-legend]')!.textContent).toContain('not investment advice');
+  const chip = document.querySelector<HTMLElement>('[data-chip="verdict"]')!;
+  expect(chip.textContent).toBe('≈So-soBalance sheet, Shareholders');
+  expect(chip.tagName).toBe('BUTTON');
+});
+
+test('a click on a problem line rings its chart; a section head counts its weak charts', async () => {
+  await open('C', { ticker: 'NEE' });
+  const line = document.querySelector<HTMLButtonElement>('[data-overview-problems] button')!;
+  const { act } = await import('react');
+  await act(async () => line.click());
+  const ringed = document.querySelector<HTMLElement>('.verdict-ring')!;
+  expect(ringed.getAttribute('data-metric')).toBe('netDebtToEbitda');
+  const count = document.querySelector<HTMLElement>('[data-card="section.balance"] [data-section-verdicts]');
+  expect(count?.getAttribute('data-section-verdicts')).toBe('weak');
+});
