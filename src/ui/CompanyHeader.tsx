@@ -14,6 +14,10 @@ import { BAR } from './bar';
 import { IndustryChip } from './IndustryChip';
 import { monthDay, readTime, stamp } from './format';
 import { StocksLink } from './StocksLink';
+import type { Scorecard } from '../app/scorecard';
+import { goToOverview } from './goToMetric';
+import { VerdictGlyph } from './VerdictMark';
+import { problemAreas, scorecardHeadline } from './verdict-words';
 
 export const CompanyHeader = ({
   company,
@@ -24,6 +28,7 @@ export const CompanyHeader = ({
   filingsUrl,
   lang,
   onCompare,
+  scorecard,
 }: {
   company: Company;
   /** the industry whose statements are shown (app/industry.ts); none in Compare */
@@ -39,6 +44,8 @@ export const CompanyHeader = ({
   lang: 'en' | 'ru';
   /** opens Compare mode with this company (U24) */
   onCompare?: () => void;
+  /** the company verdict (app/scorecard.ts): a chip after the ticker that goes to the Overview; none in Compare */
+  scorecard?: Scorecard;
 }) => {
   const source = company.source;
   // As of = when we fetched the facts from SEC, in the visitor's time like accounts; the tooltip adds the exact UTC time
@@ -55,6 +62,10 @@ export const CompanyHeader = ({
           {company.title}
         </h2>
         <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">{company.ticker}</span>
+        {scorecard && scorecard.verdict !== 'none' && (
+          <Chip name={<VerdictGlyph verdict={scorecard.verdict} word />} value={problemAreas(scorecard)} onClick={() => goToOverview()}
+            title={`${scorecardHeadline(scorecard)}\n${t('Business quality from the filings, not the price; not investment advice')}`} data="verdict" />
+        )}
       </span>
       {/* from xl up the row never wraps: a long industry name ends with … first (Chip clip) */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">

@@ -2,6 +2,7 @@
 // The words of a verdict (app/verdict.ts): its name, one line of reason with its numbers, and the basis it was judged
 // on; the tooltip of the glyph and the tail of a chart's accessible name. EN and RU through t()
 import { t } from '../app/i18n';
+import type { Area, AreaScore, Scorecard } from '../app/scorecard';
 import type { Verdict, VerdictResult } from '../app/verdict';
 import { days, percent, ratio } from './format';
 
@@ -69,4 +70,36 @@ export function verdictBasis(r: VerdictResult): string {
 /** the tooltip of a glyph: the verdict and its reason, then the basis */
 export function verdictTip(r: VerdictResult, unit: string): string {
   return [`${verdictWord(r.verdict)}: ${verdictReason(r, unit)}`, verdictBasis(r)].filter(Boolean).join('\n');
+}
+
+/** the name of an area of the company verdict (app/scorecard.ts) */
+export const areaName = (a: Area): string =>
+  a === 'growth' ? t('Growth') : a === 'profitability' ? t('Profitability') : a === 'cash' ? t('Cash flow') : a === 'balance' ? t('Balance sheet') : t('Shareholders');
+
+/** the first sentence of the Overview: the strong, so-so and weak areas, each named once */
+export function scorecardHeadline(sc: Scorecard): string {
+  const named = (v: Verdict) => sc.areas.filter((a) => a.verdict === v).map((a) => areaName(a.area)).join(', ');
+  return [
+    named('good') && t('Strong: {areas}.', { areas: named('good') }),
+    named('soso') && t('So-so: {areas}.', { areas: named('soso') }),
+    named('weak') && t('Weak: {areas}.', { areas: named('weak') }),
+  ].filter(Boolean).join(' ');
+}
+
+/** the problem areas as the company chip names them: two at most, then +N */
+export function problemAreas(sc: Scorecard): string {
+  const names = sc.problems.map((a) => areaName(a.area));
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+}
+
+/** when a verdict was judged, short: (TTM 2026 Q3) or (FY 2025); the numbers of a reason are of that period, so an annual
+ * chart may end on another value */
+export function basisShort(r: VerdictResult): string {
+  if (!r.basis) return '';
+  return r.basis.kind === 'ttm' ? t('(TTM {label})', { label: r.basis.label }) : t('(FY {label})', { label: r.basis.label });
+}
+
+/** a problem line: the area, its worst row and why, and when (`label` and `unit` of that row) */
+export function problemLine(a: AreaScore, label: string, unit: string): string {
+  return a.worst ? [`${areaName(a.area)}: ${label} - ${verdictReason(a.worst.result, unit)}`, basisShort(a.worst.result)].filter(Boolean).join(' ') : areaName(a.area);
 }

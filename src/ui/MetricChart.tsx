@@ -48,7 +48,7 @@ type Color = LineColor;
 /** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
 type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean; verdict?: VerdictResult };
 
-export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark, verdict }: {
+export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark, verdict, metricKey }: {
   data: Point[];
   /** the points are the TTM line of Q mode: a smooth line, TTM in its tip */
   ttm?: boolean;
@@ -58,6 +58,8 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
   mark?: React.ReactNode;
   /** the verdict of the metric (app/verdict.ts): its glyph in the head, its word in the big view */
   verdict?: VerdictResult;
+  /** the row's key, for a jump from the Overview (ui/goToMetric.ts) */
+  metricKey?: string;
   color: Color;
   unit: string;
   label: string;
@@ -99,7 +101,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
   const line: Line = { valid, unit, currency: source?.currency, color, label, ttm, verdict };
   const W = Math.max(200, Math.floor(width));
   return (
-    <div ref={box} className={`rounded-lg p-3 border ${BOX}`} data-chart={label}>
+    <div ref={box} className={`rounded-lg p-3 border ${BOX}`} data-chart={label} data-metric={metricKey}>
       {/* the name on the left, the latest value and its change against a year before on the right (U22), ⤢ at the far
           right of the title's line; when the name and the value do not fit on one line the value goes below it */}
       <div className="mb-1 flex items-start gap-2" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>

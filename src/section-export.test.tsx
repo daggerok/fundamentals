@@ -75,7 +75,7 @@ const parse = (csv: string) => csv.trimEnd().split('\n').map((line) => (line.mat
 test('every section card has the Export icon with the word in its tooltip; the clipboard gets its table tab-separated, one line per period, one column per row', async () => {
   const { until } = await kit();
   await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."]'));
   cards.forEach((c) => {
     const button = c.querySelector<HTMLElement>('[data-menu] [aria-haspopup="menu"]')!;
     // an icon, no text: the word is the tooltip and the name a screen reader says (owner 2026-12-04)

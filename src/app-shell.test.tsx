@@ -250,7 +250,7 @@ test('one screen tall: the navbar, a scrolling middle with the content and the f
   expect(shell.className).toContain('h-dvh');
   const scroll = shell.querySelector('[data-scroll]')!;
   expect(scroll.className).toContain('overflow-y-auto');
-  expect(scroll.querySelectorAll('[data-card] h2').length).toBe(4);
+  expect(scroll.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
   expect(scroll.contains(navbar())).toBe(false);
   // the footer is the last part of the shell, outside the scrolling middle, its height the gutter (16 px, 24 px from lg)
   const footer = shell.lastElementChild!;

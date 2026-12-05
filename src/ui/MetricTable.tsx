@@ -178,7 +178,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
         </thead>
         <tbody>
           {metrics.map((m) => (
-            <tr key={m.key} className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-700/20">
+            <tr key={m.key} data-metric={m.key} className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-700/20">
               <th
                 scope="row"
                 className={`text-left px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}

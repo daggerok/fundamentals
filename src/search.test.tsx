@@ -38,7 +38,7 @@ const cachedTicker = () => JSON.parse(memory.get('last') || 'null')?.company?.ti
 
 const banner = () => document.querySelector('[role="alert"]');
 const retryButton = () => Array.from(banner()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Retry') ?? null;
-const sectionTitles = () => Array.from(document.querySelectorAll('[data-card] h2')).map((h) => h.textContent);
+const sectionTitles = () => Array.from(document.querySelectorAll('[data-card^="section."] h2')).map((h) => h.textContent);
 const count = (calls: string[], end: string) => calls.filter((u) => u.endsWith(end)).length;
 
 test('a company that fails to load leaves the loaded one on screen and saved; Retry asks for the failed one again', async () => {

@@ -14,7 +14,7 @@ export const Chip = ({
   onClick,
   clip,
 }: {
-  name: string;
+  name: React.ReactNode;
   value: string;
   /** opens in a new tab (sec.gov) */
   href?: string;
@@ -28,7 +28,7 @@ export const Chip = ({
 }) => {
   const box = `inline-flex items-baseline gap-1 rounded-md border px-2 py-0.5 text-xs leading-5 whitespace-nowrap bg-slate-100 border-slate-200 dark:bg-slate-800 dark:border-slate-700${clip ? ' max-w-full min-w-0' : ''}`;
   const label = <span className="text-slate-500 dark:text-slate-400">{name}</span>;
-  const text = <span className={`num font-semibold text-slate-800 dark:text-slate-100${clip ? ' truncate min-w-0' : ''}`}>{value}</span>;
+  const text = value && <span className={`num font-semibold text-slate-800 dark:text-slate-100${clip ? ' truncate min-w-0' : ''}`}>{value}</span>;
   if (onClick)
     return (
       <button type="button" onClick={onClick} title={title} className={`${box} cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 keys-focus:border-[var(--brand-ring)]`} data-chip={data}>
