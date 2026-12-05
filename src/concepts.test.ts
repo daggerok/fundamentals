@@ -166,11 +166,11 @@ describe('one kind of EPS per row (F12)', () => {
     expect(new Set(aapl.epsBasic.map((row) => row._concept))).toEqual(new Set(['EarningsPerShareBasic']));
   });
 
-  test('PAGS: FY2019 has only diluted EPS, the basic row stays empty there instead of mixing kinds', () => {
+  test('PAGS: FY2019 basic comes from the proven continuing-operations basic alias, never from diluted', () => {
     const pags = rows('PAGS');
     if (!pags) return;
     expect(at(pags.epsDiluted, '2019-12-31').val).toBe(4.1475);
-    expect(at(pags.epsBasic, '2019-12-31')).toBeUndefined();
+    expect(at(pags.epsBasic, '2019-12-31')).toMatchObject({ val: 4.1613, _concept: 'BasicEarningsLossPerShareFromContinuingOperations' });
     expect(at(pags.epsBasic, '2021-12-31').val).toBe(3.5303);
     for (const list of [pags.epsDiluted, pags.epsBasic]) {
       expect(new Set(list.map((row) => row._concept.includes('Diluted'))).size).toBe(1);
@@ -607,5 +607,126 @@ describe('alias candidates in the cache do not move a filing (concept gaps plan,
     if (!main) return;
     expect(at(main.equity, '2019-12-31')).toBeUndefined();
     expect(at(main.equity, '2020-12-31')?.val).toBe(1514767000);
+  });
+});
+
+describe('gaps filled from aliases (concept gaps plan)', () => {
+  const view = (list: any[] | undefined, key: string) => {
+    const row = at(list, key);
+    return row ? [row.val, row._concept] : undefined;
+  };
+  const AS_TAG = 'RegulatedAndUnregulatedOperatingRevenue';
+
+  test('NEE revenue has a value in every year 2007-2025', () => {
+    const nee = rows('NEE');
+    if (!nee) return;
+    const expected: Array<[string, number, string]> = [
+      ['2007', 15263000000, 'Revenues'],
+      ['2008', 16410000000, 'Revenues'],
+      ['2009', 15643000000, 'Revenues'],
+      ['2010', 15317000000, 'Revenues'],
+      ['2011', 15341000000, 'Revenues'],
+      ['2012', 14256000000, 'Revenues'],
+      ['2013', 15136000000, AS_TAG],
+      ['2014', 17021000000, AS_TAG],
+      ['2015', 17486000000, AS_TAG],
+      ['2016', 16138000000, AS_TAG],
+      ['2017', 17173000000, AS_TAG],
+      ['2018', 16727000000, AS_TAG],
+      ['2019', 19204000000, AS_TAG],
+      ['2020', 17997000000, AS_TAG],
+      ['2021', 17069000000, AS_TAG],
+      ['2022', 20956000000, AS_TAG],
+      ['2023', 28114000000, AS_TAG],
+      ['2024', 24753000000, AS_TAG],
+      ['2025', 27412000000, AS_TAG],
+    ];
+    expect(nee.revenue.map((row) => [row._periodKey, row.val, row._concept]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual(
+      expected.map(([year, val, concept]) => [`${year}-12-31`, val, concept]),
+    );
+  });
+
+  test('O: RealEstateRevenueNet 2012-2015 between Revenues and the contract tag', () => {
+    const o = rows('O');
+    if (!o) return;
+    expect(view(o.revenue, '2011-12-31')).toEqual([421059000, 'Revenues']);
+    expect(view(o.revenue, '2012-12-31')).toEqual([484581000, 'RealEstateRevenueNet']);
+    expect(view(o.revenue, '2013-12-31')).toEqual([780209000, 'RealEstateRevenueNet']);
+    expect(view(o.revenue, '2014-12-31')).toEqual([933505000, 'RealEstateRevenueNet']);
+    expect(view(o.revenue, '2015-12-31')).toEqual([1023285000, 'RealEstateRevenueNet']);
+    expect(view(o.revenue, '2016-12-31')).toEqual([1103172000, 'RevenueFromContractWithCustomerExcludingAssessedTax']);
+  });
+
+  test('AEM: RevenueMineralSales 2010-2013, the newer years keep their total', () => {
+    const aem = rows('AEM');
+    if (!aem) return;
+    expect(view(aem.revenue, '2009-12-31')).toEqual([640076000, 'Revenues']);
+    expect(view(aem.revenue, '2010-12-31')).toEqual([1422521000, 'RevenueMineralSales']);
+    expect(view(aem.revenue, '2011-12-31')).toEqual([1821799000, 'RevenueMineralSales']);
+    expect(view(aem.revenue, '2012-12-31')).toEqual([1917714000, 'RevenueMineralSales']);
+    expect(view(aem.revenue, '2013-12-31')).toEqual([1638406000, 'RevenueMineralSales']);
+    expect(view(aem.revenue, '2016-12-31')).toEqual([2138232000, 'Revenue']);
+    expect(at(aem.revenue, '2025-12-31')._concept).toBe('Revenue');
+  });
+
+  test('IFRS filers: RevenueFromContractsWithCustomers after the old tag', () => {
+    const tte = rows('TTE');
+    const fnv = rows('FNV');
+    const kgc = rows('KGC');
+    const au = rows('AU');
+    const team = rows('TEAM');
+    if (!tte || !fnv || !kgc || !au || !team) return;
+    const tag = 'RevenueFromContractsWithCustomers';
+    expect(view(tte.revenue, '2017-12-31')).toEqual([149099000000, 'Revenue']);
+    expect(view(tte.revenue, '2018-12-31')).toEqual([209363000000, tag]);
+    expect(view(tte.revenue, '2025-12-31')).toEqual([201196000000, tag]);
+    expect(view(fnv.revenue, '2017-12-31')).toEqual([675000000, 'Revenue']);
+    expect(view(fnv.revenue, '2018-12-31')).toEqual([653200000, tag]);
+    expect(view(fnv.revenue, '2025-12-31')).toEqual([1822800000, tag]);
+    expect(view(kgc.revenue, '2017-12-31')).toEqual([3303000000, tag]);
+    expect(view(kgc.revenue, '2025-12-31')).toEqual([7051100000, tag]);
+    expect(view(au.revenue, '2021-12-31')).toEqual([4029000000, tag]);
+    expect(view(au.revenue, '2025-12-31')).toEqual([9893000000, tag]);
+    expect(view(team.revenue, '2018-06-30')).toEqual([873950000, 'Revenue']);
+    expect(view(team.revenue, '2019-06-30')).toEqual([1210127000, tag]);
+    expect(view(team.revenue, '2020-06-30')).toEqual([1614173000, tag]);
+    expect(view(team.revenue, '2021-06-30')).toEqual([2089132000, 'RevenueFromContractWithCustomerExcludingAssessedTax']);
+  });
+
+  test('MC: InvestmentBankingRevenue only for its own ticker; MAIN: total investment income', () => {
+    const mc = rows('MC');
+    const mcNoTicker = rows('MC', 'Y', false);
+    const main = rows('MAIN');
+    if (!mc || !mcNoTicker || !main) return;
+    expect(view(mc.revenue, '2012-12-31')).toEqual([385871000, 'InvestmentBankingRevenue']);
+    expect(view(mc.revenue, '2025-12-31')).toEqual([1516796000, 'InvestmentBankingRevenue']);
+    expect(mcNoTicker.revenue).toEqual([]);
+    expect(view(main.revenue, '2020-12-31')).toEqual([222614000, 'GrossInvestmentIncomeOperating']);
+    expect(view(main.revenue, '2025-12-31')).toEqual([566391000, 'GrossInvestmentIncomeOperating']);
+  });
+
+  test('proven aliases of other rows: PG cash, SYY cost of revenue, GOLD net income', () => {
+    const pg = rows('PG');
+    const syy = rows('SYY');
+    const gold = rows('GOLD');
+    if (!pg || !syy || !gold) return;
+    expect(view(pg.cash, '2019-06-30')).toEqual([4239000000, 'CashAndCashEquivalentsAtCarryingValue']);
+    expect(view(pg.cash, '2020-06-30')).toEqual([16181000000, 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents']);
+    const cogs = 'CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization';
+    expect(view(syy.costOfRevenue, '2011-07-02')).toEqual([31928777000, cogs]);
+    expect(view(syy.costOfRevenue, '2016-07-02')).toEqual([41326447000, cogs]);
+    expect(view(syy.costOfRevenue, '2017-07-01')).toEqual([44813632000, 'CostOfRevenue']);
+    expect(at(gold.netIncome, '2016-06-30').val).toBe(9271000);
+    expect(at(gold.netIncome, '2017-06-30').val).toBe(7064000);
+    expect(at(gold.netIncome, '2018-06-30').val).toBe(-3419000);
+  });
+
+  test('unchanged on purpose: GS and RF revenue', () => {
+    const gs = rows('GS');
+    const rf = rows('RF');
+    if (!gs || !rf) return;
+    expect(view(gs.revenue, '2025-12-31')).toEqual([58283000000, 'RevenuesNetOfInterestExpense']);
+    expect(gs.revenue.every((row) => row._periodKey >= '2011')).toBe(true);
+    expect(view(rf.revenue, '2025-12-31')).toEqual([7526000000, 'InterestIncomeExpenseNet + NoninterestIncome']);
   });
 });

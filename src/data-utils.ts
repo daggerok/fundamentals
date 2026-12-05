@@ -813,6 +813,89 @@ export function extractMetric(
   return Array.from(byPeriod.values());
 }
 
+/** The filing forms the static cache keeps (KEEP_FORMS of scripts/fundamentals-data.py); an /A amendment counts as its form. */
+export const KEPT_FORMS = ['10-K', '10-Q', '20-F', '40-F', '6-K'];
+const isKeptForm = (row: any) => KEPT_FORMS.includes(baseForm(row?.form));
+
+/** A proven alias repeats the row's value in at least this many distinct period ends (ALIAS_MIN_PERIODS of the fetcher). */
+export const ALIAS_MIN_PERIODS = 3;
+
+const aliasCache = new WeakMap<object, Map<string, string[]>>();
+
+/**
+ * Concepts the company's own filings prove to be the line of `base`: a filer that moves a line to another tag repeats
+ * the old numbers under the new one (NEE: RegulatedAndUnregulatedOperatingRevenue = Revenues in 2009-2012, then alone).
+ * A candidate (any concept not in `exclude`) is proven when a fact of it has exactly the same nonzero value as a fact of
+ * a base concept for the same unit, start and end in at least ALIAS_MIN_PERIODS distinct period ends, and no filing tags
+ * both for one period with different values (then it is another line: O's rental revenue next to total revenue). Values
+ * of different filings may differ (restated comparatives). Exact equality: a sub-line can sit within 0.5% of the total.
+ * Most agreeing period ends first, then by name. `exclude` is the same set for every call (KEPT_CONCEPTS).
+ */
+export function provenAliases(facts: any, base: string[], exclude: ReadonlySet<string>): string[] {
+  const normalized = normalizeFacts(facts);
+  if (!normalized || typeof normalized !== 'object' || !base.length) return [];
+  const cacheKey = base.join('|');
+  const cached = aliasCache.get(normalized) || new Map<string, string[]>();
+  aliasCache.set(normalized, cached);
+  const hit = cached.get(cacheKey);
+  if (hit) return hit;
+
+  const slotOf = (unit: string, row: any) => `${unit}|${row.start || ''}|${row.end}`;
+  const usable = (row: any) => typeof row?.val === 'number' && !!row.end && isKeptForm(row);
+  const slots = new Map<string, Array<{ val: number; filing: string }>>();
+  for (const [, taxonomy] of taxonomyEntries(facts)) {
+    for (const concept of base) {
+      for (const [unit, rows] of Object.entries(taxonomy?.[concept]?.units || {})) {
+        if (!Array.isArray(rows)) continue;
+        for (const row of rows) {
+          if (!usable(row)) continue;
+          const slot = slotOf(unit, row);
+          slots.set(slot, [...(slots.get(slot) || []), { val: row.val, filing: filingId(row) }]);
+        }
+      }
+    }
+  }
+  const stats = new Map<string, { disproved: boolean; ends: Set<string> }>();
+  if (slots.size) {
+    for (const [, taxonomy] of taxonomyEntries(facts)) {
+      for (const [concept, fact] of Object.entries(taxonomy) as Array<[string, any]>) {
+        if (exclude.has(concept)) continue;
+        for (const [unit, rows] of Object.entries(fact?.units || {})) {
+          if (!Array.isArray(rows)) continue;
+          for (const row of rows) {
+            if (!usable(row)) continue;
+            const known = slots.get(slotOf(unit, row));
+            if (!known) continue;
+            const stat = stats.get(concept) || { disproved: false, ends: new Set<string>() };
+            stats.set(concept, stat);
+            const sameFiling = known.filter((other) => other.filing === filingId(row));
+            if (sameFiling.length && !sameFiling.some((other) => other.val === row.val)) stat.disproved = true;
+            if (row.val !== 0 && known.some((other) => other.val === row.val)) stat.ends.add(String(row.end));
+          }
+        }
+      }
+    }
+  }
+  const proven = [...stats]
+    .filter(([, stat]) => !stat.disproved && stat.ends.size >= ALIAS_MIN_PERIODS)
+    .sort((a, b) => b[1].ends.size - a[1].ends.size || a[0].localeCompare(b[0]))
+    .map(([concept]) => concept);
+  cached.set(cacheKey, proven);
+  return proven;
+}
+
+/**
+ * The rows of `first` plus the rows of `fill` for the periods `first` leaves empty or holds a `weak` concept in (a
+ * concept that is used only when nothing else is tagged). A fill row in another currency than `first` is left out.
+ */
+export function fillGaps(first: ExtractedFact[], fill: ExtractedFact[], weak: string[] = []): ExtractedFact[] {
+  const currency = first[0]?._currency;
+  const have = new Set(first.filter((row) => !weak.includes(row._concept)).map((row) => row._periodKey));
+  const added = fill.filter((row) => !have.has(row._periodKey) && (!first.length || row._currency === currency));
+  const taken = new Set(added.map((row) => row._periodKey));
+  return [...first.filter((row) => !taken.has(row._periodKey)), ...added];
+}
+
 /** A 52/53-week year end drifts a few days around the same date: within this many days it is the same year end. */
 const SLOT_DAYS = 20;
 

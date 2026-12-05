@@ -285,6 +285,15 @@ bun run data:fetch
 Writes `data/fundamentals/company_tickers.json` + `data/fundamentals/index.json`.  
 GitHub Action **Update SEC data** runs this by hand (`workflow_dispatch`, no schedule since 2026-11-14) via `astral-sh/setup-uv`.
 
+- Gaps of a row are filled from listed aliases (`FILL_CON`) and from aliases the filings prove: the same number under two tags in 3 periods, never two numbers in one filing
+  (RU: пропуски строки заполняются из списка алиасов `FILL_CON` и из алиасов, которые доказывают сами отчёты: одно число под двумя тегами в 3 периодах, и никогда два числа в одном отчёте)
+- The tooltip of a cell names the concept it comes from
+  (RU: подсказка ячейки называет концепт, из которого взято значение)
+- The cache keeps those candidate concepts next to the ones the app reads by name
+  (RU: кэш хранит эти концепты-кандидаты рядом с теми, что приложение читает по имени)
+- Candidate concepts give values only; a filing's period, year ends and split basis come from the kept concepts
+  (RU: концепты-кандидаты дают только значения; период отчёта, концы лет и база сплита берутся из хранимых концептов)
+
 ---
 
 ## Static CACHE (options-desk pattern)
