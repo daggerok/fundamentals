@@ -30,9 +30,16 @@ html[data-palette='indigo'] { --brand: #4f46e5; --brand-ring: #6366f1; --brand-b
 html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn: #2563eb; --brand-btn-hover: #1d4ed8; --brand-soft: #eff6ff; --brand-ink: #1e3a8a; --brand-line: #bfdbfe; --brand-strong: #1d4ed8; }
 @media screen { html.dark[data-palette='blue'] { --brand: #60a5fa; --brand-soft: #172554; --brand-ink: #dbeafe; --brand-line: #1e40af; --brand-strong: #93c5fd; } }
 
-/* the section colours of the charts (ui/MetricChart.tsx chartColor): a line and its fill per theme; no palette changes them */
+/* the section colours of the charts (app/verdict-look.ts sectionColor, Settings: chart colour by section): a line and its fill per theme; no palette changes them */
 :root { --chart-emerald: #059669; --chart-emerald-fill: rgba(5,150,105,.12); --chart-blue: #2563eb; --chart-blue-fill: rgba(37,99,235,.12); --chart-purple: #7c3aed; --chart-purple-fill: rgba(124,58,237,.12); --chart-amber: #d97706; --chart-amber-fill: rgba(217,119,6,.12); }
 @media screen { :root.dark { --chart-emerald: #34d399; --chart-emerald-fill: rgba(52,211,153,.15); --chart-blue: #60a5fa; --chart-blue-fill: rgba(96,165,250,.15); --chart-purple: #c084fc; --chart-purple-fill: rgba(192,132,252,.15); --chart-amber: #fbbf24; --chart-amber-fill: rgba(251,191,36,.15); } }
+
+/* the verdict colours of the charts (app/verdict-look.ts, owner 2026-12-04: good in the colour of the theme, so-so yellow,
+   weak red): good is the palette's brand, the others are fixed and the same as accounts --warn and --loss; ink is the
+   colour of a number or a glyph (the amber line passes 3:1 as a line, its text needs the darker ink for 4.5:1); no verdict
+   is slate, so a row without a rule never looks good */
+:root { --verdict-good: var(--brand); --verdict-good-fill: color-mix(in srgb, var(--brand) 12%, transparent); --verdict-soso: #d97706; --verdict-soso-ink: #b45309; --verdict-soso-fill: rgba(217,119,6,.12); --verdict-weak: #dc2626; --verdict-weak-fill: rgba(220,38,38,.12); --verdict-none: #64748b; --verdict-none-fill: rgba(100,116,139,.12); }
+@media screen { :root.dark { --verdict-good-fill: color-mix(in srgb, var(--brand) 15%, transparent); --verdict-soso: #fbbf24; --verdict-soso-ink: #fbbf24; --verdict-soso-fill: rgba(251,191,36,.15); --verdict-weak: #f87171; --verdict-weak-fill: rgba(248,113,113,.15); --verdict-none: #94a3b8; --verdict-none-fill: rgba(148,163,184,.15); } }
 
 /* toolbar icon buttons and slide-down panels, copied from accounts src/viewer/index.css (pattern slide-down-panels): the
    same look as daggerok/accounts, twitter and youtube */

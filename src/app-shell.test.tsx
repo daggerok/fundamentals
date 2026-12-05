@@ -280,7 +280,7 @@ test('Settings in two folding sections: a folded one stays folded after a reload
   expect(section('data').getAttribute('data-open')).toBe('no');
   expect(section('preferences').getAttribute('data-open')).toBe('yes');
   // the period and the view are the navbar's, the resets are in the panel's head
-  expect(panelOf('settings-wrap').querySelector('[data-pills], [data-toggle="C"], [data-toggle="T"]')).toBeNull();
+  expect(panelOf('settings-wrap').querySelector('[role="radiogroup"][aria-label="Period"], [data-toggle="C"], [data-toggle="T"]')).toBeNull();
   expect(panelOf('settings-wrap').querySelector('.panel-head [data-resets]')).not.toBeNull();
 });
 

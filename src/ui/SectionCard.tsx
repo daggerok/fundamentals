@@ -16,6 +16,7 @@ import { hasValues, type Processed } from '../app/process';
 import { emptyReason, splitByData } from '../app/section-data';
 import type { SectionDef } from '../app/statements';
 import { Card } from './Card';
+import type { VerdictResult } from '../app/verdict';
 import { ChartGrid, type ProcIn } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
@@ -29,9 +30,9 @@ let draws = 0;
 /** how many times a section card was drawn: the render test proves a keystroke in the search draws none (U35) */
 export const sectionCardDraws = (): number => draws;
 
-type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; quarterly: boolean; procIn: ProcIn; ticker: string; lang: Lang };
+type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; interim: boolean; quarterly: boolean; procIn: ProcIn; verdictFor: (key: string) => VerdictResult; ticker: string; lang: Lang };
 
-export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, quarterly, procIn, ticker }: Props) {
+export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, quarterly, procIn, verdictFor, ticker }: Props) {
   draws += 1;
   const { metricSeries, computedSeries, metricSource, computedSource } = pd;
   const { shown, missing } = splitByData<ShownMetric>(
@@ -45,6 +46,8 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
       label: rowLabel(m.key, m.label, mode),
       // the formula of the row (F15)
       tip: rowTip(m.key, mode),
+      // good, so-so or weak, the same in every period (app/verdict.ts)
+      verdict: verdictFor(m.key),
     })),
     (m) => hasValues(m.series),
   );

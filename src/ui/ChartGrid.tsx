@@ -8,11 +8,12 @@ import * as React from 'react';
 import { effective, hasOverride } from '../app/overrides';
 import { hasOwnTtm, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
 import type { Mode } from '../app/prefs';
-import { chartPeriods, setChartPeriod } from '../app/prefs';
+import { chartColourBy, chartPeriods, setChartPeriod } from '../app/prefs';
 import { hasValues, type Processed } from '../app/process';
 import { chartLine } from '../app/quarters';
 import { rowLabel, rowTip, type ShownMetric } from './rows';
-import { chartColor, MetricChart } from './MetricChart';
+import { lineColor } from '../app/verdict-look';
+import { MetricChart } from './MetricChart';
 import { metricTitle } from './format';
 import { OwnChoiceMark } from './OwnChoiceMark';
 import { PeriodPills, periodWord } from './PeriodPills';
@@ -36,7 +37,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
   procIn: ProcIn;
 }) {
   const { ref, chartWidth } = useGridColumn();
-  const clr = chartColor(color);
+  const by = useStore(chartColourBy);
   const { line, overrides } = useStore(chartPeriods);
   const page = periodOf(mode, line);
   return (
@@ -67,7 +68,8 @@ export function ChartGrid({ metrics, mode, color, avail, procIn }: {
             ttm={ttm}
             zoomTools={<PeriodPills value={p} onChange={(v) => setChartPeriod(m.key, v, pageHere)} offOf={(v) => periodOff(v, scope)} scope="chart" />}
             mark={p !== pageHere ? <OwnChoiceMark text={periodWord(p)} /> : undefined}
-            color={clr}
+            color={lineColor(m.verdict?.verdict, by, color)}
+            verdict={m.verdict}
             unit={m.unit}
             label={metricTitle(label, m.unit, d.source)}
             tip={pm === mode ? m.tip : rowTip(m.key, pm)}

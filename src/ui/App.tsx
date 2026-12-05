@@ -18,6 +18,7 @@ import {
   saveKey,
   savePrefs,
   textScale,
+  chartColourBy,
   chartPeriods,
   setPagePeriod,
   type DataSource,
@@ -26,6 +27,7 @@ import {
 } from '../app/prefs';
 import { hasQuarterlyReports, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
 import { proc, type Processed } from '../app/process';
+import { verdictOf, type VerdictResult } from '../app/verdict';
 import { fiscalYearEnd, newestFiling } from '../app/provenance';
 import { TTM_KEY } from '../app/quarters';
 import {
@@ -166,6 +168,7 @@ export function App() {
     textScale.set(prefs.scale);
     applyTextScale(prefs.scale);
     chartPeriods.set({ line: prefs.qLine, overrides: prefs.periodOverrides });
+    chartColourBy.set(prefs.colourBy);
   }, [prefs]);
   // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
   const scrollBox = useRef<HTMLElement>(null);
@@ -180,16 +183,21 @@ export function App() {
     [factsCache, mode, preferUsd, company?.ticker, company?.sic],
   );
   const pd = processed?.value ?? null;
-  // the company in the other modes, for a chart's own period (owner 2026-12-04: Annual in the big view of a chart on a
-  // quarterly page, ui/ChartGrid.tsx): each mode derived once, when a chart first asks; null when it throws
-  const procIn = useMemo(() => {
+  // the company in every mode, each derived once per facts: the page's mode is `processed` above, the others when a
+  // chart's own period (owner 2026-12-04: Annual in the big view of a chart on a quarterly page, ui/ChartGrid.tsx) or a
+  // verdict (annual and quarterly, app/verdict.ts) first asks; null when it throws
+  const modes = useMemo(() => {
     const done = new Map<Mode, Processed | null>();
-    return (m: Mode): Processed | null => {
-      if (m === mode) return pd;
+    const get = (m: Mode): Processed | null => {
       if (!done.has(m)) done.set(m, factsCache ? attempt(() => proc(normalizeFacts(factsCache), m, preferUsd, company?.ticker, company?.sic)).value ?? null : null);
       return done.get(m)!;
     };
-  }, [pd, factsCache, mode, preferUsd, company?.ticker, company?.sic]);
+    return { done, get };
+  }, [factsCache, preferUsd, company?.ticker, company?.sic]);
+  const procIn = useMemo(() => {
+    if (pd) modes.done.set(mode, pd);
+    return (m: Mode): Processed | null => (m === mode ? pd : modes.get(m));
+  }, [pd, mode, modes]);
   /** the dashboard threw while it drew: the red notice of ui/ErrorBoundary.tsx stands in its place */
   const [drawFailed, setDrawFailed] = useState(false);
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
@@ -244,7 +252,7 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: chartPeriods.get().line, periodOverrides: chartPeriods.get().overrides });
+    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: chartPeriods.get().line, periodOverrides: chartPeriods.get().overrides, colourBy: chartColourBy.get() });
   }, [ticker, mode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
@@ -564,6 +572,15 @@ export function App() {
   const interim = hasInterimReports(reporting?.availableForms);
   /** Quarters and TTM need 10-Q reports: a 6-K filer has none */
   const quarterly = hasQuarterlyReports(reporting?.availableForms);
+  // the verdict of each row (good, so-so, weak), the same in every period: worked out once per company and row, on its
+  // fiscal years and, with 10-Q reports, its quarters (app/verdict.ts)
+  const verdictFor = useMemo(() => {
+    const done = new Map<string, VerdictResult>();
+    return (key: string): VerdictResult => {
+      if (!done.has(key)) done.set(key, verdictOf(key, { annual: modes.get('Y'), quarterly: quarterly ? modes.get('Q') : null }));
+      return done.get(key)!;
+    };
+  }, [modes, quarterly]);
   // the period switch of the navbar (app/period.ts): the page's mode with the line of its quarterly charts; TTM applies
   // only to the charts of one company, elsewhere it shows as Quarters, switched off with the reason
   const { line } = useStore(chartPeriods);
@@ -768,7 +785,7 @@ export function App() {
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
+            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
               onCompare={() => setCompare([company.ticker ?? ticker])} />
           </ErrorBoundary>
         )}

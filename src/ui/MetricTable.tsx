@@ -24,6 +24,7 @@ import { tableFit } from '../app/table-fit';
 import { formatValue, rowUnit } from './format';
 import type { ShownMetric } from './rows';
 import { TableBox } from './TableBox';
+import { VerdictMark } from './VerdictMark';
 import { derivedText, notMeaningfulText, revenueWarnText } from './words';
 
 // the sizes follow the text size of Settings through --scale (app/prefs.ts applyTextScale)
@@ -192,6 +193,8 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
                 {rowUnit(m.unit, m.source?.currency, headCurrency) && (
                   <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
                 )}
+                {/* the verdict's glyph after the name; the numbers stay uncoloured (red there would read as a minus) */}
+                {m.verdict && m.verdict.verdict !== 'none' && <span className="ml-1.5"><VerdictMark result={m.verdict} unit={m.unit} /></span>}
               </th>
               {m.series.map((d, j) => (
                 <td
