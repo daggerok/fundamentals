@@ -260,6 +260,8 @@ A company header above the sections names the company, ticker, CIK, fiscal year 
 
 Распределение по всем компаниям кэша: [docs/verdict-distribution.md](docs/verdict-distribution.md) (`bun run verdicts:report`). Правила: `src/app/verdict-rules.ts`, `src/app/verdict.ts`, `src/app/scorecard.ts`
 
+Отчёт о пропусках данных по всему кэшу: [docs/data-gaps.md](docs/data-gaps.md) (`bun run gaps:report`; workflow Update SEC data обновляет его вместе с данными). / Data gaps over the whole cache: docs/data-gaps.md (`bun run gaps:report`); the Update SEC data workflow refreshes it with the data.
+
 ---
 
 ## Data pre-fetch (Python / uv)

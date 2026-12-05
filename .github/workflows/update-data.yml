@@ -36,12 +36,22 @@ jobs:
       - name: Prefetch SEC static cache (coverage-first)
         run: TICKERS=$(cat data/All.txt) uv run python scripts/fundamentals-data.py
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install -E
+
+      - name: Data-gaps report
+        run: bun scripts/data-gaps.ts
+
       - name: Commit and push refreshed data
         id: push
         run: |
           git config user.name  "Maksim Kostromin"
           git config user.email "daggerok@gmail.com"
-          git add data/ || true
+          git add data/ docs/data-gaps.md || true
+          git diff --staged -- docs/data-gaps.md >> "$GITHUB_STEP_SUMMARY" || true
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No data changes — nothing to commit."

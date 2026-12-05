@@ -28,6 +28,7 @@
     "data:fetch": "uv run python scripts/fundamentals-data.py",
     "data:fetch:pip": "python scripts/fundamentals-data.py",
     "verdicts:report": "bun scripts/verdict-distribution.ts",
+    "gaps:report": "bun scripts/data-gaps.ts",
     "values:snapshot": "bun scripts/values-snapshot.ts",
     "values:diff": "bun scripts/values-diff.ts"
   },
