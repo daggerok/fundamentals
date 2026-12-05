@@ -173,3 +173,14 @@ test('the industry: the SIC description as a chip, its tooltip says the statemen
   expect(chip('industry')!.title).toContain('Industrial statements: its facts have none of the rows of a bank');
   expect(chip('industry')!.title).not.toContain('\n');
 });
+
+test('the title group wraps on a phone: the verdict and the stars drop below the name, never squeezing it to a letter column', async () => {
+  await open('AAPL');
+  const h2 = document.getElementById('company-title')!;
+  // happy-dom cannot lay out, so the classes that keep the name whole are asserted; the 2xl one-line row stays
+  expect(h2.className).toContain('min-w-0');
+  const group = h2.parentElement!.parentElement!;
+  expect(group.className).toContain('flex-wrap');
+  expect(group.className).toContain('2xl:flex-nowrap');
+  expect(group.className).toContain('2xl:shrink-0');
+});
