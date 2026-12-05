@@ -17,12 +17,12 @@ import { splitByData } from '../app/section-data';
 import type { SectionDef } from '../app/statements';
 import { Card } from './Card';
 import type { VerdictResult } from '../app/verdict';
-import { sectionCount } from '../app/scorecard';
-import { VerdictCount } from './VerdictMark';
+import { starScore } from '../app/scorecard';
+import { Stars } from './Stars';
 import { ChartGrid, type ProcIn } from './ChartGrid';
 import { sectionCurrency } from './format';
 import { MetricTable } from './MetricTable';
-import { shownRow, type ShownMetric } from './rows';
+import { sectionRows, type ShownMetric } from './rows';
 import { SectionExport } from './SectionExport';
 import { emptyText, sectionTitle } from './words';
 
@@ -37,7 +37,7 @@ type Props = { section: SectionDef; pd: Processed; mode: Mode; view: View; inter
 export const SectionCard = memo(function SectionCard({ section, pd, mode, view, interim, quarterly, procIn, verdictFor, ticker }: Props) {
   draws += 1;
   const { shown, missing } = splitByData<ShownMetric>(
-    [...section.metrics.map((m) => shownRow(m, false, pd, mode, verdictFor)), ...(section.computed || []).map((c) => shownRow(c, true, pd, mode, verdictFor))],
+    sectionRows(section, pd, mode, verdictFor),
     (m) => hasValues(m.series),
   );
   const title = sectionTitle(section.titleKey) ?? section.title;
@@ -58,9 +58,10 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
       {t('{cur}, millions').replace('{cur}', headCurrency)}
     </span>
   );
-  // its weak charts (else so-so ones) counted after the title, so a glance down the page finds the problems
-  const count = sectionCount(shown.map((m) => m.verdict?.verdict));
-  const lead = count || unitLead ? <>{count && <VerdictCount count={count} />}{unitLead}</> : null;
+  // its stars and n/all after the title (owner 2026-12-04: "Income Statement **** (4 stars) but ... Balance Sheet **"),
+  // so a glance down the page finds the weak sections
+  const stars = starScore(shown.map((m) => m.verdict?.verdict));
+  const lead = stars || unitLead ? <>{stars && <Stars score={stars} what={title} data="section" />}{unitLead}</> : null;
   // the metrics of the section the company does not report, named once under it (U12)
   const body = (
     <>

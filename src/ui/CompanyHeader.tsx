@@ -16,7 +16,8 @@ import { BAR } from './bar';
 import { IndustryChip } from './IndustryChip';
 import { monthDay, readTime, stamp } from './format';
 import { StocksLink } from './StocksLink';
-import type { Scorecard } from '../app/scorecard';
+import type { Scorecard, StarScore } from '../app/scorecard';
+import { Stars } from './Stars';
 import { VerdictChip } from './VerdictChip';
 
 export const CompanyHeader = ({
@@ -29,6 +30,7 @@ export const CompanyHeader = ({
   lang,
   onCompare,
   scorecard,
+  stars,
   verdictOpen = false,
   onVerdict,
 }: {
@@ -48,6 +50,8 @@ export const CompanyHeader = ({
   onCompare?: () => void;
   /** the company verdict (app/scorecard.ts): a chip after the ticker that opens the verdict panel; none in Compare */
   scorecard?: Scorecard | null;
+  /** the stars of every chart on the page, next to the verdict word (owner 2026-12-04: "for all sections in total") */
+  stars?: StarScore | null;
   verdictOpen?: boolean;
   onVerdict?: () => void;
 }) => {
@@ -71,6 +75,7 @@ export const CompanyHeader = ({
           <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">{company.ticker}</span>
         </span>
         {scorecard && onVerdict && <VerdictChip sc={scorecard} open={verdictOpen} onToggle={onVerdict} />}
+        {scorecard && onVerdict && <Stars score={stars ?? null} what={company.title} data="company" />}
       </span>
       {/* from xl up the row never wraps: a long industry name ends with … first (Chip clip) */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap">

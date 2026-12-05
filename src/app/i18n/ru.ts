@@ -185,6 +185,8 @@ export const RU: Record<string, string> = {
   Areas: 'Области',
   'Weight in the company verdict': 'Вес в оценке компании',
   'Weight in the company verdict: {w}%': 'Вес в оценке компании: {w}%',
+  'All charts': 'Все графики',
+  '{what}: {stars} of 5 stars, {n} of {all} points ({pct}%): {good} strong, {soso} so-so, {weak} weak; a so-so chart counts half': '{what}: {stars} из 5 звёзд, {n} из {all} баллов ({pct}%): сильных {good}, средних {soso}, слабых {weak}; средний график считается за половину',
   'Show on the page': 'Показать на странице',
   'Why: the five areas behind the verdict': 'Почему: пять областей оценки',
   'Weak charts in this section: {n}': 'Слабых графиков в разделе: {n}',

@@ -94,13 +94,23 @@ test('the header chip opens the verdict panel: the verdict on the title line, fi
   expect(chip.getAttribute('aria-expanded')).toBe('true');
   const panel = document.getElementById('verdict-wrap')!;
   expect(panel.hasAttribute('inert')).toBe(false);
-  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-soStrong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-so★★★★18.5/26(71%)Strong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  // the stars of all charts: the same in the header after the chip and in the panel, the sum of the sections' stars
+  // (owner 2026-12-04: "for all sections in total", a so-so chart counts half)
+  const company = document.querySelector<HTMLElement>('[data-company-header] [data-stars="company"]')!;
+  expect(company.textContent).toBe('★★★★18.5/26(71%)');
+  expect(company.getAttribute('aria-label')).toEndWith(': 4 of 5 stars, 18.5 of 26 points (71%): 14 strong, 9 so-so, 3 weak; a so-so chart counts half');
+  const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."] [data-stars="section"]'));
+  const sum = sections.reduce((all, s) => all + Number(s.querySelector('.num')!.textContent!.split('/')[1]), 0);
+  expect(sum).toBe(26);
   const tabs = Array.from(panel.querySelectorAll<HTMLElement>('[role="tab"]'));
   expect(tabs.map((tab) => tab.getAttribute('data-area'))).toEqual(['growth', 'profitability', 'cash', 'balance', 'shareholders']);
   // it opens on the first problem area: the balance sheet, its lead charts together with their reasons
   expect(tabs[3]!.getAttribute('aria-selected')).toBe('true');
   const detail = panel.querySelector<HTMLElement>('[data-area-detail]')!;
   expect(detail.getAttribute('data-area-detail')).toBe('balance');
+  // the area's own stars over its lead rows
+  expect(detail.querySelector('[data-stars="area"]')!.textContent).toBe('★0/1(0%)');
   expect(Array.from(detail.querySelectorAll('[data-area-chart]')).map((c) => c.getAttribute('data-area-chart'))).toEqual(['netDebtToEbitda']);
   // a lead row with no data keeps a tile that says why, so no row of the area goes missing
   expect(detail.querySelector('[data-area-empty="interestCoverage"]')!.textContent).toContain('Interest Coverage');
@@ -126,6 +136,6 @@ test('Show on the page closes the panel and rings the chart of the page; the nav
   const ringed = document.querySelector<HTMLElement>('.verdict-ring')!;
   expect(ringed.getAttribute('data-metric')).toBe('netDebtToEbitda');
   expect(ringed.closest('#verdict-wrap')).toBeNull();
-  const count = document.querySelector<HTMLElement>('[data-card="section.balance"] [data-section-verdicts]');
-  expect(count?.getAttribute('data-section-verdicts')).toBe('weak');
+  const stars = document.querySelector<HTMLElement>('[data-card="section.balance"] [data-stars="section"]');
+  expect(stars?.getAttribute('aria-label')).toBe('🏦 Balance Sheet: 3 of 5 stars, 2.5 of 6 points (42%): 2 strong, 1 so-so, 3 weak; a so-so chart counts half');
 });
