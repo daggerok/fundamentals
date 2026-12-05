@@ -214,15 +214,15 @@ describe('cache: Q4 columns that held one metric or a wrong number before', () =
     expect(q.at('revenue', '2017-12-31')).toMatchObject({ val: 10602e6, _derived: false });
   });
 
-  test('RMBS: a Q4 EPS from Q4 net income over the Q4 weighted shares its 10-K reports', () => {
+  test('RMBS: the 2015 Q4 diluted EPS its 10-K reports (0.11) beats the derived one', () => {
     const facts = load('RMBS');
     const q = table('RMBS');
     if (!facts || !q) return;
     const shares = extractMetric(facts, ['WeightedAverageNumberOfDilutedSharesOutstanding'], 'Q').find((row) => row._periodKey === '2015-12-31');
     const eps = q.at('epsDiluted', '2015-12-31');
-    expect(eps?._derivedFrom?.shares).toBeTruthy();
-    expect(eps!.val).toBeCloseTo(q.at('netIncome', '2015-12-31')!.val / shares!.val, 9);
+    expect(eps).toMatchObject({ _derived: false, _concept: 'EarningsPerShareDilutedUndistributed' });
     expect(eps!.val).toBeCloseTo(0.11, 2);
+    expect(Math.abs(eps!.val - q.at('netIncome', '2015-12-31')!.val / shares!.val)).toBeLessThan(0.005);
   });
 });
 

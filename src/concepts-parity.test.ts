@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { ALIAS_BASE_CONCEPTS, KEPT_CONCEPTS } from './concepts';
+import { ALIAS_MIN_PERIODS, KEPT_FORMS } from './data-utils';
 
 function blockBetween(text: string, start: string, end: string): string {
   const begin = text.indexOf(start) + start.length; // skip the marker itself
@@ -22,5 +23,11 @@ test('ALIAS_BASE_CONCEPTS of the fetcher equals the CON concepts', () => {
 
 test('ALIAS_MIN_PERIODS is the same in the fetcher and the app', () => {
   const py = readFileSync(new URL('../scripts/fundamentals-data.py', import.meta.url), 'utf8');
-  expect(Number(py.match(/^ALIAS_MIN_PERIODS = (\d+)/m)?.[1])).toBe(3);
+  expect(Number(py.match(/^ALIAS_MIN_PERIODS = (\d+)/m)?.[1])).toBe(ALIAS_MIN_PERIODS);
+});
+
+test('KEEP_FORMS of the fetcher equals KEPT_FORMS', () => {
+  const py = readFileSync(new URL('../scripts/fundamentals-data.py', import.meta.url), 'utf8');
+  const line = py.match(/^KEEP_FORMS = frozenset\(\{([^}]*)\}\)/m)?.[1] || '';
+  expect([...line.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...KEPT_FORMS].sort());
 });

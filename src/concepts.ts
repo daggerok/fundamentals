@@ -7,10 +7,12 @@ import {
   type ExtractedFact,
   type ExtractOptions,
   extractMetric,
+  fillGaps,
   impliedShares,
   isQuarterLong,
   type PerShareCount,
   perShareCount,
+  provenAliases,
   type ShareCheck,
   sharesAgree,
   totalDebt,
@@ -392,6 +394,37 @@ export function metricOptions(key: string, ticker?: string | null): ExtractOptio
   };
 }
 
+const KEPT_SET: ReadonlySet<string> = new Set(KEPT_CONCEPTS);
+
+/** The listed fill aliases of a row for a company: FILL_CON, and for revenue the ticker's own (REVENUE_FILL_BY_TICKER). */
+export function listedFill(key: string, ticker?: string | null): string[] {
+  const own = key === 'revenue' ? REVENUE_FILL_BY_TICKER[String(ticker || '').toUpperCase()] || [] : [];
+  return [...(FILL_CON[key] || []), ...own];
+}
+
+/**
+ * A CON row with its gaps filled: first from the listed fill aliases (the newest filing, then its largest listed
+ * value), then from the aliases the company's filings prove (provenAliases). Only a period the row leaves empty or
+ * holds a WEAK_CON concept in gets a value; nothing else changes.
+ */
+export function withAliases(
+  facts: any,
+  key: string,
+  rows: ExtractedFact[],
+  mode: DataMode,
+  preference: CurrencyPreference,
+  ticker?: string | null,
+): ExtractedFact[] {
+  const weak = WEAK_CON[key] || [];
+  const side: ExtractOptions = metricOptions(key, ticker).absolute ? { absolute: true } : {};
+  let out = rows;
+  const listed = listedFill(key, ticker);
+  if (listed.length) out = fillGaps(out, extractMetric(facts, listed, mode, preference, { ...side, maxOf: listed }), weak);
+  const proven = provenAliases(facts, CON[key].filter((concept) => !weak.includes(concept)), KEPT_SET);
+  if (proven.length) out = fillGaps(out, extractMetric(facts, proven, mode, preference, side), weak);
+  return out;
+}
+
 /**
  * Weighted share counts a Q4 EPS divides by, one kind per EPS row like the EPS rows themselves: the
  * cache keeps no basic weighted count of its own, only the one that serves both kinds.
@@ -439,7 +472,8 @@ export function withQ4Eps(eps: ExtractedFact[], netIncome: ExtractedFact[], weig
  * Every dashboard row of one company. Rules on top of the concept order, each a no-op when its
  * part is not tagged: net income attributable to the parent from ProfitLoss minus minority
  * interest, bank revenue from net interest and noninterest income, D&A from depreciation plus
- * amortization, gross profit as revenue minus cost, and in Q mode the Q4 EPS (withQ4Eps).
+ * amortization, gross profit as revenue minus cost, and in Q mode the Q4 EPS (withQ4Eps), and the gaps of every row
+ * filled from listed and proven aliases (withAliases), after the bank revenue and before the gross profit fallback.
  */
 export function extractRows(
   facts: any,
@@ -457,6 +491,7 @@ export function extractRows(
     rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), minority);
   }
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
+  for (const key of Object.keys(CON)) rows[key] = withAliases(facts, key, rows[key], mode, preference, ticker);
   rows.depreciation = withAmortization(rows.depreciation, part('amortization'));
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
   if (mode === 'Q') {

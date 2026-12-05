@@ -1,10 +1,10 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CON, EXTRA_CON, PART_CON } from './concepts';
-import { type DataMode, detectPrimaryCurrency, extractMetric, normalizeFacts } from './data-utils';
+import { CON, EXTRA_CON, KEPT_CONCEPTS, PART_CON } from './concepts';
+import { type DataMode, detectPrimaryCurrency, extractMetric, normalizeFacts, provenAliases } from './data-utils';
 import { withTestDir } from './test-dir';
 
 // The static files are trimmed by scripts/fundamentals-data.py trim_facts (plan 04-4.2).
@@ -72,6 +72,50 @@ describe('trimmed companyfacts show the same dashboard numbers', () => {
     const broken = structuredClone(trimmed);
     delete broken['us-gaap'].NetIncomeLoss;
     expect(dashboardNumbers(broken, 'Y', true, con)).not.toEqual(dashboardNumbers(trimmed, 'Y', true, con));
+  });
+});
+
+describe('alias candidates', () => {
+  test('the fetcher keeps every alias the app proves', () => {
+    const row = (accn: string, filed: string, form: string, start: string, end: string, val: number) => ({ accn, filed, form, start, end, val });
+    const year = (y: number) => [`${y}-01-01`, `${y}-12-31`] as const;
+    const q1 = (y: number) => [`${y}-01-01`, `${y}-03-31`] as const;
+    const full = {
+      'us-gaap': {
+        Revenues: {
+          units: {
+            USD: [
+              row('k10', '2011-02-01', '10-K', ...year(2008), 100),
+              row('k10', '2011-02-01', '10-K', ...year(2009), 110),
+              row('k10', '2011-02-01', '10-K', ...year(2010), 120),
+              row('q10', '2010-05-01', '10-Q', ...q1(2010), 28),
+            ],
+          },
+        },
+        TotalRevenueTest: {
+          units: {
+            USD: [
+              row('k11', '2012-02-01', '10-K', ...year(2009), 110),
+              row('k11', '2012-02-01', '10-K', ...year(2010), 120),
+              row('k11', '2012-02-01', '10-K', ...year(2011), 130),
+              row('q11', '2011-05-01', '10-Q', ...q1(2010), 28),
+              row('q11', '2011-05-01', '10-Q', ...q1(2011), 31),
+            ],
+          },
+        },
+        PartRevenueTest: { units: { USD: [row('k11', '2012-02-01', '10-K', ...year(2009), 110), row('k11', '2012-02-01', '10-K', ...year(2010), 120)] } },
+        UnrelatedTest: { units: { USD: [row('k11', '2012-02-01', '10-K', ...year(2011), 7)] } },
+      },
+    };
+    const exclude = new Set(KEPT_CONCEPTS);
+    const trimmed = withTestDir('alias-trim', (dir) => {
+      const file = `${dir}/facts.json`;
+      writeFileSync(file, JSON.stringify({ facts: full }));
+      return trimWithPython(file);
+    });
+    const fromFull = provenAliases(full, ['Revenues'], exclude);
+    expect(provenAliases(trimmed, ['Revenues'], exclude)).toEqual(fromFull);
+    expect(fromFull).toEqual(['TotalRevenueTest']);
   });
 });
 
