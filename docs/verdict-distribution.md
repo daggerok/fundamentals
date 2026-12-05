@@ -24,7 +24,7 @@ Written by `bun run verdicts:report` (scripts/verdict-distribution.ts) over 269 
 | netIncomeCagr3 | 182 | 28 | 45 | 10 |
 | netIncomeCagr5 | 168 | 27 | 50 | 10 |
 | ebitda | 139 | 50 | 11 | 13 |
-| interestCoverage | 93 | 28 | 15 | 45 |
+| interestCoverage | 94 | 28 | 15 | 44 |
 | ocf | 172 | 68 | 24 | 3 |
 | capex | 0 | 0 | 0 | 219 |
 | depreciation | 0 | 0 | 0 | 234 |
@@ -35,7 +35,7 @@ Written by `bun run verdicts:report` (scripts/verdict-distribution.ts) over 269 
 | fcfMargin | 157 | 42 | 1 | 17 |
 | cashConversion | 195 | 27 | 11 | 3 |
 | fcfAfterSbc | 100 | 55 | 14 | 17 |
-| payoutFcf | 118 | 43 | 16 | 32 |
+| payoutFcf | 118 | 44 | 15 | 32 |
 | assets | 0 | 0 | 0 | 266 |
 | currentAssets | 0 | 0 | 0 | 220 |
 | cash | 0 | 0 | 0 | 261 |
@@ -53,10 +53,10 @@ Written by `bun run verdicts:report` (scripts/verdict-distribution.ts) over 269 
 | roe | 164 | 63 | 15 | 24 |
 | roa | 171 | 66 | 17 | 12 |
 | debtToEquity | 79 | 53 | 18 | 43 |
-| currentRatio | 141 | 58 | 12 | 9 |
+| currentRatio | 142 | 57 | 12 | 9 |
 | netDebt | 91 | 32 | 13 | 56 |
 | netDebtToEbitda | 84 | 32 | 13 | 44 |
-| dso | 98 | 75 | 6 | 14 |
+| dso | 97 | 76 | 6 | 14 |
 | dio | 75 | 36 | 2 | 21 |
 | dpo | 0 | 0 | 0 | 165 |
 | sharesOut | 174 | 47 | 36 | 2 |

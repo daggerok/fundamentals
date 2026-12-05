@@ -570,3 +570,42 @@ describe('values fixed by the refreshed cache (P3-1)', () => {
     expect(at(be.epsBasic, '2018-12-31').val).toBe(-5.14);
   });
 });
+
+describe('alias candidates in the cache do not move a filing (concept gaps plan, amendment 1)', () => {
+  test('HL, M, STT, IDCC quarterly balance sheets keep their column', () => {
+    const hl = rows('HL', 'Q');
+    const m = rows('M', 'Q');
+    const stt = rows('STT', 'Q');
+    const idcc = rows('IDCC', 'Q');
+    if (!hl || !m || !stt || !idcc) return;
+    expect(at(hl.assets, '2013-06-30')?.val).toBe(2272455000);
+    expect(at(hl.assets, '2013-09-30')?.val).toBe(2269012000);
+    expect(at(hl.assets, '2014-06-30')?.val).toBe(2255127000);
+    expect(at(m.assets, '2011-07-30')?.val).toBe(20508000000);
+    expect(at(stt.assets, '2012-03-31')?.val).toBe(187956000000);
+    expect(at(idcc.assets, '2012-03-31')?.val).toBe(932417000);
+  });
+
+  test('IDCC and LQDT cash: an old year end is not opened by a candidate concept', () => {
+    const idcc = rows('IDCC');
+    const lqdt = rows('LQDT');
+    if (!idcc || !lqdt) return;
+    expect(at(idcc.cash, '2010-12-31')?.val).toBe(215451000);
+    expect(at(lqdt.cash, '2011-09-30')?.val).toBe(128984000);
+  });
+
+  test('IDR: the 1-for-14 split basis is not read as 1/14 x 1.25', () => {
+    const idr = rows('IDR');
+    if (!idr) return;
+    const row = at(idr.sharesOut, '2011-12-31');
+    expect(row._splitFactor).toBeCloseTo(0.0714286, 6);
+    expect(row.val).toBeCloseTo(3236134.29, 1);
+  });
+
+  test('MAIN equity before 2020 does not arrive through a side door', () => {
+    const main = rows('MAIN');
+    if (!main) return;
+    expect(at(main.equity, '2019-12-31')).toBeUndefined();
+    expect(at(main.equity, '2020-12-31')?.val).toBe(1514767000);
+  });
+});
