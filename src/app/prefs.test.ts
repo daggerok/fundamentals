@@ -24,7 +24,8 @@ test('junk is cleaned field by field, the good fields stay', () => {
   expect(cleanPrefs({ qLine: 'monthly' }, local).qLine).toBe('TTM');
   // the earlier Quarters | TTM own choices are periods too
   expect(cleanPrefs({ qLineOverrides: { Revenues: 'monthly', Assets: 'Q' } }, local).periodOverrides).toEqual({ Assets: 'Q' });
-  expect(cleanPrefs({ periodOverrides: { Revenues: 'I', Assets: 'quarterly', Cash: 'TTM' } }, local).periodOverrides).toEqual({ Revenues: 'I', Cash: 'TTM' });
+  // an Interim own choice from before Interim went under Quarters is dropped
+  expect(cleanPrefs({ periodOverrides: { Revenues: 'I', Assets: 'quarterly', Cash: 'TTM' } }, local).periodOverrides).toEqual({ Cash: 'TTM' });
   expect(loadPrefs(memory({ [PREFS_KEY]: '{broken' }), local)).toEqual(cleanPrefs({}, local));
   const boom = { getItem: () => { throw new Error('blocked'); } };
   expect(loadPrefs(boom, local).ticker).toBe('AAPL');

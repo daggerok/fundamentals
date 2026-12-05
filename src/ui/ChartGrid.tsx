@@ -53,7 +53,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn, className = CHA
     <div ref={ref} className={className}>
       {metrics.map((m) => {
         // the data of each period of this chart: the page's mode is on hand, the others are derived when asked
-        const dataIn = (p: Period) => (modeOf(p) === mode ? m : metricIn(procIn(modeOf(p)), m.key));
+        const dataIn = (p: Period) => (modeOf(p, avail) === mode ? m : metricIn(procIn(modeOf(p, avail)), m.key));
         const scope: PeriodScope = {
           ...avail,
           chart: {
@@ -67,7 +67,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn, className = CHA
         const own = effective(page, overrides, m.key);
         const p = hasOverride(overrides, m.key) && !periodOff(own, scope) ? shownPeriod(own, scope) : pageHere;
         const d = p === pageHere ? m : { ...m, ...dataIn(p) };
-        const pm = modeOf(p);
+        const pm = modeOf(p, avail);
         const { points, ttm } = chartLine(d.series, d.ttm, pm, p === 'TTM' ? 'TTM' : 'Q');
         const label = pm === mode ? m.label : rowLabel(m.key, m.name ?? m.label, pm);
         const chart = (

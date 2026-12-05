@@ -151,7 +151,7 @@ test('Q charts draw the TTM line by default: smooth, no FY point, the head and t
   const nav = document.querySelector('[data-navbar] [data-period-scope="page"]')!;
   const radios = Array.from(nav.querySelectorAll<HTMLElement>('[role="radio"]'));
   expect(radios.map((r) => [r.textContent, r.getAttribute('aria-checked'), r.tabIndex, (r as HTMLButtonElement).disabled])).toEqual([
-    ['YAnnual', 'false', -1, false], ['QQuarters', 'false', -1, false], ['TTMTTM', 'true', 0, false], ['IInterim', 'false', -1, true],
+    ['YAnnual', 'false', -1, false], ['QQuarters', 'false', -1, false], ['TTMTTM', 'true', 0, false],
   ]);
   await press(radios[1]!);
   expect(revenue().querySelector('[data-ttm-line]')).toBeNull();
@@ -231,13 +231,13 @@ test('on an annual page the big view of a chart draws Quarters or TTM for that c
   await open('AAPL', 'C', 'Y');
   const chart = (name: string) => document.querySelector(`[data-chart="${name}"]`)!;
   const pagePills = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-navbar] [data-period-scope="page"] [role="radio"]'));
-  expect(pagePills().map((b) => b.disabled)).toEqual([false, false, false, true]);
+  expect(pagePills().map((b) => b.disabled)).toEqual([false, false, false]);
   expect(document.querySelector('[data-period-scope="page"]')!.getAttribute('data-period-choice')).toBe('Y');
   // the annual Revenue ends with fiscal 2026
   expect(chart('Revenue').querySelector('[data-chart-latest]')!.textContent).toStartWith('$478.83B');
   await inBigView(chart('Revenue'), async (win) => {
     const pills = Array.from(win.querySelectorAll<HTMLButtonElement>('[data-zoom-tools] [data-period-scope="chart"] [role="radio"]'));
-    expect(pills.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    expect(pills.map((b) => b.disabled)).toEqual([false, false, false]);
     await press(win.querySelector('[data-zoom-tools] [data-period-choice] [data-pill="Q"]'));
     expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toStartWith('$114.48B');
   });
@@ -258,7 +258,7 @@ test('on an annual page the big view of a chart draws Quarters or TTM for that c
   expect(readPrefs()).toMatchObject({ mode: 'Y', periodOverrides: {} });
   await unmount?.();
   await open('AAPL', 'T', 'Q');
-  expect(pagePills().map((b) => b.disabled)).toEqual([false, false, true, true]);
+  expect(pagePills().map((b) => b.disabled)).toEqual([false, false, true]);
   expect(pagePills()[2]!.title).toEndWith(': Only for the charts: the table has its own TTM column');
   // the saved TTM shows as Quarters in the table, what it draws
   expect(document.querySelector('[data-period-scope="page"]')!.getAttribute('data-period-choice')).toBe('Q');

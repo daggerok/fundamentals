@@ -47,6 +47,7 @@ import {
 import { provenanceOf, type Provenance } from './provenance';
 import type { Mode } from './prefs';
 import { ALL_SECTIONS, FLOW_KEYS, TTM_LINE_ROWS } from './statements';
+import { pickInterimKeys } from './interim';
 
 /** the value of a row at a column */
 type Get = (key: string, periodKey: any) => any;
@@ -129,7 +130,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
 
   // Keys are period end dates (`${end}|FY` for annual columns in Q mode, `${end}|${start}` in
   // I mode), so a plain string sort is chronological: a Q4 column comes right before its fiscal year.
-  const periodKeys = [...new Set(allE.map((row) => row._periodKey).filter(Boolean))].sort();
+  const everyKey = [...new Set(allE.map((row) => row._periodKey).filter(Boolean))].sort();
+  // I mode: the columns of one length (three months, else half-years), so a chart never mixes lengths (app/interim.ts)
+  const periodKeys = mode === 'I' ? pickInterimKeys(everyKey) : everyKey;
 
   const labelByKey = periodLabels(allE, mode);
   const rowAt = (key: string, periodKey: any) => ex[key]?.find((row: any) => row._periodKey === periodKey);

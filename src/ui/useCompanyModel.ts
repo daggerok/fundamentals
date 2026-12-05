@@ -8,7 +8,7 @@ import type { Mode } from '../app/prefs';
 import { hasQuarterlyReports, pageMode } from '../app/period';
 import { proc, type Processed } from '../app/process';
 import { fiscalYearEnd, newestFiling } from '../app/provenance';
-import { hasInterimReports } from '../app/section-data';
+import { freshInterim } from '../app/section-data';
 import { verdictOf, type VerdictResult } from '../app/verdict';
 import { normalizeFacts, type ReportingInfo } from '../data-utils';
 
@@ -25,7 +25,7 @@ export type CompanyModel = {
   /** the newest filing, the date of the data in the As of tooltip */
   filing: { filed: string; form: string } | null | undefined;
   reporting: ReportingInfo | null;
-  /** mode I needs 6-K reports (U12) */
+  /** recent 6-K reports: Quarters of a company with no 10-Q (app/section-data.ts freshInterim) */
   interim: boolean;
   /** Quarters and TTM need 10-Q reports: a 6-K filer has none */
   quarterly: boolean;
@@ -42,7 +42,7 @@ export function useCompanyModel(factsCache: any, chosen: Mode, preferUsd: boolea
   );
   // which periods the company reports (the forms are the same in every mode); a mode it has not got draws Annual
   const forms = asked?.value?.reporting.availableForms;
-  const interim = hasInterimReports(forms);
+  const interim = useMemo(() => (factsCache ? attempt(() => freshInterim(normalizeFacts(factsCache))).value ?? false : true), [factsCache]);
   const quarterly = hasQuarterlyReports(forms);
   const mode = pageMode(chosen, { interim, quarterly });
   const processed = useMemo(
