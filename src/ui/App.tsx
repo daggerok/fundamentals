@@ -53,7 +53,8 @@ import { Dashboard } from './Dashboard';
 import { DebugBody } from './DebugPanel';
 import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
-import { LangButton, LogButton, ThemeButton, VerdictNavButton } from './IconButtons';
+import { GuideButton, LangButton, LogButton, ThemeButton, VerdictNavButton } from './IconButtons';
+import { Guide } from './Guide';
 import { defaultArea, scorecard, starScore, type Area } from '../app/scorecard';
 import { pageVerdicts } from './rows';
 import { goToMetric } from './goToMetric';
@@ -119,6 +120,9 @@ export function App() {
   // The open panel (one at a time, like accounts): session UI only, closed after a reload
   const [panel, setPanel] = useState<'settings' | 'debug' | 'verdict' | null>(null);
   const togglePanel = (which: 'settings' | 'debug' | 'verdict') => setPanel((open) => (open === which ? null : which));
+  // the Guide: a modal window over everything (ui/Guide.tsx), not one of the panels
+  const [guideOpen, setGuideOpen] = useState(false);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
   // the phone toolbar: its buttons fold under ☰ (ui/MobileMenu.tsx), the theme button travels between two slots
   const phone = useMedia(PHONE_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -636,7 +640,7 @@ export function App() {
           {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
           <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
           <div className="flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end sm:-ml-[9px]">
-            {/* order (accounts): the log, settings, language, then the theme last on the right */}
+            {/* order (accounts): the log, settings, the Guide, language, then the theme last on the right */}
             <VerdictNavButton verdict={!compare && sc ? sc.verdict : null} open={panel === 'verdict'} onToggle={() => togglePanel('verdict')} />
             <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
             <button
@@ -650,6 +654,7 @@ export function App() {
             >
               ⚙️
             </button>
+            <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
             <LangButton />
             {phone ? <Slot slot={themeAway} /> : themeButton}
           </div>
@@ -660,6 +665,7 @@ export function App() {
       </div>
       {/* the panels slide down OVER the page under the navbar, one open at a time; the navbar's button, ✕ and Escape close
           them, a press on the page does not (owner 2026-12-03) */}
+      <Guide open={guideOpen} onClose={closeGuide} />
       <SlidePanel
         id="settings-wrap"
         open={panel === 'settings'}
