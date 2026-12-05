@@ -64,3 +64,13 @@ export function LangButton() {
     </button>
   );
 }
+
+/** the Guide (ui/Guide.tsx): how the page works and the metric reference, pattern in-app-guide */
+export function GuideButton({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} title={t('Guide and metric reference')} aria-label={t('Guide and metric reference')} aria-haspopup="dialog"
+      aria-expanded={open} className={`tb ${open ? 'on' : ''}`} data-guide-button>
+      📖
+    </button>
+  );
+}

@@ -19,7 +19,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 const focusables = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length > 0);
 
-export function Zoom({ open, title, onClose, children, tools, origin }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null> }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide' }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; /** wide for charts and tables, text for reading (the Guide) */ size?: 'wide' | 'text' }) {
   const [mounted, setMounted] = useState(open);
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -96,9 +96,10 @@ export function Zoom({ open, title, onClose, children, tools, origin }: { open: 
   return createPortal((
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
-      <div ref={panel} className={`card relative flex max-h-full w-full max-w-[min(96vw,100rem)] flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
+      <div ref={panel} className={`card relative flex max-h-full w-full ${size === 'text' ? 'max-w-3xl' : 'max-w-[min(96vw,100rem)]'} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* a text to read (the Guide) scrolls under its head: the title, the search and ✕ stay in view */}
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-white px-6 pb-3 pt-5 dark:border-slate-800 dark:bg-slate-900' : ''}`}>
           <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{title}</h2>
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;
               from sm up they sit before ✕ on one line. `order` places them, the Tab order stays tools then ✕ */}

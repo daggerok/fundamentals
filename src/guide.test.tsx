@@ -1,0 +1,115 @@
+/// <reference types="bun" />
+/// <reference types="node" />
+/// <reference lib="esnext" />
+// The Guide (owner 2026-12-04: "similarly to Stocks or investments we must add a guide for fundamentals"; pattern
+// in-app-guide): 📖 opens a modal window with "How it works" and the metric reference, one search finds in both, ✕, Esc
+// and a press on the dim page close it and the focus goes back to 📖, the words follow the language
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+
+const log = console.log;
+// the window simply appears and goes: happy-dom's animations would be cancelled after the test (ui/Zoom.tsx)
+let animate: unknown;
+beforeAll(() => {
+  GlobalRegistrator.register({ url: 'http://127.0.0.1:1234/' });
+  animate = Element.prototype.animate;
+  (Element.prototype as { animate?: unknown }).animate = undefined;
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  console.log = () => {};
+});
+afterAll(() => {
+  console.log = log;
+  (Element.prototype as { animate?: unknown }).animate = animate;
+  GlobalRegistrator.unregister();
+});
+
+const kit = () => import('./render-app');
+let unmount: (() => Promise<void>) | null = null;
+beforeEach(async () => {
+  const { removeAppKeys, stubFetch } = await kit();
+  removeAppKeys();
+  stubFetch();
+});
+afterEach(async () => {
+  await unmount?.();
+  unmount = null;
+  (await kit()).removeAppKeys();
+});
+
+const open = async () => {
+  const { loadSaved, renderApp, savePrefs } = await kit();
+  savePrefs({ dataSource: 'cache', ticker: 'AAPL', mode: 'Y', view: 'C' });
+  unmount = (await renderApp()).unmount;
+  await loadSaved();
+};
+const button = () => document.querySelector<HTMLButtonElement>('[data-guide-button]')!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Guide"], [role="dialog"][aria-label="Гайд"]');
+const topics = () => Array.from(document.querySelectorAll('[data-guide-topic]')).map((el) => el.getAttribute('data-guide-topic'));
+const metrics = () => Array.from(document.querySelectorAll('[data-guide-metric]')).map((el) => el.getAttribute('data-guide-metric'));
+const search = async (text: string) => {
+  const { act } = await import('react');
+  const input = document.querySelector<HTMLInputElement>('[data-guide-search]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
+test('📖 opens the Guide: the topics, then every metric with its formula and how it is judged', async () => {
+  await open();
+  const { press } = await kit();
+  expect(dialog()).toBeNull();
+  expect(button().getAttribute('aria-expanded')).toBe('false');
+  await press(button());
+  expect(dialog()).not.toBeNull();
+  expect(button().getAttribute('aria-expanded')).toBe('true');
+  expect(topics()).toEqual(['start', 'period', 'view', 'colours', 'stars', 'overview', 'compare', 'industries', 'data', 'stocks', 'settings', 'advice']);
+  expect(metrics().length).toBeGreaterThan(60);
+  const coverage = document.querySelector('[data-guide-metric="interestCoverage"]')!;
+  expect(coverage.textContent).toBe('Interest CoverageOperating income / interest expenseGood from 8.00x, weak below 3.00x; under 1.50x weak at once');
+  expect(document.querySelector('[data-guide-metric="payoutFcf"]')!.textContent).toEndWith('Over the last 3 years: good up to 90.0%, weak past 120.0%');
+  expect(document.querySelector('[data-guide-metric="capex"]')!.textContent).toEndWith('Spending: how much is right depends on the business');
+});
+
+test('one search finds in the topics and the metrics; nothing found says so', async () => {
+  await open();
+  const { press } = await kit();
+  await press(button());
+  await search('ratio LOSS');
+  expect(topics()).toEqual(['industries']);
+  // words are found inside words: FFO's rule names a loss and its formula's "operations" holds "ratio"
+  expect(metrics()).toEqual(['lossRatio', 'ffo']);
+  await search('zzzz');
+  expect(document.querySelector('[data-guide-empty]')!.textContent).toBe('Nothing found');
+  await search('');
+  expect(topics().length).toBe(12);
+});
+
+test('✕, Esc and a press on the dim page close it; the focus goes back to 📖', async () => {
+  await open();
+  const { press, key } = await kit();
+  for (const close of ['x', 'esc', 'backdrop'] as const) {
+    button().focus();
+    await press(button());
+    expect(dialog()).not.toBeNull();
+    if (close === 'x') await press(dialog()!.querySelector('button[aria-label="Close"]'));
+    else if (close === 'esc') await key('Escape', window);
+    else await press(dialog()!.firstElementChild);
+    const { until } = await kit();
+    await until(() => dialog() === null, `closed by ${close}`);
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button());
+  }
+});
+
+test('the Guide speaks Russian with the page', async () => {
+  await open();
+  const { press } = await kit();
+  await press(document.querySelector('[data-lang-button]'));
+  expect(button().title).toBe('Гайд и справочник метрик');
+  await press(button());
+  expect(dialog()!.querySelector('h3')!.textContent).toBe('Как это работает');
+  expect(document.querySelector('[data-guide-topic="stars"] h4')!.textContent).toBe('Звёзды и n/all');
+  await press(document.querySelector('[data-lang-button]'));
+  expect(document.documentElement.lang).toBe('en');
+});
