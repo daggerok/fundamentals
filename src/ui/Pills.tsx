@@ -16,7 +16,7 @@ export const TRACK = 'rounded-xl bg-slate-100 p-0.5 [--hit-x:0px] dark:bg-slate-
 export const segmentClass = (on: boolean): string => `hit whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${on ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-600 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'}`;
 
 /** `labelOf` draws the option (it may be a letter on a phone and a word from sm up), `nameOf` is its full name */
-export function Pills<T extends string>({ items, value, label, labelOf, nameOf, offOf, onChange, className = '' }: {
+export function Pills<T extends string>({ items, value, label, labelOf, nameOf, offOf, onChange, className = '', grow = false }: {
   items: readonly T[];
   value: T;
   label: string;
@@ -26,16 +26,18 @@ export function Pills<T extends string>({ items, value, label, labelOf, nameOf, 
   offOf?: (v: T) => string | null;
   onChange: (v: T) => void;
   className?: string;
+  /** on a phone the track fills its row and the options share it evenly (the navbar's period under the search field) */
+  grow?: boolean;
 }) {
   const stop = tabStop(items.length, items.indexOf(value), (i) => !!offOf?.(items[i]!));
   return (
-    <div className={`flex w-fit max-w-full flex-wrap ${TRACK} ${className}`} role="radiogroup" aria-label={label} onKeyDown={onRadioKey} data-pills>
+    <div className={`flex w-fit max-w-full flex-wrap ${grow ? 'max-sm:w-full max-sm:flex-nowrap' : ''} ${TRACK} ${className}`} role="radiogroup" aria-label={label} onKeyDown={onRadioKey} data-pills>
       {items.map((v, i) => {
         const off = offOf?.(v) ?? null;
         const name = off ? `${nameOf(v)}: ${off}` : nameOf(v);
         return (
           <button key={v} type="button" role="radio" aria-checked={v === value} aria-label={name} title={name} disabled={!!off} tabIndex={i === stop ? 0 : -1} onClick={() => onChange(v)}
-            className={`${segmentClass(v === value)} disabled:cursor-not-allowed disabled:opacity-40`} data-pill={v}>{labelOf(v)}</button>
+            className={`${segmentClass(v === value)} ${grow ? 'max-sm:flex-1 max-sm:text-center' : ''} disabled:cursor-not-allowed disabled:opacity-40`} data-pill={v}>{labelOf(v)}</button>
         );
       })}
     </div>

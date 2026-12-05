@@ -65,6 +65,18 @@ test('on a phone the icon buttons are folded and inert until ☰; the theme butt
   expect(traveler()).toBe('home');
 });
 
+test('on a phone ✕ of the menu closes an open Settings panel too (owner 2026-12-04)', async () => {
+  const { press } = await kit();
+  unmount = (await (await kit()).renderApp()).unmount;
+  await press(burger());
+  const settings = fold().querySelector('[aria-controls="settings-wrap"]')!;
+  await press(settings);
+  expect(settings.getAttribute('aria-expanded')).toBe('true');
+  await press(burger());
+  expect(settings.getAttribute('aria-expanded')).toBe('false');
+  expect(fold().hasAttribute('inert')).toBe(true);
+});
+
 test('from sm up nothing is folded: the buttons are never inert and the theme button stays in the row', async () => {
   await resize(1024);
   try {

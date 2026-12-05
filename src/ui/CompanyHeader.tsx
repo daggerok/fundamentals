@@ -61,11 +61,15 @@ export const CompanyHeader = ({
   ].filter(Boolean).join('\n');
   return (
     <section className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 xl:flex-nowrap ${BAR}`} aria-labelledby="company-title" data-company-header>
-      <span className="flex min-w-0 items-baseline gap-2 xl:shrink-0">
-        <h2 id="company-title" className="min-w-0 text-lg font-bold leading-tight break-words">
-          {company.title}
-        </h2>
-        <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">{company.ticker}</span>
+      {/* the title and the ticker share a baseline; that pair and the verdict chip are centred on the bar's line (owner
+          2026-12-04: "spacing not fixed": a baseline shared with the taller chip lifted the title 4.5 px off the middle) */}
+      <span className="flex min-w-0 items-center gap-2 xl:shrink-0">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <h2 id="company-title" className="min-w-0 text-lg font-bold leading-tight break-words">
+            {company.title}
+          </h2>
+          <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">{company.ticker}</span>
+        </span>
         {scorecard && onVerdict && <VerdictChip sc={scorecard} open={verdictOpen} onToggle={onVerdict} />}
       </span>
       {/* from xl up the row never wraps: a long industry name ends with … first (Chip clip) */}
