@@ -69,12 +69,12 @@ test('a new mode brings its columns to the right end again; a scroll of the read
   expect(box.scrollLeft).toBe(columns(box) * 100 - 1000);
 });
 
-test('the period row stays in view: the head sticks to the top of a box bounded by the scrolling part (U16); periods and names are headers, a caption names the table (U19)', async () => {
+test('the period row stays in view: the head sticks to the top of a box bounded by the height in view (U16); periods and names are headers, a caption names the table (U19)', async () => {
   const { loadSaved, renderApp, savePrefs } = await kit();
   savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
   unmount = (await renderApp()).unmount;
   await loadSaved();
-  // the scrolling part tells the tables its height
+  // the main part tells the tables the height in view between the navbar and the footer
   expect(document.querySelector<HTMLElement>('main')!.style.getPropertyValue('--main-h')).toMatch(/^\d+px$/);
   for (const box of boxes()) {
     expect(box.style.maxHeight).toContain('var(--main-h');

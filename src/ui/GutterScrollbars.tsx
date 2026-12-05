@@ -1,43 +1,59 @@
 /// <reference lib="esnext" />
-// copied from accounts src/viewer/ui/GutterScrollbars.tsx, pattern one-screen shell (owner 2026-12-03 for fundamentals:
-// the table's scrollbar "is not by style"); without the sides and seconds of accounts' ⚙️ Settings: the right and bottom
-// bars, the 3 s of every other scrollbar here (ui/scrollbars.ts)
+// copied from accounts src/viewer/ui/GutterScrollbars.tsx (owner 2026-12-04 for fundamentals: the scroll settings of
+// accounts), plus the page itself scrolled by the window (`page`): GoFullPage and other full-page captures see only a
+// page the window scrolls, so the window's own scrollbar is hidden (index.css) and this one is drawn in its place
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gutterBars, movedAxes, scrollFor, type Bar } from '../app/gutter-bars';
-import { SCROLL_SHOWN_MS } from './scrollbars';
+import { controlUnder, gutterBars, movedAxes, scrollFor, type Bar, type Rect } from '../app/gutter-bars';
+import { gutterSides, type GutterSide } from '../app/gutter-sides';
+import { shownMs } from '../app/scroll-shown';
+import { useStore } from './useStore';
 
-// The scrollbars of a statement table's box (ui/TableBox.tsx), drawn in the page's gutters, outside the card
+// The scrollbars of a table box, and of the page itself (ui/App.tsx), drawn in the page's gutters, outside the card
 // (app/gutter-bars.ts says where): the box carries `scrollbar-hidden`, so its own bars take no room and cover no value.
-// They show while the box scrolls and 3 s after (only the bars of the way it moved: a scroll down shows no sideways bar),
-// and while the pointer is over them; the thumb drags, a press on the track moves the thumb there. `frame`: the card around the box (default: the closest .card)
+// They show while the box scrolls and the seconds chosen in ⚙️ Settings after (app/scroll-shown.ts; only the bars of the
+// way it moved: a scroll down shows no sideways bar), and while the pointer is over them; the thumb drags, a press on the
+// track moves the thumb there. `frame`: the card around the box (default: the closest .card)
 type Dir = 'v' | 'l' | 'h' | 't'; // the right and left gutters scroll down, the bottom and top ones sideways
 const across = (d: Dir): boolean => d === 'h' || d === 't';
-// the right and bottom gutters carry the bars (accounts' default; the left and top ones are its ⚙️ Settings choice)
-const SIDES: readonly Dir[] = ['v', 'h'];
+// the side chosen in ⚙️ Settings for each bar (app/gutter-sides.ts)
+const SIDE: Record<Dir, GutterSide> = { v: 'right', l: 'left', h: 'bottom', t: 'top' };
 const HIT = 12; // the width a pointer can catch, the thumb itself is thinner (index.css .gutter-bar)
 
-export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElement | null>; frame?: React.RefObject<HTMLElement | null> }) {
+// the last press, wheel turn or key of the reader: the page's bars show only for a scroll they made, so a capture that
+// scrolls the window by itself (GoFullPage) draws no bar into its shots
+let lastInput = 0;
+const INPUT_MS = 1500;
+if (typeof window !== 'undefined') {
+  const mark = (): void => { lastInput = Date.now(); };
+  ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((type) => window.addEventListener(type, mark, { capture: true, passive: true }));
+}
+
+/** `page`: the box is the page the window scrolls (document.documentElement); its track runs along `page()`, the part of
+ * the window between the navbar and the footer */
+export function GutterScrollbars({ box, frame, page }: { box: React.RefObject<HTMLElement | null>; frame?: React.RefObject<HTMLElement | null>; page?: () => Rect }) {
   const [bars, setBars] = useState<{ v: Bar | null; l: Bar | null; h: Bar | null; t: Bar | null }>({ v: null, l: null, h: null, t: null });
   // which bars are shown: those that scroll down (right, left) and those that scroll sideways (bottom, top)
   const [shown, setShown] = useState({ down: false, across: false });
   const [host, setHost] = useState<HTMLElement | null>(null);
   const drag = useRef<{ dir: Dir; from: number; at: number } | null>(null);
+  const sides = useStore(gutterSides);
   const live = useRef(bars);
   live.current = bars;
 
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    // inside a ⤢ window the bars go into the window, above its dimmed page
+    // inside a ⤢ window the bars go into the window, above its dimmed page; inside a sliding panel (⚙️ Settings) into
+    // its layer, above the page and its halo
     setHost(el.closest<HTMLElement>('[role="dialog"]') ?? el.closest<HTMLElement>('[data-overlay]') ?? document.body);
     let frameId = 0;
     const measure = (): void => {
       frameId = 0;
       const card = frame?.current ?? el.closest<HTMLElement>('.card') ?? el;
       const view = { width: document.documentElement.clientWidth, height: window.innerHeight };
-      setBars(gutterBars(el.getBoundingClientRect(), card.getBoundingClientRect(), view,
+      setBars(gutterBars(page?.() ?? el.getBoundingClientRect(), card.getBoundingClientRect(), view,
         { top: el.scrollTop, left: el.scrollLeft, height: el.scrollHeight, width: el.scrollWidth, clientHeight: el.clientHeight, clientWidth: el.clientWidth }));
     };
     const soon = (): void => { if (!frameId) frameId = requestAnimationFrame(measure); };
@@ -46,17 +62,20 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     const show = (way: 'down' | 'across'): void => {
       setShown((s) => (s[way] ? s : { ...s, [way]: true }));
       if (hide[way] !== undefined) clearTimeout(hide[way]);
-      hide[way] = setTimeout(() => setShown((s) => ({ ...s, [way]: false })), SCROLL_SHOWN_MS);
+      hide[way] = setTimeout(() => setShown((s) => ({ ...s, [way]: false })), shownMs());
     };
     const onScroll = (): void => {
       soon();
+      if (page && Date.now() - lastInput > INPUT_MS) { before = { top: el.scrollTop, left: el.scrollLeft }; return; }
       const now = { top: el.scrollTop, left: el.scrollLeft };
       const moved = movedAxes(before, now);
       before = now;
       if (moved.down) show('down');
       if (moved.across) show('across');
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
+    // the page's scroll events go to the window, a box's to the box
+    const scroller: EventTarget = page ? window : el;
+    scroller.addEventListener('scroll', onScroll, { passive: true });
     // the box moves with the page and with panels that slide in above it
     document.addEventListener('scroll', soon, { capture: true, passive: true });
     document.addEventListener('transitionend', soon, true);
@@ -71,14 +90,14 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
       if (frameId) cancelAnimationFrame(frameId);
       clearTimeout(hide.down);
       clearTimeout(hide.across);
-      el.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('scroll', onScroll);
       document.removeEventListener('scroll', soon, { capture: true });
       document.removeEventListener('transitionend', soon, true);
       document.removeEventListener('animationend', soon, true);
       window.removeEventListener('resize', soon);
       ro?.disconnect();
     };
-  }, [box, frame]);
+  }, [box, frame, page]);
 
   const scrollTo = (dir: Dir, at: number): void => {
     const el = box.current;
@@ -91,6 +110,9 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
     const b = live.current[dir];
     if (!b || e.button !== 0) return;
     e.preventDefault();
+    // a control in the gutter under the track (Clear Filters) gets the press instead of the bar
+    const control = controlUnder(document.elementsFromPoint(e.clientX, e.clientY));
+    if (control) { control.click(); return; }
     const along = !across(dir) ? e.clientY : e.clientX;
     const onThumb = along >= b.start + b.at && along <= b.start + b.at + b.thumb;
     // a press on the track brings the thumb's middle there, then it drags from there
@@ -101,12 +123,13 @@ export function GutterScrollbars({ box, frame }: { box: React.RefObject<HTMLElem
   };
   const move = (e: React.PointerEvent<HTMLDivElement>): void => {
     const d = drag.current;
-    if (!d) return;
+    // over such a control the track shows the hand of a button, not its own arrow
+    if (!d) { e.currentTarget.style.cursor = controlUnder(document.elementsFromPoint(e.clientX, e.clientY)) ? 'pointer' : ''; return; }
     scrollTo(d.dir, d.at + (!across(d.dir) ? e.clientY : e.clientX) - d.from);
   };
   const up = (): void => { drag.current = null; };
 
-  const on = (d: Dir): Bar | null => (SIDES.indexOf(d) >= 0 ? bars[d] : null);
+  const on = (d: Dir): Bar | null => (sides.indexOf(SIDE[d]) >= 0 ? bars[d] : null);
   if (!host || (!on('v') && !on('l') && !on('h') && !on('t'))) return null;
   const track = (dir: Dir, b: Bar) => {
     const v = !across(dir);

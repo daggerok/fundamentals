@@ -4,7 +4,7 @@
 // next to it show whole (app/table-fit.ts): at 390 px a period half under the names read "…,345". The fit is measured
 // and written straight to the table, without a React render, after every draw, on a width change of the box, on a text
 // size step and once the font arrived. The period row stays in view while the rows scroll under it (U16): the box is
-// as tall as the page's scrolling part allows (ui/TableBox.tsx) and the head sticks to its top, the corner cell to both
+// as tall as the page shows between the navbar and the footer (ui/TableBox.tsx) and the head sticks to its top, the corner cell to both
 // edges. Table semantics (U19): the periods are column headers, the metric names row headers, the caption (read, not
 // shown) names the section, the company and the unit. On paper the newest PRINT_COLUMNS periods are printed, the older
 // columns are marked `data-print-old` (hidden by index.css in print) and a line under the table says so (app/print.ts).

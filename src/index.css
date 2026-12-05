@@ -16,6 +16,9 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 html, body { margin: 0; }
+/* the window scrolls the page (ui/App.tsx), its own scrollbar hidden: the page's bar is drawn in the gutter like the
+   tables' ones (ui/GutterScrollbars.tsx, the sides and seconds of ⚙️ Settings), so nothing takes room or moves */
+@media screen { html:not(.embed) { scrollbar-width: none; } html:not(.embed)::-webkit-scrollbar { display: none; } }
 
 /* color palettes (src/shared/theme PALETTES), copied from accounts src/viewer/index.css, pattern color-palettes: the
    accent of everything that is ours, set on html[data-palette] before the first paint. green is the default below;

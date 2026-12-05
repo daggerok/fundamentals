@@ -82,6 +82,14 @@ export function Zoom({ open, title, onClose, children, tools, origin }: { open: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose, mounted]);
+  // the window scrolls the page: it stays still under the big view (the window's scrollbar is hidden, so nothing moves)
+  useEffect(() => {
+    if (!open) return undefined;
+    const html = document.documentElement;
+    const was = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => { html.style.overflow = was; };
+  }, [open]);
   if (!mounted) return null;
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
