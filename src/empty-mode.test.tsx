@@ -42,34 +42,35 @@ const pill = (mode: string) => document.querySelector<HTMLButtonElement>(`[role=
 const viewSwitch = () => document.querySelector<HTMLButtonElement>('[role="switch"][data-toggle]')!;
 const empties = () => Array.from(document.querySelectorAll('[data-section-empty]'));
 
-test('a period the company has not got draws Annual and keeps the choice (owner 2026-12-04: "switch out from non available tab")', async () => {
-  // AAPL files no 6-K: a saved Interim draws Annual, the switch marks Annual, Interim is off with the reason
+test('a saved Interim from before is Quarters now, and the choice itself stays (owner 2026-12-04)', async () => {
   await open({ ticker: 'AAPL', mode: 'I' });
   expect(empties().length).toBe(0);
   expect(document.querySelectorAll('[data-table-box]').length).toBe(4);
-  expect(pill('Y').getAttribute('aria-checked')).toBe('true');
-  expect(pill('I').disabled).toBe(true);
-  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company: No interim (6-K) reports for this company');
-  // the choice stays for the next company that has it
+  expect(pill('Q').getAttribute('aria-checked')).toBe('true');
+  expect(document.querySelector('[data-pill="I"]')).toBeNull();
   const { readPrefs } = await kit();
   expect(readPrefs().mode).toBe('I');
-  expect(new URLSearchParams(window.location.search).get('p')).toBe('I');
 });
 
-test('a foreign company with no 10-Q under a saved Quarters draws Annual, not empty sections', async () => {
+test('TSM: no 10-Q and its 6-K data in SEC ends 2021, so a saved Quarters draws Annual and Quarters is off with the reason', async () => {
   await open({ ticker: 'TSM', mode: 'Q', view: 'C' });
   expect(empties().length).toBe(0);
-  expect(document.querySelectorAll('[data-card^="section."] canvas, [data-card^="section."] svg[data-chart], [data-card^="section."] [data-metric]').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('[data-card^="section."] [data-chart]').length).toBeGreaterThan(0);
   expect(pill('Y').getAttribute('aria-checked')).toBe('true');
-  expect(pill('Q').disabled).toBe(true);
+  expect([pill('Q').disabled, pill('TTM').disabled]).toEqual([true, true]);
+  expect(pill('Q').title).toEndWith(': No quarterly (10-Q) reports and no recent 6-K data in SEC for this company');
+  // the choice stays for the next company that has it
+  const { readPrefs } = await kit();
+  expect(readPrefs().mode).toBe('Q');
 });
 
-test('a 6-K filer keeps mode I open and has Quarters and TTM off: it files no 10-Q', async () => {
-  await open({ ticker: 'TSM', mode: 'Y' });
-  expect(pill('I').disabled).toBe(false);
-  expect(pill('I').title).toBe('Interim (6-K): the half-year and quarterly reports of a foreign company');
-  expect([pill('Q').disabled, pill('TTM').disabled]).toEqual([true, true]);
-  expect(pill('Q').title).toEndWith(': No quarterly (10-Q) reports for this company');
+test('SHEL: recent 6-K data is its Quarters; TTM is off, 6-K periods do not add up to twelve months', async () => {
+  await open({ ticker: 'SHEL', mode: 'Q', view: 'C' });
+  expect(pill('Q').disabled).toBe(false);
+  expect(pill('Q').getAttribute('aria-checked')).toBe('true');
+  expect(pill('TTM').disabled).toBe(true);
+  expect(pill('TTM').title).toEndWith(': 6-K reports are half-years and other ranges: they do not add up to twelve months');
+  expect(document.querySelectorAll('[data-card^="section."] [data-chart]').length).toBeGreaterThan(0);
 });
 
 test('a bank names the income metrics it does not report under the section, in tables and in charts', async () => {

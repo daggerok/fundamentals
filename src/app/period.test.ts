@@ -3,27 +3,33 @@
 import { expect, test } from 'bun:test';
 import { hasOwnTtm, hasQuarterlyReports, pageMode, isPeriod, lineOf, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from './period';
 
-const all: Period[] = ['Y', 'Q', 'TTM', 'I'];
+const all: Period[] = ['Y', 'Q', 'TTM'];
 const offs = (s: PeriodScope) => all.map((p) => periodOff(p, s));
 
-test('Quarters and TTM are both the quarterly data; Annual and Interim keep the line of the quarterly charts', () => {
-  expect(all.map(modeOf)).toEqual(['Y', 'Q', 'Q', 'I']);
-  expect(all.map((p) => lineOf(p, 'TTM'))).toEqual(['TTM', 'Q', 'TTM', 'TTM']);
-  expect(all.map((p) => lineOf(p, 'Q'))).toEqual(['Q', 'Q', 'TTM', 'Q']);
-  expect([periodOf('Y', 'Q'), periodOf('Q', 'Q'), periodOf('Q', 'TTM'), periodOf('I', 'TTM')]).toEqual(['Y', 'Q', 'TTM', 'I']);
+test('Quarters and TTM are the quarterly data, or the recent 6-K columns of a company with no 10-Q; Annual keeps the line', () => {
+  expect(all.map((p) => modeOf(p))).toEqual(['Y', 'Q', 'Q']);
+  expect(all.map((p) => modeOf(p, { interim: true, quarterly: false }))).toEqual(['Y', 'I', 'I']);
+  expect(all.map((p) => modeOf(p, { interim: true, quarterly: true }))).toEqual(['Y', 'Q', 'Q']);
+  expect(all.map((p) => lineOf(p, 'TTM'))).toEqual(['TTM', 'Q', 'TTM']);
+  expect(all.map((p) => lineOf(p, 'Q'))).toEqual(['Q', 'Q', 'TTM']);
+  // the interim columns show as Quarters
+  expect([periodOf('Y', 'Q'), periodOf('Q', 'Q'), periodOf('Q', 'TTM'), periodOf('I', 'TTM')]).toEqual(['Y', 'Q', 'TTM', 'Q']);
   expect(all.every(isPeriod)).toBe(true);
-  expect([isPeriod('A'), isPeriod(null), isPeriod('quarterly')]).toEqual([false, false, false]);
+  expect([isPeriod('A'), isPeriod('I'), isPeriod(null), isPeriod('quarterly')]).toEqual([false, false, false, false]);
 });
 
-test('the navbar: Interim needs 6-K, Quarters and TTM need 10-Q, TTM is only for the charts of one company', () => {
-  // AAPL: 10-Q, no 6-K
-  expect(offs({ interim: false, quarterly: true })).toEqual([null, null, null, 'no-interim']);
-  // a foreign company: 6-K, no 10-Q
-  expect(offs({ interim: true, quarterly: false })).toEqual([null, 'no-quarterly', 'no-quarterly', null]);
-  expect(offs({ interim: false, quarterly: true, table: true })).toEqual([null, null, 'table-ttm', 'no-interim']);
-  expect(offs({ interim: true, quarterly: true, compare: true })).toEqual([null, null, 'compare-ttm', null]);
+test('the navbar: Quarters need 10-Q or recent 6-K, TTM needs 10-Q and is only for the charts of one company', () => {
+  // AAPL: 10-Q
+  expect(offs({ interim: false, quarterly: true })).toEqual([null, null, null]);
+  // SHEL: recent 6-K, no 10-Q: Quarters are its 6-K columns, they do not sum to a TTM
+  expect(offs({ interim: true, quarterly: false })).toEqual([null, null, 'interim-ttm']);
+  // TSM: 6-K data in SEC ends 2021, no 10-Q
+  expect(offs({ interim: false, quarterly: false })).toEqual([null, 'no-quarterly', 'no-quarterly']);
+  expect(offs({ interim: false, quarterly: true, table: true })).toEqual([null, null, 'table-ttm']);
+  expect(offs({ interim: true, quarterly: true, compare: true })).toEqual([null, null, 'compare-ttm']);
   // what the switch marks: TTM where it does not apply shows as Quarters
   expect(shownPeriod('TTM', { interim: false, quarterly: true, table: true })).toBe('Q');
+  expect(shownPeriod('TTM', { interim: true, quarterly: false })).toBe('Q');
   expect(shownPeriod('TTM', { interim: false, quarterly: true })).toBe('TTM');
   expect(shownPeriod('Y', { interim: false, quarterly: true, table: true })).toBe('Y');
 });
@@ -35,16 +41,16 @@ test('the big view of a chart: a balance has no TTM of its own, a period without
     quarterly: true,
     chart: { ownTtm: () => (asked.push('ttm'), ownTtm), has: (p) => (asked.push(p), !without.includes(p)) },
   });
-  expect(offs(chart(true))).toEqual([null, null, null, null]);
-  expect(offs(chart(false))).toEqual([null, null, 'balance-ttm', null]);
-  expect(offs(chart(true, ['I', 'Y']))).toEqual(['no-data', null, null, 'no-data']);
+  expect(offs(chart(true))).toEqual([null, null, null]);
+  expect(offs(chart(false))).toEqual([null, null, 'balance-ttm']);
+  expect(offs(chart(true, ['Q', 'Y']))).toEqual(['no-data', 'no-data', null]);
   asked.length = 0;
   expect(shownPeriod('Y', chart(false))).toBe('Y');
   expect(asked).toEqual([]);
   expect(shownPeriod('TTM', chart(false))).toBe('Q');
   // a company switch off wins before the chart is asked
   asked.length = 0;
-  expect(periodOff('I', { ...chart(true), interim: false })).toBe('no-interim');
+  expect(periodOff('Q', { ...chart(true), interim: false, quarterly: false })).toBe('no-quarterly');
   expect(asked).toEqual([]);
 });
 
@@ -64,14 +70,14 @@ test('own TTM: a flow sums 4 quarters (differs), a balance is the quarter itself
   expect(hasOwnTtm(quarters, undefined)).toBe(false);
 });
 
-test('the page draws Annual for a period the company has not got, else the chosen one', () => {
+test('the page draws Quarters from 10-Q, else from recent 6-K, else Annual; a saved I from before is Quarters', () => {
   const us = { interim: false, quarterly: true };
-  const foreign20F = { interim: false, quarterly: false };
-  const sixK = { interim: true, quarterly: false };
+  const stale6K = { interim: false, quarterly: false };
+  const fresh6K = { interim: true, quarterly: false };
   expect(pageMode('Q', us)).toBe('Q');
-  expect(pageMode('I', us)).toBe('Y');
-  expect(pageMode('Q', foreign20F)).toBe('Y');
-  expect(pageMode('Q', sixK)).toBe('Y');
-  expect(pageMode('I', sixK)).toBe('I');
-  expect(pageMode('Y', foreign20F)).toBe('Y');
+  expect(pageMode('I', us)).toBe('Q');
+  expect(pageMode('Q', stale6K)).toBe('Y');
+  expect(pageMode('Q', fresh6K)).toBe('I');
+  expect(pageMode('I', fresh6K)).toBe('I');
+  expect(pageMode('Y', fresh6K)).toBe('Y');
 });

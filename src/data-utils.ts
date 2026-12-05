@@ -378,12 +378,20 @@ function interimLabel(start: string, end: string): string {
   const sameYear = start.slice(0, 4) && start.slice(0, 4) === end.slice(0, 4);
   if (sameYear && start.slice(5) === '01-01') {
     const monthDay = end.slice(5);
-    if (monthDay === '03-31') return `${end.slice(0, 4)} Q1 YTD`;
+    if (monthDay === '03-31') return `${end.slice(0, 4)} Q1`;
     if (monthDay === '06-30') return `${end.slice(0, 4)} H1`;
     if (monthDay === '09-30') return `${end.slice(0, 4)} 9M`;
     if (monthDay === '12-31') return `${end.slice(0, 4)} FY YTD`;
   }
-  if (start) return `${start}–${end}`;
+  // a quarter or a half-year that does not start in January (owner 2026-12-04: the date ranges ran over each other on
+  // the axis): the quarter or the half it ends in
+  if (start) {
+    const days = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+    const month = Number(end.slice(5, 7));
+    if (days >= 80 && days <= 100) return `${end.slice(0, 4)} Q${Math.ceil(month / 3)}`;
+    if (days >= 170 && days <= 200 && (month === 6 || month === 12)) return `${end.slice(0, 4)} H${month === 6 ? 1 : 2}`;
+    return `${start}–${end}`;
+  }
   return end;
 }
 
