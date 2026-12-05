@@ -18,7 +18,7 @@ import { SEC } from '../app/statements';
 import type { TickerList } from '../app/suggest';
 import { Card } from './Card';
 import { CompareChart } from './CompareChart';
-import { CORNER_BUTTON, CloseIcon } from './icons';
+import { CORNER_BUTTON, CloseIcon, CompareIcon } from './icons';
 import { MetricTable } from './MetricTable';
 import { Pills } from './Pills';
 import { rowLabel, rowTip, type ShownMetric } from './rows';
@@ -107,7 +107,7 @@ export function CompareView({ list, entries, mode, view, dataSource, tickers, on
     <div className="flex flex-col gap-4 lg:gap-6" data-compare>
       <section className="card flex flex-col gap-3" aria-labelledby="compare-title" data-compare-bar>
         <div className="card-head flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 id="compare-title" className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>⇄ {t('Compare')}</h2>
+          <h2 id="compare-title" className="text-lg font-semibold" style={{ color: 'var(--brand)' }}><span className="inline-flex items-center gap-2"><CompareIcon />{t('Compare')}</span></h2>
           <span className={`text-xs ${MUTED}`}>{t('{n} of {max} companies', { n: list.length, max: MAX_COMPARE })}</span>
           <span className="card-tools -my-1 ml-auto flex items-center gap-2">
             <button type="button" className={CORNER_BUTTON} title={t('Close compare')} aria-label={t('Close compare')} onClick={onClose} data-compare-close><CloseIcon /></button>
@@ -122,7 +122,7 @@ export function CompareView({ list, entries, mode, view, dataSource, tickers, on
               {e.state === 'ok' && <span className={`min-w-0 truncate ${MUTED}`}>{e.company.title}</span>}
               {e.state === 'loading' && <span className={MUTED} role="status">{t('Loading {sym}…', { sym: e.sym })}</span>}
               {e.state === 'error' && <span className="text-rose-700 dark:text-rose-300" data-compare-error={e.error}>{failText(e.sym, e.error)}</span>}
-              <button type="button" className="grid size-5 flex-none place-items-center rounded text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white" title={t('Remove {sym}', { sym: e.sym })} aria-label={t('Remove {sym}', { sym: e.sym })} onClick={() => onRemove(e.sym)} data-compare-remove={e.sym}>✕</button>
+              <button type="button" className="hit [--hit-y:10px] [--hit-x:6px] grid size-5 flex-none place-items-center rounded text-slate-500 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 keys-focus:text-[var(--brand)] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white" title={t('Remove {sym}', { sym: e.sym })} aria-label={t('Remove {sym}', { sym: e.sym })} onClick={() => onRemove(e.sym)} data-compare-remove={e.sym}><CloseIcon size="size-3.5" /></button>
             </li>
           ))}
         </ul>

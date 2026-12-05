@@ -71,6 +71,7 @@ import { SlidePanel } from './SlidePanel';
 import { StatusLine } from './StatusLine';
 import { TickerSearch } from './TickerSearch';
 import { useCompareData } from './useCompareData';
+import { withTransition } from './viewTransition';
 import { PHONE_QUERY, useMedia } from './useMedia';
 import { useCompanyModel } from './useCompanyModel';
 import { useViewHeight } from './useViewHeight';
@@ -770,7 +771,7 @@ export function App() {
             <CompareView list={compare} entries={compareEntries} mode={mode} view={view} dataSource={dataSource} tickers={tickers}
               onAdd={(sym) => setCompare((l) => addCompany(l ?? [], sym))}
               onRemove={(sym) => setCompare((l) => { const next = removeCompany(l ?? [], sym); return next.length ? next : null; })}
-              onClose={() => setCompare(null)} />
+              onClose={() => withTransition('vt-compare', () => setCompare(null))} />
           </ErrorBoundary>
         )}
 
@@ -781,7 +782,7 @@ export function App() {
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
             <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
-              onCompare={() => setCompare([company.ticker ?? ticker])} scorecard={sc} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
+              onCompare={() => withTransition('vt-compare', () => setCompare([company.ticker ?? ticker]))} scorecard={sc} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
           </ErrorBoundary>
         )}
 

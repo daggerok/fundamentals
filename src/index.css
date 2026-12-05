@@ -45,7 +45,26 @@ html[data-palette='blue'] { --brand: #2563eb; --brand-ring: #3b82f6; --brand-btn
 @media screen { :root.dark { --verdict-good-fill: color-mix(in srgb, var(--brand) 15%, transparent); --verdict-soso: #fbbf24; --verdict-soso-ink: #fbbf24; --verdict-soso-fill: rgba(251,191,36,.15); --verdict-weak: #f87171; --verdict-weak-fill: rgba(248,113,113,.15); --verdict-none: #94a3b8; --verdict-none-fill: rgba(148,163,184,.15); } }
 
 /* a chart or a table row reached from the Overview (ui/goToMetric.ts): ringed for 1.5 s */
-.verdict-ring{outline:2px solid var(--brand-ring);outline-offset:2px;border-radius:.5rem}
+.verdict-ring{outline:2px solid var(--brand-ring);outline-offset:2px;border-radius:.5rem;animation:ring-fade 1.5s ease-in both}
+/* it holds most of the time and fades out at the end instead of vanishing at once (goToMetric removes the class after 1.5 s) */
+@keyframes ring-fade{0%,65%{outline-color:var(--brand-ring)}100%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){.verdict-ring{animation:none}}
+
+/* into and out of Compare (ui/viewTransition.ts, owner 2026-12-04: "no smooth user friendly animation"): the page leaves
+   upwards and fades in 0.16 s, the new one comes from below in 0.28 s; the navbar and the footer have names of their own
+   so they stay still, and the Compare title grows out of its chip (and back into it). The names live only while the
+   transition runs (<html class="vt-compare">), so two elements never share one */
+@media screen {
+  .vt-compare [data-navbar]{view-transition-name:vt-navbar}
+  .vt-compare footer{view-transition-name:vt-footer}
+  .vt-compare [data-chip="compare"],.vt-compare #compare-title{view-transition-name:vt-compare-title}
+  ::view-transition-old(root){animation:vt-out .16s cubic-bezier(.4,0,1,1) both}
+  ::view-transition-new(root){animation:vt-in .28s cubic-bezier(0,0,.2,1) .04s both}
+  ::view-transition-group(vt-compare-title){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+  ::view-transition-old(vt-compare-title),::view-transition-new(vt-compare-title){height:100%;object-fit:contain}
+}
+@keyframes vt-out{to{opacity:0;transform:translateY(-12px)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(16px)}}
 
 /* toolbar icon buttons and slide-down panels, copied from accounts src/viewer/index.css (pattern slide-down-panels): the
    same look as daggerok/accounts, twitter and youtube */
@@ -106,6 +125,7 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+@media (prefers-reduced-motion:reduce){ .animate-fade-in { animation: none; } }
 /* numbers of the tables (ui/format.ts) with tabular figures, so the digits of a column line up (accounts index.css) */
 .num { font-variant-numeric: tabular-nums; }
 
@@ -153,6 +173,10 @@ td[data-tip-on]{background-color:rgba(148,163,184,.18)}
 
 /* the dashboard cards (accounts index.css, pattern cards): one border, corner and padding for the company and every section */
 .card{border-radius:1rem;border:1px solid #e2e8f0;background:#fff;padding:1.25rem 1.5rem;min-width:0}
+/* the bottom 4 px more than the top (owner 2026-12-04: "not the same on top and bottom"): a card opens with a text-lg title
+   in a 28 px line, whose half-leading adds room above the letters, and ends with a text-xs line of 16 px, which adds next to
+   none; the extra 4 px make the two gaps look the same. Screen only, the print card keeps its own padding */
+@media screen { .card{padding-bottom:1.5rem} }
 @media screen { .dark .card{border-color:#334155;background:#0f172a} }
 /* a card's head on a phone (accounts index.css): the chips may share the title's line and wrap from there, every line of
    chips ends at the right edge; with a corner button (⤢) the button comes first, on the title's line at the far right,

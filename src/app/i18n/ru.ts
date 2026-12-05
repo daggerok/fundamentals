@@ -116,7 +116,7 @@ export const RU: Record<string, string> = {
   '{ticker} in Stocks': '{ticker} в Stocks',
   'Piotroski, Altman, ROIC, DCF and multiples of {ticker} in the Stocks app': 'Piotroski, Altman, ROIC, DCF и мультипликаторы {ticker} в приложении Stocks',
   'Open in a new tab': 'Открыть в новой вкладке',
-  'Open Stocks in a window': 'Открыть Stocks в окне',
+  'Open Stocks in a window over this page': 'Открыть Stocks в окне поверх страницы',
   '{name}, {from} to {to}, latest {value}': '{name}, с {from} по {to}, последнее значение {value}',
   'Latest: {period}': 'Последнее: {period}',
   'Against {period}': 'По сравнению с {period}',
