@@ -14,7 +14,7 @@ import { readSections, saveSection, sectionOpen } from '../app/sections';
 import type { ThemeMode } from '../shared/theme';
 import { BRAND } from './brand';
 import { Check } from './Check';
-import { ColourBySetting, ThemeLanguageSetting, TextSizeSetting } from './LookSettings';
+import { ColourBySetting, ScrollbarsSetting, ThemeLanguageSetting, TextSizeSetting } from './LookSettings';
 import { PalettePicker } from './PalettePicker';
 import { ProxyHelp } from './ProxyHelp';
 import { Section } from './Section';
@@ -75,6 +75,7 @@ export function SettingsBody(p: SettingsBodyProps) {
           <ThemeLanguageSetting theme={theme} />
           <PalettePicker />
           <ColourBySetting />
+          <ScrollbarsSetting />
           <TextSizeSetting />
         </div>
       </Section>

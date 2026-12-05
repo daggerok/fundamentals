@@ -68,9 +68,10 @@ import { StatusLine } from './StatusLine';
 import { TickerSearch } from './TickerSearch';
 import { useCompareData } from './useCompareData';
 import { PHONE_QUERY, useMedia } from './useMedia';
-import { useBoxHeight } from './useBoxHeight';
 import { useCompanyModel } from './useCompanyModel';
-import { useScrollbarRoom } from './useScrollbarRoom';
+import { useViewHeight } from './useViewHeight';
+import { GutterScrollbars } from './GutterScrollbars';
+import type { Rect } from '../app/gutter-bars';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
 import { ViewToggle } from './ViewToggle';
@@ -166,11 +167,21 @@ export function App() {
     chartPeriods.set({ line: prefs.qLine, overrides: prefs.periodOverrides });
     chartColourBy.set(prefs.colourBy);
   }, [prefs]);
-  // the scrolling part of the one-screen page: its own scrollbar's room comes off its right gutter (accounts)
+  // the page's main part and the height in view between the navbar and the footer, for the tables inside: at most that
+  // tall, so their period row stays in view (U16, ui/TableBox.tsx)
   const scrollBox = useRef<HTMLElement>(null);
-  useScrollbarRoom(scrollBox, true);
-  // its height, for the tables inside: at most that tall, so their period row stays in view (U16, ui/TableBox.tsx)
-  useBoxHeight(scrollBox, '--main-h');
+  const navbarBox = useRef<HTMLDivElement>(null);
+  const footerBox = useRef<HTMLElement>(null);
+  useViewHeight(scrollBox, navbarBox, footerBox);
+  // the page's scrollbar in the gutter beside the cards, along the part between the navbar and the footer (accounts)
+  const pageBox = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : document.documentElement);
+  const columnBox = useRef<HTMLDivElement>(null);
+  const pageRect = React.useCallback((): Rect => {
+    const column = columnBox.current?.getBoundingClientRect();
+    const top = navbarBox.current?.getBoundingClientRect().bottom ?? 0;
+    const bottom = footerBox.current?.getBoundingClientRect().top ?? window.innerHeight;
+    return { left: column?.left ?? 0, right: column?.right ?? 0, top, bottom };
+  }, []);
 
   // the dashboard's data worked out of the facts (ui/useCompanyModel.ts, shared with the embed mode)
   const { processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, mode, preferUsd, company?.ticker, company?.sic);
@@ -560,10 +571,11 @@ export function App() {
   const themeButton = <ThemeButton theme={theme} />;
 
   return (
-    // the page is exactly one screen tall, like accounts (owner 2026-11-23 there: the footer must always be visible): the
-    // navbar on top, the footer in the bottom gutter, and only the part between them scrolls
-    <div className="flex h-dvh flex-col font-sans" data-shell>
-      <div className="relative z-40 shrink-0 px-4 pt-4 lg:px-6 lg:pt-6" data-navbar>
+    // it looks one screen tall like accounts (owner 2026-11-23 there: the footer must always be visible): the navbar stays
+    // on top (sticky), the footer in the bottom gutter (fixed), the cards pass under both. The window scrolls the page, not
+    // a box inside it (owner 2026-12-04: GoFullPage and other full-page captures see only a page the window scrolls)
+    <div className="flex min-h-dvh flex-col font-sans" data-shell>
+      <div ref={navbarBox} className="sticky top-0 z-40 shrink-0 bg-slate-100 px-4 pt-4 lg:px-6 lg:pt-6 dark:bg-slate-950" data-navbar>
         {/* the navbar of the sibling apps (UI review U31, accounts ui/App.tsx): the logo left, the icon buttons right
             (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
             search and the period and view switches, fundamentals' own content. A phone (U1): ☰, the logo and the theme
@@ -688,12 +700,11 @@ export function App() {
         />
       </SlidePanel>
 
-      {/* the scrolling part: the right gutter less the room of its own scrollbar, kept even when nothing scrolls (stable),
-          so the cards end on the navbar's line with or without a scrollbar, the bar in the middle of the gutter (accounts
-          app/scrollbar-room.ts); the cards start one gutter below the navbar and end one gutter above the bottom, where the
-          footer sits. It is the page's main landmark (U25), the navbar its header, the footer its footer */}
-      <main ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 pr-[max(0px,calc((1rem-var(--bar,0px))/2))] mr-[max(0px,calc((1rem-var(--bar,0px))/2))] [scrollbar-gutter:stable] lg:px-6 lg:pr-[max(0px,calc((1.5rem-var(--bar,0px))/2))] lg:mr-[max(0px,calc((1.5rem-var(--bar,0px))/2))]" data-scroll>
-        <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
+      {/* the content: the cards start one gutter below the navbar and end one gutter above the bottom, where the footer
+          sits (its bottom padding is the footer's height). It is the page's main landmark (U25), the navbar its header, the
+          footer its footer */}
+      <main ref={scrollBox} className="flex-1 px-4 pb-4 lg:px-6 lg:pb-6" data-scroll>
+        <div ref={columnBox} className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-6">
         {/* what loads and what came on screen, for a screen reader (U13); a failure is the Banner's alert */}
         {/* a notice in place of the dashboard (facts that could not be processed or drawn) is no company on screen */}
         <StatusLine status={loadStatus({ listLoading: tkL, loading, ticker, failed: !!error || !!processed?.error || drawFailed, company, compare })} />
@@ -758,11 +769,12 @@ export function App() {
         </div>
       </main>
       {/* always in sight, centred in the bottom gutter (16 px, 24 px from lg), the accounts footer */}
-      <footer className="flex min-h-4 shrink-0 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
+      <footer ref={footerBox} className="fixed inset-x-0 bottom-0 z-30 flex min-h-4 shrink-0 bg-slate-100 dark:bg-slate-950 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
         <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">
           daggerok &copy; {new Date().getFullYear()}
         </a>
       </footer>
+      <GutterScrollbars box={pageBox} frame={columnBox} page={pageRect} />
     </div>
   );
 }

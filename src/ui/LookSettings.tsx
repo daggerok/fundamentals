@@ -6,9 +6,11 @@ import * as React from 'react';
 import { t } from '../app/i18n';
 import { chartColourBy, DEFAULT_SCALE, setColourBy, setTextScale, stepScale, textScale } from '../app/prefs';
 import { COLOUR_BY } from '../app/verdict-look';
+import { GUTTER_SIDES, gutterSides, saveSides, toggleSide, type GutterSide } from '../app/gutter-sides';
+import { SHOWN_SECONDS, saveShown, scrollShown } from '../app/scroll-shown';
 import type { ThemeMode } from '../shared/theme';
 import { LangButton, ThemeButton } from './IconButtons';
-import { Pills } from './Pills';
+import { Pills, segmentClass, TRACK } from './Pills';
 import { SettingRow } from './SettingRow';
 import { useStore } from './useStore';
 
@@ -47,6 +49,34 @@ export function TextSizeSetting() {
  * What colours the charts (owner 2026-12-04, Fable UI/UX): their verdict, the default (good in the palette's colour,
  * so-so amber, weak red, no verdict grey), or their section as before; the glyphs stay either way (app/verdict-look.ts)
  */
+/**
+ * The gutters that carry the scrollbars of the page and the tables (app/gutter-sides.ts): a chip a side, any number on,
+ * none = no bars; right after them on the same line the seconds they stay after a scroll, one chosen
+ * (app/scroll-shown.ts). Copied from accounts ui/LookSettings.tsx (owner 2026-12-04: "where our scroll settings similar
+ * to settings we have on accounts repo?"), drawn with this app's pills (ui/Pills.tsx)
+ */
+export function ScrollbarsSetting() {
+  const sides = useStore(gutterSides);
+  const seconds = useStore(scrollShown);
+  const name: Record<GutterSide, string> = { right: t('Right'), bottom: t('Below'), left: t('Left'), top: t('Above') };
+  return (
+    <SettingRow control={
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1">
+        <div role="group" aria-label={t('Scrollbars')} className={`flex w-fit flex-none ${TRACK}`} data-scrollbar-sides={sides.join(',')}>
+          {GUTTER_SIDES.map((s) => {
+            const on = sides.indexOf(s) >= 0;
+            return <button key={s} type="button" aria-pressed={on} className={segmentClass(on)} onClick={() => saveSides(toggleSide(sides, s))}>{name[s]}</button>;
+          })}
+        </div>
+        <span data-scrollbar-seconds={seconds}>
+          <Pills items={SHOWN_SECONDS.map(String)} value={String(seconds)} label={t('Seconds the scrollbars stay after a scroll')} onChange={(v) => saveShown(Number(v))}
+            labelOf={(v) => t('{n} s', { n: v })} nameOf={(v) => t('{n} s', { n: v })} />
+        </span>
+      </div>
+    }>{t('Scrollbars of the page and the tables, in the margins around the cards, and the seconds they stay after a scroll; no side: scroll with the wheel or a finger')}</SettingRow>
+  );
+}
+
 export function ColourBySetting() {
   const by = useStore(chartColourBy);
   return (

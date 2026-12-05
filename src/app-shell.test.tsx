@@ -241,20 +241,27 @@ test('the navbar of the sibling apps: the logo, the period as a radiogroup with 
   expect(panelOf('settings-wrap').querySelector('[role="switch"][data-toggle="cache"]')).not.toBeNull();
 });
 
-test('one screen tall: the navbar, a scrolling middle with the content and the footer always in the bottom gutter', async () => {
+test('the window scrolls the page (GoFullPage captures it whole): the navbar sticks on top, the footer stays in the bottom gutter', async () => {
   const { loadSaved, savePrefs } = await kit();
   savePrefs({ ticker: 'AAPL', dataSource: 'cache', mode: 'Y', view: 'T' });
   await draw();
   await loadSaved();
   const shell = document.getElementById('root')!.firstElementChild!;
-  expect(shell.className).toContain('h-dvh');
+  expect(shell.className).toContain('min-h-dvh');
+  expect(shell.className).not.toMatch(/(^| )h-dvh/);
   const scroll = shell.querySelector('[data-scroll]')!;
-  expect(scroll.className).toContain('overflow-y-auto');
+  // no box of its own scrolls the content: a full-page capture scrolls the window only
+  expect(scroll.className).not.toContain('overflow-y-auto');
+  expect(navbar().closest('[data-navbar]')!.className).toContain('sticky');
   expect(scroll.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
   expect(scroll.contains(navbar())).toBe(false);
   // the footer is the last part of the shell, outside the scrolling middle, its height the gutter (16 px, 24 px from lg)
   const footer = shell.lastElementChild!;
   expect(footer.tagName).toBe('FOOTER');
+  expect(footer.className).toContain('fixed');
+  // the content ends one footer height above the bottom
+  expect(scroll.className).toContain('pb-4');
+  expect(scroll.className).toContain('lg:pb-6');
   expect(footer.className).toContain('min-h-4');
   expect(footer.className).toContain('lg:min-h-6');
 });
@@ -305,4 +312,24 @@ test('the text size goes in steps in Settings only, 100% by default; a step sets
   await press(size().querySelector('[aria-label="Text size back to 100%"]'));
   expect(readPrefs().scale).toBe(1);
   expect(document.documentElement.style.getPropertyValue('--scale')).toBe('1');
+});
+
+test('Settings has the Scrollbars of accounts: the sides (right and below by default, any number) and the seconds they stay', async () => {
+  const { press } = await kit();
+  const { saveSides, gutterSides } = await import('./app/gutter-sides');
+  const { saveShown, scrollShown } = await import('./app/scroll-shown');
+  await draw();
+  const sides = panelOf('settings-wrap').querySelector<HTMLElement>('[data-scrollbar-sides]')!;
+  expect(sides.getAttribute('data-scrollbar-sides')).toBe('right,bottom');
+  const left = Array.from(sides.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Left')!;
+  expect(left.getAttribute('aria-pressed')).toBe('false');
+  await press(left);
+  expect(gutterSides.get()).toEqual(['right', 'bottom', 'left']);
+  expect(localStorage.getItem('fundamentals.scrollbars')).toBe('right,bottom,left');
+  const five = panelOf('settings-wrap').querySelector<HTMLElement>('[data-scrollbar-seconds] [data-pill="5"]')!;
+  await press(five);
+  expect(scrollShown.get()).toBe(5);
+  expect(localStorage.getItem('fundamentals.scrollbarSeconds')).toBe('5');
+  saveSides(['right', 'bottom']);
+  saveShown(3);
 });

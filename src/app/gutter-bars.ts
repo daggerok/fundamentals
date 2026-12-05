@@ -1,6 +1,5 @@
 /// <reference lib="esnext" />
-// copied from accounts src/viewer/app/gutter-bars.ts, pattern one-screen shell (owner 2026-12-03 for fundamentals: the
-// table's scrollbar "is not by style")
+// copied from accounts src/viewer/app/gutter-bars.ts, with the page's own scrollbar (owner 2026-12-03 for fundamentals: the table's scrollbar "is not by style")
 /**
  * The scrollbars of a table box drawn outside its card, in the page's gutters (owner 2026-12-02: "I wanted it to be here"
  * - the strip right of the cards, "same with horizontal scroll", "it can be here" - the footer strip under them, "so we
@@ -64,4 +63,18 @@ export function scrollFor(b: Bar, at: number, content: number, client: number): 
  */
 export function movedAxes(before: { top: number; left: number }, now: { top: number; left: number }): { down: boolean; across: boolean } {
   return { down: now.top !== before.top, across: now.left !== before.left };
+}
+
+/**
+ * A control that floats in a gutter (Clear Filters of Positions, marked `data-over-bars`) wins over the invisible track
+ * of a gutter bar that lies over it (owner 2026-12-04: "clear filter is behind the horiz scroll and cannot be clicked"):
+ * of the elements under the pointer, top first (document.elementsFromPoint), the first one inside such a control, else
+ * null and the bar takes the press
+ */
+export function controlUnder(stack: readonly Element[]): HTMLElement | null {
+  for (const el of stack) {
+    const control = el.closest<HTMLElement>('[data-over-bars]');
+    if (control) return control;
+  }
+  return null;
 }

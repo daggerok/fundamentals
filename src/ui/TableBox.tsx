@@ -2,7 +2,7 @@
 // The sideways scrolling box of a statement table. It opens at its right end, where the newest periods are (UI review
 // U15), and goes there again when its columns change (another company, mode or currency); a scroll by the reader stays
 // until then. The columns keep the oldest first order. It is also bounded in height (U16): its card fits what the
-// page's scrolling part shows (`--main-h`, ui/App.tsx) with one gutter above it, the rest of the card measured
+// page shows between the navbar and the footer (`--main-h`, ui/useViewHeight.ts) with one gutter above it, the rest of the card measured
 // (app/box-max.ts), so the period row, sticky at its top (ui/MetricTable.tsx), stays in view while the rows scroll; in
 // the big view of ⤢ (outside that part) the window's height less 7 rem. Its scrollbars lie in the page's gutters outside
 // the card, in the accounts style (ui/GutterScrollbars.tsx, owner 2026-12-03: the grey bar at the card's edge "is not by
@@ -13,13 +13,13 @@ import { BOX_MAX, boxMax } from '../app/box-max';
 import { endScrollLeft } from '../app/scroll-end';
 import { GutterScrollbars } from './GutterScrollbars';
 
-/** the box's max-height for the card around it, measured; nothing in the big view of ⤢ (no scrolling part around it) */
+/** the box's max-height for the card around it, measured; nothing in the big view of ⤢ (no main part around it) */
 function fitHeight(el: HTMLElement): void {
   const scroll = el.closest<HTMLElement>('[data-scroll]');
   const card = el.closest<HTMLElement>('[data-card]');
   if (!scroll || !card || !scroll.contains(card)) return;
   const rest = card.getBoundingClientRect().height - el.getBoundingClientRect().height;
-  // the gutter above the first card: the top padding of the scrolling part's column (16 px, 24 px from lg)
+  // the gutter above the first card: the top padding of the main part's column (16 px, 24 px from lg)
   const column = scroll.firstElementChild;
   const gutter = column ? parseFloat(getComputedStyle(column).paddingTop) : 0;
   const next = boxMax(rest, gutter);
