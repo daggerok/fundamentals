@@ -341,7 +341,6 @@ export const RU: Record<string, string> = {
   '💰 Cash Flow': '💰 Денежный поток',
   '🏦 Balance Sheet': '🏦 Баланс',
   '📈 Per Share & Other': '📈 На акцию и прочее',
-  'No interim (6-K) reports for this company: its annual and quarterly reports are under Y and Q.': 'У компании нет промежуточных отчётов (6-K): её годовые и квартальные отчёты в режимах Y и Q.',
   'The company reports none of these metrics in this mode.': 'Ни одной метрики этого раздела в этом режиме компания не отчитывает.',
   '{sym} is not in the static cache.': '{sym} нет в статическом кэше.',
   'The SEC proxy is not reachable.': 'SEC-прокси недоступен.',

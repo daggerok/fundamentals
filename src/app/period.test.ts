@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { hasOwnTtm, hasQuarterlyReports, isPeriod, lineOf, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from './period';
+import { hasOwnTtm, hasQuarterlyReports, pageMode, isPeriod, lineOf, modeOf, periodOf, periodOff, shownPeriod, type Period, type PeriodScope } from './period';
 
 const all: Period[] = ['Y', 'Q', 'TTM', 'I'];
 const offs = (s: PeriodScope) => all.map((p) => periodOff(p, s));
@@ -62,4 +62,16 @@ test('own TTM: a flow sums 4 quarters (differs), a balance is the quarter itself
   expect(hasOwnTtm(quarters, q([10, 11, 12, 13]))).toBe(false);
   expect(hasOwnTtm(quarters, q([null, null, null, null]))).toBe(false);
   expect(hasOwnTtm(quarters, undefined)).toBe(false);
+});
+
+test('the page draws Annual for a period the company has not got, else the chosen one', () => {
+  const us = { interim: false, quarterly: true };
+  const foreign20F = { interim: false, quarterly: false };
+  const sixK = { interim: true, quarterly: false };
+  expect(pageMode('Q', us)).toBe('Q');
+  expect(pageMode('I', us)).toBe('Y');
+  expect(pageMode('Q', foreign20F)).toBe('Y');
+  expect(pageMode('Q', sixK)).toBe('Y');
+  expect(pageMode('I', sixK)).toBe('I');
+  expect(pageMode('Y', foreign20F)).toBe('Y');
 });

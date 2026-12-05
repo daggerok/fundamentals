@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { attempt, type Attempt } from '../app/attempt';
 import type { Mode } from '../app/prefs';
-import { hasQuarterlyReports } from '../app/period';
+import { hasQuarterlyReports, pageMode } from '../app/period';
 import { proc, type Processed } from '../app/process';
 import { fiscalYearEnd, newestFiling } from '../app/provenance';
 import { hasInterimReports } from '../app/section-data';
@@ -13,6 +13,8 @@ import { verdictOf, type VerdictResult } from '../app/verdict';
 import { normalizeFacts, type ReportingInfo } from '../data-utils';
 
 export type CompanyModel = {
+  /** the mode the page draws: the chosen one, or Annual when the company has not got it (app/period.ts pageMode) */
+  mode: Mode;
   /** the facts processed in the page's mode; null without facts, `error` when they could not be processed (U14) */
   processed: Attempt<Processed> | null;
   pd: Processed | null;
@@ -31,12 +33,21 @@ export type CompanyModel = {
   verdictFor: (key: string) => VerdictResult;
 };
 
-export function useCompanyModel(factsCache: any, mode: Mode, preferUsd: boolean, ticker: string | undefined, sic: string | undefined): CompanyModel {
+export function useCompanyModel(factsCache: any, chosen: Mode, preferUsd: boolean, ticker: string | undefined, sic: string | undefined): CompanyModel {
   // computed once per facts, mode and currency preference. An unexpected shape of the facts that makes it throw shows the
   // red notice instead of a blank page (U14)
+  const asked = useMemo(
+    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), chosen, preferUsd, ticker, sic)) : null),
+    [factsCache, chosen, preferUsd, ticker, sic],
+  );
+  // which periods the company reports (the forms are the same in every mode); a mode it has not got draws Annual
+  const forms = asked?.value?.reporting.availableForms;
+  const interim = hasInterimReports(forms);
+  const quarterly = hasQuarterlyReports(forms);
+  const mode = pageMode(chosen, { interim, quarterly });
   const processed = useMemo(
-    () => (factsCache ? attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, ticker, sic)) : null),
-    [factsCache, mode, preferUsd, ticker, sic],
+    () => (mode === chosen || !factsCache ? asked : attempt(() => proc(normalizeFacts(factsCache), mode, preferUsd, ticker, sic))),
+    [asked, mode, chosen, factsCache, preferUsd, ticker, sic],
   );
   const pd = processed?.value ?? null;
   // the company in every mode, each derived once per facts: the page's mode is `processed` above, the others when a
@@ -57,8 +68,6 @@ export function useCompanyModel(factsCache: any, mode: Mode, preferUsd: boolean,
   const reporting: ReportingInfo | null = pd?.reporting ?? null;
   const fye = useMemo(() => (factsCache ? attempt(() => fiscalYearEnd(normalizeFacts(factsCache))).value : null), [factsCache]);
   const filing = useMemo(() => (factsCache ? attempt(() => newestFiling(normalizeFacts(factsCache))).value : null), [factsCache]);
-  const interim = hasInterimReports(reporting?.availableForms);
-  const quarterly = hasQuarterlyReports(reporting?.availableForms);
   const verdictFor = useMemo(() => {
     const done = new Map<string, VerdictResult>();
     return (key: string): VerdictResult => {
@@ -66,5 +75,5 @@ export function useCompanyModel(factsCache: any, mode: Mode, preferUsd: boolean,
       return done.get(key)!;
     };
   }, [modes, quarterly]);
-  return { processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor };
+  return { mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor };
 }

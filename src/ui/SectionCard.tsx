@@ -13,7 +13,7 @@ import { memo } from 'react';
 import { t, type Lang } from '../app/i18n';
 import type { Mode, View } from '../app/prefs';
 import { hasValues, type Processed } from '../app/process';
-import { emptyReason, splitByData } from '../app/section-data';
+import { splitByData } from '../app/section-data';
 import type { SectionDef } from '../app/statements';
 import { Card } from './Card';
 import type { VerdictResult } from '../app/verdict';
@@ -46,7 +46,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   // a section without data keeps its head and, in the Table view, its ⤢ (controls always shown) and says why in one
   // line (U12)
   if (!shown.length) {
-    const why = <p className={`text-sm ${MUTED}`} data-section-empty>{emptyText(emptyReason(mode, interim))}</p>;
+    const why = <p className={`text-sm ${MUTED}`} data-section-empty>{emptyText()}</p>;
     return <Card id={section.titleKey} title={title} tools={exportTool} expand={view === 'T' ? why : undefined}>{why}</Card>;
   }
 

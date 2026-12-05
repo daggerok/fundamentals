@@ -213,10 +213,9 @@ export function sectionTitle(titleKey: string): string | undefined {
   return titles[titleKey];
 }
 
-/** the text of a section without rows (app/section-data.ts emptyReason) */
-export function emptyText(reason: string): string {
-  return reason === 'no-interim' ? t('No interim (6-K) reports for this company: its annual and quarterly reports are under Y and Q.') : t('The company reports none of these metrics in this mode.');
-}
+/** the text of a section without rows; a mode the company has not got never gets here, the page draws Annual then
+ * (app/period.ts pageMode) */
+export const emptyText = (): string => t('The company reports none of these metrics in this mode.');
 
 /** the words of a failed load (app/load-error.ts kinds); the raw probe lines stay in Debug */
 export function loadErrorText(f: LoadFailure): string {

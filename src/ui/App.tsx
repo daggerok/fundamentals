@@ -154,7 +154,8 @@ export function App() {
   // Last successfully probed bases (may equal configured, or a fallback candidate)
   const [wwwBase, setWwwBase] = useState<string | null>(null);
   const [dataBase, setDataBase] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(fromUrl.mode ?? prefs.mode);
+  // the mode chosen in the switch; the page draws `mode` of the company model below, Annual when the company has not got the chosen one
+  const [chosenMode, setMode] = useState<Mode>(fromUrl.mode ?? prefs.mode);
   const [dataSource, setDataSource] = useState<DataSource>(prefs.dataSource);
   const [preferUsd, setPreferUsd] = useState<boolean>(prefs.preferUsd);
   const [view, setView] = useState<View>(fromUrl.view ?? prefs.view);
@@ -189,7 +190,7 @@ export function App() {
   }, []);
 
   // the dashboard's data worked out of the facts (ui/useCompanyModel.ts, shared with the embed mode)
-  const { processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, mode, preferUsd, company?.ticker, company?.sic);
+  const { mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, chosenMode, preferUsd, company?.ticker, company?.sic);
   // the company verdict over its five areas (app/scorecard.ts), once per company, for the header chip, the navbar button
   // and the verdict panel; the panel's chosen area lives until another company, and the panel closes with it and in Compare
   const industryKind = pd?.industry.kind;
@@ -255,8 +256,8 @@ export function App() {
 
   // every change of the choices is saved at once (no beforeunload: the stored record is always current)
   useEffect(() => {
-    savePrefs(storage(), { ticker, mode, view, scale: textScale.get(), dataSource, preferUsd, qLine: chartPeriods.get().line, periodOverrides: chartPeriods.get().overrides, colourBy: chartColourBy.get() });
-  }, [ticker, mode, view, dataSource, preferUsd]);
+    savePrefs(storage(), { ticker, mode: chosenMode, view, scale: textScale.get(), dataSource, preferUsd, qLine: chartPeriods.get().line, periodOverrides: chartPeriods.get().overrides, colourBy: chartColourBy.get() });
+  }, [ticker, chosenMode, view, dataSource, preferUsd]);
 
   // the company on screen goes to IndexedDB for the next visit; localStorage stays free of the facts (U28)
   useEffect(() => {
@@ -471,7 +472,7 @@ export function App() {
         return res.json();
       },
     });
-  const compareEntries = useCompareData(compare ?? NO_COMPARE, mode, preferUsd, dataSource, loadCompare);
+  const compareEntries = useCompareData(compare ?? NO_COMPARE, chosenMode, preferUsd, dataSource, loadCompare);
 
   // Retry repeats what failed (U9): the last failed search, or the ticker list when that is what failed
   // the address follows the company on screen, the period and the view: a new company is a new history entry, a switch
@@ -492,8 +493,8 @@ export function App() {
     const now = readUrlState(window.location.search);
     const changed = !!shown && !!lastShown.current && shown !== lastShown.current;
     if (shown) lastShown.current = shown;
-    writeUrlState({ ticker: shown ?? now.ticker, mode, view, compare: compare ?? undefined }, toggled || (changed && now.ticker !== shown) ? 'push' : 'replace');
-  }, [company?.ticker, mode, view, compare]);
+    writeUrlState({ ticker: shown ?? now.ticker, mode: chosenMode, view, compare: compare ?? undefined }, toggled || (changed && now.ticker !== shown) ? 'push' : 'replace');
+  }, [company?.ticker, chosenMode, view, compare]);
 
   // the company of a link, once the cache and the ticker list had their turn
   useEffect(() => {
@@ -619,7 +620,7 @@ export function App() {
                 the title and the accessible name. One period switch, Annual | Quarters | TTM | Interim, the page's choice
                 (a chart's own one is set in its big view, ui/PeriodPills.tsx); the groups wrap whole, never inside a track */}
             <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:w-full">
-              <PeriodPills value={shownPeriod(periodOf(mode, line), pageScope)} onChange={choosePeriod} offOf={(p) => periodOff(p, pageScope)} scope="page" />
+              <PeriodPills value={shownPeriod(periodOf(compare ? chosenMode : mode, line), pageScope)} onChange={choosePeriod} offOf={(p) => periodOff(p, pageScope)} scope="page" />
               <ViewToggle view={view} setView={setView} />
             </div>
           </div>
@@ -767,8 +768,8 @@ export function App() {
         )}
 
         {compare && (
-          <ErrorBoundary resetKey={`${compare.join(',')}|${mode}|${view}|${preferUsd}`}>
-            <CompareView list={compare} entries={compareEntries} mode={mode} view={view} dataSource={dataSource} tickers={tickers}
+          <ErrorBoundary resetKey={`${compare.join(',')}|${chosenMode}|${view}|${preferUsd}`}>
+            <CompareView list={compare} entries={compareEntries} mode={chosenMode} view={view} dataSource={dataSource} tickers={tickers}
               onAdd={(sym) => setCompare((l) => addCompany(l ?? [], sym))}
               onRemove={(sym) => setCompare((l) => { const next = removeCompany(l ?? [], sym); return next.length ? next : null; })}
               onClose={() => withTransition('vt-compare', () => setCompare(null))} />
