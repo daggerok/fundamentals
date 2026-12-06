@@ -2,7 +2,7 @@
 /// <reference types="node" />
 // Checks of config, not of markup (moved from ui-shell.test.ts when its source-text checks became render tests, UI review
 // U34): the one proxy command the UI shows (drawn by ui/ProxyHelp.tsx, render test in search.test.tsx) is the serve:proxy
-// script, both relays start without recursion, and the SEC cache workflow runs only by hand
+// script, both relays start without recursion, and the SEC cache workflow runs once every workday evening and by hand
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,9 +27,11 @@ describe('proxy guidance', () => {
 });
 
 describe('SEC cache schedule', () => {
-  test('runs only by hand (no schedule, owner 2026-11-14) with the half-second request delay', () => {
-    expect(updateWorkflow).not.toMatch(/^\s*schedule:/m);
-    expect(updateWorkflow).not.toMatch(/^\s*-?\s*cron:/m);
+  // one evening minute after Stocks (owner 2026-12-06, data-update-schedule plan answer 5), New York time; a second
+  // cron line would bring back the morning run the owner did not want
+  test('runs once every workday evening and by hand, with the half-second request delay', () => {
+    expect(updateWorkflow.match(/^\s*-?\s*cron:.*$/gm)).toEqual(["    - cron: '23 20 * * 1-5'"]);
+    expect(updateWorkflow).toContain('timezone: America/New_York');
     expect(updateWorkflow).toContain('workflow_dispatch:');
     expect(updateWorkflow).toContain('MAX_FETCHES: "500"');
     expect(updateWorkflow).toContain('MAX_RETRIES: "2"');
