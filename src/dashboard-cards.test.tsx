@@ -141,6 +141,10 @@ test('a chart ⤢ opens that one chart big with its name, latest value and hover
   const win = dialog()!;
   expect(win.getAttribute('aria-label')).toBe('Revenue');
   expect(win.querySelectorAll('[data-chart-big] svg[role="img"]').length).toBe(1);
+  // the full screen view: the chart sits in the box that takes the room under the head; with no layout here its height
+  // is the fallback from the window's size (app/chart-size.ts)
+  const { bigFallback } = await import('./app/chart-size');
+  expect(win.querySelector('[data-chart-room] > [data-chart-big] svg')!.getAttribute('height')).toBe(String(bigFallback(window.innerWidth, window.innerHeight)));
   expect(win.querySelector('[data-zoom-tools] [data-chart-latest]')!.textContent).toBe(revenue.querySelector('[data-chart-latest]')!.textContent);
   // the section's other charts stay in the card
   expect(win.querySelector('[data-chart]')).toBeNull();
