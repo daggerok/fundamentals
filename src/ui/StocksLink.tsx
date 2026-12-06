@@ -56,7 +56,7 @@ export function StocksLink({ ticker }: { ticker: string | undefined }) {
           </a>
         }
       >
-        <iframe src={frame} title={title} className="h-[78vh] w-full rounded-lg border-0 bg-white dark:bg-slate-950" data-stocks-frame />
+        <iframe src={frame} title={title} className="min-h-0 w-full flex-1 rounded-lg border-0 bg-white dark:bg-slate-950" data-stocks-frame />
       </Zoom>
     </span>
   );

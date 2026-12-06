@@ -80,6 +80,9 @@ test('the company header links its Stocks ticker page, and its window button ope
   document.documentElement.classList.add('dark');
   await press(document.querySelector('[data-stocks-window]'));
   expect(frame()!.getAttribute('src')).toBe('https://daggerok.github.io/Stocks/?embed=1&theme=dark&lang=ru#ticker=JPM');
+  // the frame takes the room of the full screen window, not a share of the screen height (owner 2026-12-05)
+  expect(frame()!.className.split(' ')).toContain('flex-1');
+  expect(frame()!.className).not.toContain('vh]');
   expect(chip()!.textContent).toContain('рейтинги, оценка');
   expect(document.querySelector('[data-stocks-window]')!.getAttribute('aria-label')).toBe('Открыть Stocks в окне поверх страницы');
   // one split chip: the link and the window button in one box, the button draws a window (a rect), not ⤢

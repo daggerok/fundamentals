@@ -4,7 +4,7 @@
 // until then. The columns keep the oldest first order. It is also bounded in height (U16): its card fits what the
 // page shows between the navbar and the footer (`--main-h`, ui/useViewHeight.ts) with one gutter above it, the rest of the card measured
 // (app/box-max.ts), so the period row, sticky at its top (ui/MetricTable.tsx), stays in view while the rows scroll; in
-// the big view of ⤢ (outside that part) the window's height less 7 rem. Its scrollbars lie in the page's gutters outside
+// the big view of ⤢ (outside that part) at most the window's height less 7 rem, and the full screen window shrinks the box to the room it has (a flex item that scrolls may shrink). Its scrollbars lie in the page's gutters outside
 // the card, in the accounts style (ui/GutterScrollbars.tsx, owner 2026-12-03: the grey bar at the card's edge "is not by
 // style"): the box has none of its own, so a bar never takes room from the last column or moves the table
 import * as React from 'react';

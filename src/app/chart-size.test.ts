@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 /// <reference lib="esnext" />
 import { expect, test } from 'bun:test';
-import { bigHeight, bigWidth, tileHeight } from './chart-size';
+import { bigFallback, bigWidth, roomHeight, tileHeight } from './chart-size';
 
 test('a tile chart is 40 % of its width, 140 to 200 px tall', () => {
   expect(tileHeight(200)).toBe(140);
@@ -9,16 +9,25 @@ test('a tile chart is 40 % of its width, 140 to 200 px tall', () => {
   expect(tileHeight(900)).toBe(200);
 });
 
-test('a big chart starts at the width of the window less its padding: 96 % of the screen, 16 px off a phone, 100rem at most', () => {
-  expect(bigWidth(1440)).toBe(1332); // 96 % of 1440 = 1382.4, less 50
-  expect(bigWidth(390)).toBe(308); // 390 - 32 = 358, less 50
-  expect(bigWidth(2560)).toBe(1550); // 1600, less 50
+test('a big chart starts as wide as the full screen window less its padding: the screen less the gutter (16 px, 24 px from 1024) on both sides', () => {
+  expect(bigWidth(1440)).toBe(1342); // 1440 - 48 - 50
+  expect(bigWidth(390)).toBe(308); // 390 - 32 - 50
+  expect(bigWidth(2560)).toBe(2462); // no 100rem cap any more
+  expect(bigWidth(1023)).toBe(941);
+  expect(bigWidth(1024)).toBe(926);
   expect(bigWidth(200)).toBe(200);
 });
 
-test('a big chart is 45 % of its width, no taller than the screen leaves, at least 220 px', () => {
-  expect(bigHeight(1332, 900)).toBe(599);
-  expect(bigHeight(1332, 600)).toBe(470); // 600 - 130
-  expect(bigHeight(308, 844)).toBe(220);
-  expect(bigHeight(1000, 300)).toBe(220);
+test('before its box is measured a big chart is as tall as the full screen window leaves, at least 200 px', () => {
+  expect(bigFallback(1440, 900)).toBe(766); // 900 - 48 - 86
+  expect(bigFallback(390, 844)).toBe(726); // 844 - 32 - 86
+  expect(bigFallback(2056, 1290)).toBe(1156);
+  expect(bigFallback(1000, 300)).toBe(200);
+});
+
+test('a big chart takes the room its box measured, never less than the least, the fallback before a measure', () => {
+  expect(roomHeight({ measured: 812.6, fallback: 480 })).toBe(812);
+  expect(roomHeight({ measured: 120, fallback: 480 })).toBe(200);
+  expect(roomHeight({ measured: 0, fallback: 480 })).toBe(480);
+  expect(roomHeight({ measured: 90, fallback: 480, least: 80 })).toBe(90);
 });

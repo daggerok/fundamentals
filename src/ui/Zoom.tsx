@@ -13,13 +13,16 @@ import { CORNER_BUTTON, CloseIcon } from './icons';
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const MS = 280;
+// wide = the full screen view (owner 2026-12-05 in accounts: "fix should make it full screen view"): the whole window but
+// the page gutter, so a chart in it can take all the height (ui/MetricChart.tsx BigPlot); text keeps its reading width
+const WIDTH = { wide: 'h-full', text: 'max-w-3xl' } as const;
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]';
 const focusables = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length > 0);
 
-export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide' }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; /** wide for charts and tables, text for reading (the Guide) */ size?: 'wide' | 'text' }) {
+export function Zoom({ open, title, onClose, children, tools, origin, size = 'wide' }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode; origin?: React.RefObject<HTMLElement | null>; /** wide: the full screen view for charts, tables and the Stocks frame; text: the reading width of the Guide */ size?: 'wide' | 'text' }) {
   const [mounted, setMounted] = useState(open);
   const panel = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
@@ -94,9 +97,9 @@ export function Zoom({ open, title, onClose, children, tools, origin, size = 'wi
   // drawn into <body>, not inside the card: a card in the packed columns with its own view-transition layer would let
   // the next card paint over the window (owner 2026-11-24 found it)
   return createPortal((
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:p-6" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
-      <div ref={panel} className={`card relative flex max-h-full w-full ${size === 'text' ? 'max-w-3xl' : 'max-w-[min(96vw,100rem)]'} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
+      <div ref={panel} className={`card relative flex max-h-full w-full ${WIDTH[size]} flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
         {/* a text to read (the Guide) scrolls under its head: the title, the search and ✕ stay in view */}
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${size === 'text' ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-white px-6 pb-3 pt-5 dark:border-slate-800 dark:bg-slate-900' : ''}`}>
