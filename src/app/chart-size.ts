@@ -30,3 +30,11 @@ export const bigFallback = (viewportW: number, viewportH: number): number =>
  */
 export const roomHeight = ({ measured, fallback, least = 200 }: { measured: number; fallback: number; least?: number }): number =>
   measured > 0 ? Math.max(least, Math.floor(measured)) : fallback;
+
+/**
+ * where the hover tip of a big chart with several lines stands (ui/CompareChart.tsx): inside the drawing beside the
+ * crosshair, on its right in the left half and on its left in the right half, `gap` px away, so it never covers the
+ * points under the pointer and never leaves the window
+ */
+export const tipBeside = (x: number, width: number, gap = 12): { left: number } | { right: number } =>
+  x < width / 2 ? { left: Math.round(x + gap) } : { right: Math.round(width - x + gap) };

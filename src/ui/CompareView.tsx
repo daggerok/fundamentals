@@ -141,8 +141,10 @@ export function CompareView({ list, entries, mode, view, dataSource, tickers, on
         <p className={`text-xs ${MUTED}`}>{t('Each company with its own fiscal years and quarters; only the periods all of them have are shown')}</p>
       </section>
 
+      {/* ⤢ of the card only in Table view; in Charts view each chart has its own ⤢ (ui/CompareChart.tsx, owner 2026-12-03:
+          "we must have it for each individual chart but not for the card") */}
       <Card id="compare.section" title={title} lead={labels.length ? <span className={`text-xs ${MUTED}`} data-compare-periods>{t('{from} to {to}', { from: labels[0]!, to: labels[labels.length - 1]! })}</span> : undefined}
-        expand={<CompareBody metrics={metrics} labels={labels} mode={mode} view={view} noIndexLine={noIndexLine} indexed={indexed} />}>
+        expand={view === 'T' ? <CompareBody metrics={metrics} labels={labels} mode={mode} view={view} noIndexLine={noIndexLine} indexed={indexed} /> : undefined}>
         {!ok.length ? (
           <p className={`text-sm ${MUTED}`} data-compare-empty>{loading ? t('Loading the companies…') : t('Add a company to compare')}</p>
         ) : !labels.length ? (

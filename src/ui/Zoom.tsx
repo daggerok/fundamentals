@@ -14,7 +14,7 @@ import { CORNER_BUTTON, CloseIcon } from './icons';
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const MS = 280;
 // wide = the full screen view (owner 2026-12-05 in accounts: "fix should make it full screen view"): the whole window but
-// the page gutter, so a chart in it can take all the height (ui/MetricChart.tsx BigPlot); text keeps its reading width
+// the page gutter, so a chart in it can take all the height (ui/BigRoom.tsx); text keeps its reading width
 const WIDTH = { wide: 'h-full', text: 'max-w-3xl' } as const;
 
 // what Tab can reach inside the window: no disabled controls, no tabindex -1 (the ‹ › of a strip), nothing inert or hidden

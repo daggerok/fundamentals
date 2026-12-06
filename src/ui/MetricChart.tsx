@@ -10,7 +10,7 @@
 // narrower than the screen scale the drawing down instead of cutting it (index.css print view)
 // ⤢ at the far right of the head opens this one chart big in a window over the page (ui/Zoom.tsx, owner 2026-12-03:
 // "we must have it for each individual chart but not for the card"): its name as the title, the latest value and its
-// change next to ✕, the same line with its own crosshair and tip, taking all the height of the full screen window (app/chart-size.ts).
+// change next to ✕, the same line with its own crosshair and tip, taking all the height of the full screen window (ui/BigRoom.tsx, app/chart-size.ts).
 // A metric with one value is a number, not a line, and has no ⤢. The TTM line of a Q mode chart (`ttm`, owner
 // 2026-12-03: "we have this jumpings I dont like") is drawn smooth (app/chart-scale.ts smoothPath) with a dot only at its
 // newest point, its tip and name say TTM; Quarters | TTM sits in its big view (`zoomTools`) and sets this chart's own line,
@@ -21,14 +21,13 @@ import * as React from 'react';
 import { useRef, useState } from 'react';
 import { latestChange } from '../app/chart-head';
 import { chartScale, lineRuns, nearestIndex, periodPositions, smoothPath, xLabelIndexes } from '../app/chart-scale';
-import { bigFallback, bigWidth, roomHeight, tileHeight } from '../app/chart-size';
+import { tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
 import type { VerdictResult } from '../app/verdict';
 import type { LineColor } from '../app/verdict-look';
+import { BigRoom } from './BigRoom';
 import { compact, formatValue, rowUnit } from './format';
-import { useBoxHeight } from './useBoxHeight';
-import { useWidth } from './useWidth';
 import { VerdictMark } from './VerdictMark';
 import { verdictReason, verdictWord } from './verdict-words';
 import { derivedText } from './words';
@@ -115,7 +114,7 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
       <Plot line={line} width={W} height={tileHeight(W)} />
       <Zoom open={open} title={label} origin={box} onClose={() => setOpen(false)}
         tools={<>{zoomTools}<VerdictMark result={verdict} unit={unit} word /><Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
-        <BigPlot line={line} />
+        <BigRoom>{(w, h) => <Plot line={line} width={w} height={h} />}</BigRoom>
       </Zoom>
     </div>
   );
@@ -136,25 +135,6 @@ function Latest({ line, className = '', style }: { line: Line; className?: strin
         </span>
       )}
     </span>
-  );
-}
-
-/** the line big in the full screen window (owner 2026-12-05 in accounts: "fix should make it full screen view"): as wide
- * as the window, measured once it is there (a first guess from the screen), and as tall as the room left under the
- * window's head (the outer box takes that room, ui/useBoxHeight.ts measures it, app/chart-size.ts roomHeight). The
- * outer box does not clip: the hover tip stands above the drawing */
-function BigPlot({ line }: { line: Line }) {
-  const [ref, measured] = useWidth<HTMLDivElement>();
-  const room = useRef<HTMLDivElement>(null);
-  const roomPx = useBoxHeight(room);
-  const width = Math.max(200, Math.floor(measured || bigWidth(window.innerWidth)));
-  const height = roomHeight({ measured: roomPx, fallback: bigFallback(window.innerWidth, window.innerHeight) });
-  return (
-    <div ref={room} className="min-h-0 flex-1" data-chart-room>
-      <div ref={ref} className="min-w-0" data-chart-big>
-        <Plot line={line} width={width} height={height} />
-      </div>
-    </div>
   );
 }
 
