@@ -163,7 +163,7 @@ fundamentals/
 │   ├── ci.yaml                  # bun test, tsc, build, build-github-pages, npm-check-updates
 │   ├── dependency-updates.yml   # manual dependency upgrade
 │   ├── github-pages.yml
-│   └── update-data.yml          # manual SEC data refresh
+│   └── update-data.yml          # SEC data refresh: workdays 20:23 New York and by hand
 └── package.json
 ```
 
@@ -285,7 +285,9 @@ bun run data:fetch
 ```
 
 Writes `data/fundamentals/company_tickers.json` + `data/fundamentals/index.json`.  
-GitHub Action **Update SEC data** runs this by hand (`workflow_dispatch`, no schedule since 2026-11-14) via `astral-sh/setup-uv`.
+GitHub Action **Update SEC data** runs this every workday at 20:23 New York time, after Stocks (owner 2026-12-06), and by hand (`workflow_dispatch`), via `astral-sh/setup-uv`.
+
+The data schedule of the workflow: one evening minute computed for this repo from measured run times (`.claude/tools/etfs/etf-std/schedule.ts --print fundamentals` in the agentic workspace), so the data apps that read SEC start one after another instead of all at once. `scripts/slot-guard.ts` lets one successful run serve a slot (morning 9:30 to 19:59, evening 20:00 to 9:29): a late or second automatic start (the schedule, or a dispatch with `advanced` `{"starter":"..."}`) ends green in seconds, a manual run always runs. The data commit is the shared `scripts/data-commit.ts`: a run whose values did not change commits nothing, every data commit is `chore(data): update data`, and 10 or more data commits in a row at the tip of `master` become one commit (`--force-with-lease`, the files stay the same and no other commit is rewritten; repository variable `SQUASH_AFTER`, `0` = never). Both files are shared blocks of the workspace tools, never edited here. GitHub Pages redeploys after a data run only when that run committed something.
 
 - Gaps of a row are filled from listed aliases (`FILL_CON`) and from aliases the filings prove: the same number under two tags in 3 periods, never two numbers in one filing
   (RU: пропуски строки заполняются из списка алиасов `FILL_CON` и из алиасов, которые доказывают сами отчёты: одно число под двумя тегами в 3 периодах, и никогда два числа в одном отчёте)

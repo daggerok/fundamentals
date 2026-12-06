@@ -14,8 +14,32 @@ concurrency:
   group: "pages"
   cancel-in-progress: false
 jobs:
-  deploy:
+  fresh:
+    # a data run that committed nothing (the slot guard skipped it, or no data changed) leaves the branch at the commit it
+    # started on: then there is nothing new to deploy. A push, a manual run, or a failed look at the branch deploys
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.tip.outputs.deploy }}
+    steps:
+      - name: New commit since the data run started
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_run ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RUN_BRANCH" --jq .sha) || tip=""
+          if [ "$tip" = "$RUN_SHA" ]; then echo "the data run committed nothing ($RUN_BRANCH is still $RUN_SHA): no redeploy"; echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else echo "deploy=true" >> "$GITHUB_OUTPUT"; fi
+
+  deploy:
+    needs: fresh
+    if: needs.fresh.outputs.deploy == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -3,16 +3,61 @@
 name: Update SEC data
 
 on:
-  # manual runs only (owner 2026-11-14: no scheduled workflows except gex, save Actions minutes)
-  workflow_dispatch: {}
+  # one evening run every workday after Stocks (owner 2026-12-06, answer 5 of the data-update-schedule plan): the minute
+  # comes from `bun <workspace>/.claude/tools/etfs/etf-std/schedule.ts --print fundamentals`, copied here by hand
+  schedule:
+    - cron: '23 20 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      advanced:
+        description: 'JSON object of run options: starter (an automatic start, the slot guard applies), e.g. {"starter":"mac"}; a manual run leaves it {}'
+        required: false
+        default: '{}'
+        type: string
 
 permissions:
   contents: write
   actions: write
 
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
 jobs:
-  update:
+  slot-guard:
+    # one successful run per slot (morning 9:30-19:59, evening 20:00-9:29 New York) for automatic starts: the schedule
+    # and a dispatch with advanced {"starter": ...}; a manual run always runs (scripts/slot-guard.ts, shared etf-std block)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.guard.outputs.run }}
+    steps:
+      - name: Checkout the guard only
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/slot-guard.ts
+          sparse-checkout-cone-mode: false
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: One successful run per slot
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_INPUTS: ${{ toJSON(inputs) }}
+        run: bun ./scripts/slot-guard.ts guard
+
+  update:
+    needs: slot-guard
+    if: needs.slot-guard.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       PYTHONUNBUFFERED: "1"
       MAX_FETCHES: "500"
@@ -28,7 +73,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          # This job only needs the current tree and a minimal history for its push.
+          persist-credentials: false
+          # the data commit deepens this shallow clone itself when it looks for 10 data commits to squash
           fetch-depth: 2
 
       - uses: ./.github/actions/uv
@@ -47,19 +93,18 @@ jobs:
 
       - name: Commit and push refreshed data
         id: push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SQUASH_AFTER: ${{ vars.SQUASH_AFTER }}
         run: |
           git config user.name  "Maksim Kostromin"
           git config user.email "daggerok@gmail.com"
-          git add data/ docs/data-gaps.md || true
-          git diff --staged -- docs/data-gaps.md >> "$GITHUB_STEP_SUMMARY" || true
-          if git diff --staged --quiet; then
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-            echo "No data changes — nothing to commit."
-          else
-            git commit -m "chore(data): refresh SEC static cache"
-            git push
-            echo "pushed=true" >> "$GITHUB_OUTPUT"
-          fi
+          git diff -- docs/data-gaps.md >> "$GITHUB_STEP_SUMMARY" || true
+          before=$(git rev-parse HEAD)
+          # shared block: values that did not change commit nothing, 10+ data commits at the tip become one, one message
+          # chore(data): update data, the token reaches git only for the push, master moved -> rebase and retry
+          bun ./scripts/data-commit.ts data docs/data-gaps.md
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then echo "pushed=true" >> "$GITHUB_OUTPUT"; else echo "pushed=false" >> "$GITHUB_OUTPUT"; fi
 
       # Pushes made with GITHUB_TOKEN do not emit a push workflow run. Dispatch
       # CI explicitly so refreshed data commits are validated as well.
