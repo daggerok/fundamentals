@@ -640,9 +640,10 @@ export function App() {
           {/* the folded row of a phone; from sm up its wrappers leave no box and the buttons lie in this row (index.css .nav-fold) */}
           <div id="nav-buttons" className={`slide-wrap nav-fold ${menuOpen ? 'open' : ''}`} inert={phone && !menuOpen}><div className="slide-inner">
           <div className="flex w-full items-center justify-evenly gap-0.5 sm:w-auto sm:justify-end sm:-ml-[9px]">
-            {/* order (accounts): the log, settings, the Guide, language, then the theme last on the right */}
+            {/* order (accounts, owner 2026-12-05: "switch on navbar settings and guide icons"): the log, the Guide (pattern in-app-guide), settings, language, then the theme last on the right */}
             <VerdictNavButton verdict={!compare && sc ? sc.verdict : null} open={panel === 'verdict'} onToggle={() => togglePanel('verdict')} />
             <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
+            <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
             <button
               type="button"
               onClick={() => togglePanel('settings')}
@@ -654,7 +655,6 @@ export function App() {
             >
               ⚙️
             </button>
-            <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
             <LangButton />
             {phone ? <Slot slot={themeAway} /> : themeButton}
           </div>
