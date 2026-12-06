@@ -99,6 +99,7 @@ export function guideTopics(): GuideTopic[] {
       title: t('Settings, language, theme'),
       body: [
         t('⚙️ holds the data source, the chart colours, the palette and the resets; the flag switches English and Russian, the last button the theme (light, dark, as the system). Every choice stays in this browser'),
+        t('The theme button shows the theme in use. A click moves Light, then Dark, then Auto. An A on the icon means Auto: the page follows the theme of your system (macOS, Windows, phone) and changes with it at once, without a reload. The choice is kept for this app only'),
       ],
     },
     {
