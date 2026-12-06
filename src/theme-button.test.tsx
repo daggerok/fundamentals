@@ -59,3 +59,20 @@ test('without a stored choice the theme follows the system; Settings shows the s
   await press(document.querySelector('[aria-controls="settings-wrap"]'));
   expect(document.querySelectorAll('#settings-wrap [data-theme-button]').length).toBe(1);
 });
+
+test('another tab saved a mode: the page follows it and writes nothing; other keys change nothing; a removed key means system', async () => {
+  const { renderApp } = await kit();
+  const { act } = await import('react');
+  localStorage.setItem('fundamentals-theme', 'light');
+  unmount = (await renderApp()).unmount;
+  const send = (key: string, newValue: string | null) => act(async () => { window.dispatchEvent(new StorageEvent('storage', { key, newValue })); await new Promise((r) => setTimeout(r, 5)); });
+  await send('fundamentals-theme', 'dark');
+  expect(document.documentElement.classList.contains('dark')).toBe(true);
+  expect(button().getAttribute('data-theme-button')).toBe('dark');
+  expect(localStorage.getItem('fundamentals-theme')).toBe('light');
+  await send('other-theme', 'light');
+  expect(button().getAttribute('data-theme-button')).toBe('dark');
+  await send('fundamentals-theme', null);
+  expect(button().getAttribute('data-theme-button')).toBe('system');
+  expect(button().textContent).toBe('☀A');
+});

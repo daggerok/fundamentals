@@ -21,7 +21,7 @@ export function ThemeButton({ theme }: { theme: Pick<Theme, 'mode' | 'systemDark
     <button type="button" onClick={theme.cycle} title={text} aria-label={text} data-theme-button={theme.mode} className="tb sun">
       <span className="relative inline-flex">
         {icon.icon}
-        {icon.auto && <span className="absolute -right-2 -top-1.5 text-[8px] font-bold leading-none">A</span>}
+        {icon.auto && <span data-auto className="absolute -right-1.5 -top-1 text-[8px] font-bold leading-none">A</span>}
       </span>
     </button>
   );
