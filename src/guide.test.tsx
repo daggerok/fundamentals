@@ -71,6 +71,15 @@ test('📖 opens the Guide: the topics, then every metric with its formula and h
   expect(document.querySelector('[data-guide-metric="capex"]')!.textContent).toEndWith('Spending: how much is right depends on the business');
 });
 
+test('📖 sits right before ⚙️, then the language (owner 2026-12-05, pattern in-app-guide)', async () => {
+  await open();
+  const nav = Array.from(document.querySelectorAll('#nav-buttons button'));
+  const at = nav.indexOf(button());
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(nav[at + 1]!.getAttribute('aria-controls')).toBe('settings-wrap');
+  expect(nav[at + 2]!.hasAttribute('data-lang-button')).toBe(true);
+});
+
 test('one search finds in the topics and the metrics; nothing found says so', async () => {
   await open();
   const { press } = await kit();
