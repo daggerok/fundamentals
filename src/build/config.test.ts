@@ -30,7 +30,7 @@ describe('SEC cache schedule', () => {
   // one evening minute after Stocks (owner 2026-12-06, data-update-schedule plan answer 5), New York time; a second
   // cron line would bring back the morning run the owner did not want
   test('runs once every workday evening and by hand, with the half-second request delay', () => {
-    expect(updateWorkflow.match(/^\s*-?\s*cron:.*$/gm)).toEqual(["    - cron: '23 20 * * 1-5'"]);
+    expect(updateWorkflow.match(/^\s*-?\s*cron:.*$/gm)).toEqual(["    - cron: '37 22 * * 1-5'"]);
     expect(updateWorkflow).toContain('timezone: America/New_York');
     expect(updateWorkflow).toContain('workflow_dispatch:');
     expect(updateWorkflow).toContain('MAX_FETCHES: "500"');

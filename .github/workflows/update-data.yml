@@ -3,10 +3,11 @@
 name: Update SEC data
 
 on:
-  # one evening run every workday after Stocks (owner 2026-12-06, answer 5 of the data-update-schedule plan): the minute
-  # comes from `bun <workspace>/.claude/tools/etfs/etf-std/schedule.ts --print fundamentals`, copied here by hand
+  # one late evening run every workday after Stocks (owner 2026-12-06, answer 5 of the data-update-schedule plan; plan
+  # data-update-rounds 7.4): the minute comes from `bun <workspace>/.claude/tools/etfs/etf-std/schedule.ts --print fundamentals`,
+  # copied here by hand
   schedule:
-    - cron: '23 20 * * 1-5'
+    - cron: '37 22 * * 1-5'
       timezone: America/New_York
   workflow_dispatch:
     inputs:
@@ -26,7 +27,7 @@ concurrency:
 
 jobs:
   slot-guard:
-    # one successful run per slot (morning 9:30-19:59, evening 20:00-9:29 New York) for automatic starts: the schedule
+    # one successful run per slot (from one cron line of this file to the next, New York) for automatic starts: the schedule
     # and a dispatch with advanced {"starter": ...}; a manual run always runs (scripts/slot-guard.ts, shared etf-std block)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,7 +41,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: scripts/slot-guard.ts
+          sparse-checkout: |
+            scripts/slot-guard.ts
+            .github/workflows/update-data.yml
           sparse-checkout-cone-mode: false
       - name: Setup bun
         uses: oven-sh/setup-bun@v2
