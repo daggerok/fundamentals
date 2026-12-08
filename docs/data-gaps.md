@@ -1,40 +1,40 @@
 # Data gaps over the published cache
 
-Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies of data/fundamentals, the 29 rows of CON. A new gap or a newly proven alias shows here in the diff
+Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies of data/fundamentals, the 29 rows of CON. A new gap or a newly proven alias shows here in the diff
 
 ## Summary
 
 | Row | Companies with values | Interior gaps | Stops early | Empty |
 |---|---|---|---|---|
-| revenue | 263 | 0 | 1 | 4 |
-| costOfRevenue | 190 | 1 | 19 | 77 |
-| grossProfit | 198 | 2 | 19 | 69 |
-| operatingIncome | 221 | 1 | 13 | 46 |
-| netIncome | 267 | 1 | 1 | 0 |
-| epsDiluted | 254 | 11 | 5 | 13 |
-| epsBasic | 258 | 10 | 5 | 9 |
-| ocf | 267 | 2 | 3 | 0 |
-| capex | 241 | 5 | 11 | 26 |
-| depreciation | 261 | 2 | 7 | 6 |
-| dividendsPaid | 179 | 11 | 8 | 88 |
-| shareRepurchase | 227 | 50 | 33 | 40 |
-| assets | 266 | 0 | 1 | 1 |
-| currentAssets | 221 | 0 | 4 | 46 |
-| liabilities | 234 | 2 | 4 | 33 |
-| currentLiabilities | 221 | 0 | 3 | 46 |
-| equity | 266 | 0 | 1 | 1 |
-| cash | 261 | 6 | 10 | 6 |
-| shortTermDebt | 187 | 42 | 38 | 80 |
-| longTermDebt | 214 | 16 | 40 | 53 |
-| inventory | 152 | 4 | 11 | 115 |
-| receivables | 211 | 5 | 14 | 56 |
-| payables | 196 | 3 | 13 | 71 |
-| goodwill | 229 | 9 | 11 | 38 |
-| intangibles | 178 | 12 | 24 | 89 |
-| ppe | 246 | 3 | 31 | 21 |
-| sharesOut | 259 | 0 | 1 | 8 |
-| rnd | 136 | 1 | 4 | 131 |
-| sga | 114 | 4 | 6 | 153 |
+| revenue | 276 | 0 | 1 | 5 |
+| costOfRevenue | 201 | 1 | 22 | 80 |
+| grossProfit | 209 | 2 | 22 | 72 |
+| operatingIncome | 233 | 1 | 14 | 48 |
+| netIncome | 281 | 1 | 1 | 0 |
+| epsDiluted | 268 | 11 | 5 | 13 |
+| epsBasic | 272 | 10 | 5 | 9 |
+| ocf | 281 | 2 | 3 | 0 |
+| capex | 254 | 5 | 12 | 27 |
+| depreciation | 273 | 2 | 7 | 8 |
+| dividendsPaid | 190 | 11 | 10 | 91 |
+| shareRepurchase | 239 | 55 | 35 | 42 |
+| assets | 280 | 0 | 1 | 1 |
+| currentAssets | 232 | 0 | 4 | 49 |
+| liabilities | 246 | 2 | 4 | 35 |
+| currentLiabilities | 232 | 0 | 3 | 49 |
+| equity | 280 | 0 | 1 | 1 |
+| cash | 275 | 6 | 10 | 6 |
+| shortTermDebt | 196 | 45 | 39 | 85 |
+| longTermDebt | 225 | 17 | 40 | 56 |
+| inventory | 161 | 4 | 12 | 120 |
+| receivables | 220 | 5 | 14 | 61 |
+| payables | 204 | 4 | 13 | 77 |
+| goodwill | 240 | 10 | 11 | 41 |
+| intangibles | 189 | 12 | 26 | 92 |
+| ppe | 257 | 3 | 32 | 24 |
+| sharesOut | 273 | 0 | 1 | 8 |
+| rnd | 143 | 1 | 4 | 138 |
+| sga | 123 | 4 | 6 | 158 |
 
 ## Interior gaps
 
@@ -68,6 +68,7 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies o
 | BAC | shareRepurchase | 2010, 2011 |
 | BAC | shortTermDebt | 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 |
 | BEN | intangibles | 2014, 2015, 2016, 2017, 2018 |
+| BMY | shareRepurchase | 2014, 2015 |
 | BNY | shortTermDebt | 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2022 |
 | BNY | ppe | 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019 |
 | BRK-B | shareRepurchase | 2013, 2014, 2015, 2016, 2017 |
@@ -197,6 +198,7 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies o
 | PRU | epsDiluted | 2010, 2011, 2012 |
 | PRU | epsBasic | 2010, 2011, 2012 |
 | PRU | depreciation | 2023 |
+| PSA | shareRepurchase | 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 |
 | PWR | shareRepurchase | 2012, 2013 |
 | PWR | longTermDebt | 2012 |
 | QRVO | shortTermDebt | 2015, 2016, 2017, 2018 |
@@ -211,10 +213,14 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies o
 | SIVR | payables | 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021 |
 | SNPS | shareRepurchase | 2009 |
 | SNPS | shortTermDebt | 2023 |
+| SPG | shareRepurchase | 2021, 2024 |
+| SPG | longTermDebt | 2012, 2013, 2014 |
+| SPGI | shortTermDebt | 2019, 2020 |
 | SPSC | shareRepurchase | 2012, 2013, 2014, 2015, 2016 |
 | STM | shareRepurchase | 2009, 2010, 2011, 2012, 2013, 2015, 2016 |
 | STT | receivables | 2011, 2012, 2013 |
 | STX | shortTermDebt | 2015, 2016 |
+| SWKS | shortTermDebt | 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 |
 | TBBK | shareRepurchase | 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 |
 | TBBK | shortTermDebt | 2012, 2013, 2014, 2015, 2016 |
 | TEAM | longTermDebt | 2020 |
@@ -222,6 +228,9 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies o
 | TMUS | dividendsPaid | 2020 |
 | TMUS | shareRepurchase | 2013, 2014 |
 | TMUS | receivables | 2011 |
+| TRGP | shareRepurchase | 2016, 2017 |
+| TRGP | shortTermDebt | 2016 |
+| TRGP | payables | 2012, 2013, 2014, 2015, 2016, 2017, 2018 |
 | TROW | goodwill | 2013, 2014 |
 | TSEM | epsDiluted | 2015 |
 | TSLA | shortTermDebt | 2013 |
@@ -242,11 +251,13 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 267 companies o
 | WLDN | shortTermDebt | 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 |
 | WLDN | longTermDebt | 2013, 2014, 2015, 2016, 2017 |
 | WLDN | goodwill | 2012 |
+| WMB | shareRepurchase | 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 |
+| WMB | goodwill | 2016, 2020 |
 | WPM | depreciation | 2022, 2023 |
 
 ## Revenue empty while net income is reported
 
-None
+- NVS (2834)
 
 ## Rows that stop before the last year
 
@@ -269,6 +280,7 @@ None
 | AON | intangibles | 2022 | 2025 |
 | APP | capex | 2024 | 2025 |
 | APP | shortTermDebt | 2024 | 2025 |
+| ARCC | shareRepurchase | 2022 | 2025 |
 | ASM | epsBasic | 2022 | 2024 |
 | ASM | capex | 2023 | 2024 |
 | ASM | longTermDebt | 2021 | 2024 |
@@ -506,11 +518,20 @@ None
 | POWL | shortTermDebt | 2022 | 2026 |
 | POWL | longTermDebt | 2022 | 2026 |
 | PRU | sga | 2009 | 2025 |
+| PSA | costOfRevenue | 2018 | 2025 |
+| PSA | grossProfit | 2018 | 2025 |
+| PSA | operatingIncome | 2017 | 2025 |
+| PSA | capex | 2019 | 2025 |
+| PSA | dividendsPaid | 2014 | 2025 |
+| PSA | shortTermDebt | 2013 | 2025 |
+| PSA | intangibles | 2010 | 2025 |
 | PWR | ppe | 2018 | 2025 |
 | PYPL | shortTermDebt | 2019 | 2025 |
 | PYPL | rnd | 2018 | 2025 |
 | QRVO | shortTermDebt | 2025 | 2026 |
 | QRVO | sga | 2024 | 2026 |
+| REGN | costOfRevenue | 2019 | 2025 |
+| REGN | grossProfit | 2019 | 2025 |
 | RGLD | shortTermDebt | 2011 | 2025 |
 | RIG | shareRepurchase | 2010 | 2025 |
 | RIG | receivables | 2017 | 2025 |
@@ -531,6 +552,7 @@ None
 | SIVR | ocf | 2013 | 2025 |
 | SIVR | shareRepurchase | 2013 | 2025 |
 | SIVR | cash | 2013 | 2025 |
+| SPGI | inventory | 2011 | 2025 |
 | STM | capex | 2010 | 2025 |
 | STT | depreciation | 2018 | 2025 |
 | STT | shortTermDebt | 2011 | 2025 |
@@ -539,6 +561,7 @@ None
 | STZ | receivables | 2013 | 2026 |
 | SVM | shortTermDebt | 2019 | 2025 |
 | SVM | sga | 2024 | 2025 |
+| SYK | shareRepurchase | 2021 | 2025 |
 | T | costOfRevenue | 2014 | 2025 |
 | T | grossProfit | 2014 | 2025 |
 | T | liabilities | 2015 | 2025 |
@@ -556,6 +579,7 @@ None
 | TMUS | costOfRevenue | 2017 | 2025 |
 | TMUS | grossProfit | 2017 | 2025 |
 | TMUS | liabilities | 2012 | 2025 |
+| TRGP | dividendsPaid | 2018 | 2025 |
 | TROW | grossProfit | 2011 | 2025 |
 | TROW | depreciation | 2018 | 2025 |
 | TSLA | ppe | 2024 | 2025 |
@@ -566,6 +590,7 @@ None
 | TWLO | ppe | 2019 | 2025 |
 | TXN | intangibles | 2014 | 2025 |
 | UBER | ppe | 2023 | 2025 |
+| UNP | ppe | 2023 | 2025 |
 | URI | ppe | 2019 | 2025 |
 | VICI | operatingIncome | 2020 | 2025 |
 | VITL | shareRepurchase | 2019 | 2025 |
@@ -587,6 +612,9 @@ None
 | WIX | capex | 2020 | 2025 |
 | WLDN | intangibles | 2022 | 2025 |
 | WLDN | ppe | 2021 | 2025 |
+| WMB | costOfRevenue | 2017 | 2025 |
+| WMB | grossProfit | 2017 | 2025 |
+| WMB | intangibles | 2015 | 2025 |
 | WPM | inventory | 2024 | 2025 |
 | XOM | inventory | 2011 | 2025 |
 | XYZ | shortTermDebt | 2021 | 2025 |
@@ -604,6 +632,8 @@ None
 | AEM | revenue | RevenueMineralSales | listed | 4 |
 | AEM | operatingIncome | SegmentReportingInformationOperatingIncomeLoss | proven | 1 |
 | AMZN | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 4 |
+| ARCC | revenue | GrossInvestmentIncomeOperating | listed | 6 |
+| ARM | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 1 |
 | ASM | longTermDebt | NoncurrentPortionOfOtherNoncurrentBorrowings | proven | 2 |
 | ASML | dividendsPaid | DividendsCommonStockCash | proven | 7 |
 | ASML | shareRepurchase | TreasuryStockValueAcquiredCostMethod | proven | 1 |
@@ -727,6 +757,7 @@ None
 | PWR | revenue | SalesRevenueServicesNet | proven | 9 |
 | PWR | costOfRevenue | CostOfServices | proven | 9 |
 | QCOM | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 13 |
+| REGN | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 7 |
 | RF | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 7 |
 | RGLD | shortTermDebt | LoansPayableToBankCurrent | proven | 1 |
 | RIG | depreciation | CostOfServicesDepreciationAndAmortization | proven | 2 |
@@ -746,6 +777,7 @@ None
 | SIRI | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 2 |
 | SIVR | grossProfit | GainLossOnSaleOfTrustAssetsToPayExpenses | proven | 12 |
 | SNDK | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 1 |
+| SPG | capex | PaymentsForProceedsFromProductiveAssets | proven | 7 |
 | STT | intangibles | FiniteLivedIntangibleAssetsNet | proven | 13 |
 | STT | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 3 |
 | STZ | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 5 |
@@ -755,6 +787,12 @@ None
 | TEAM | revenue | RevenueFromContractsWithCustomers | listed | 2 |
 | TEAM | receivables | TradeReceivables | proven | 3 |
 | TENB | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 4 |
+| TRGP | revenue | GasGatheringTransportationMarketingAndProcessingRevenue | proven | 2 |
+| TRGP | revenue | RevenueMineralSales | listed | 5 |
+| TRGP | costOfRevenue | CostOfPurchasedOilAndGas | proven | 7 |
+| TRGP | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 3 |
+| TRGP | shortTermDebt | LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths | proven | 7 |
+| TRGP | intangibles | FiniteLivedIntangibleAssetsNet | proven | 12 |
 | TROW | depreciation | DepreciationNonproduction | proven | 12 |
 | TSLA | epsDiluted | IncomeLossFromContinuingOperationsPerBasicAndDilutedShare | proven | 3 |
 | TSLA | epsBasic | IncomeLossFromContinuingOperationsPerBasicAndDilutedShare | proven | 3 |
@@ -766,6 +804,11 @@ None
 | URI | capex | SegmentExpenditureAdditionToLongLivedAssets | proven | 1 |
 | URI | intangibles | FiniteLivedIntangibleAssetsNet | proven | 12 |
 | VITL | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations | proven | 1 |
+| VRTX | intangibles | OtherIndefiniteLivedIntangibleAssets | proven | 9 |
+| VRTX | ppe | NoncurrentAssets | proven | 7 |
+| WMB | costOfRevenue | CostOfPurchasedOilAndGas | proven | 5 |
+| WMB | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 3 |
+| WMB | sga | GeneralAndAdministrativeExpense | proven | 1 |
 | YELP | costOfRevenue | CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization | proven | 3 |
 | ZETA | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 1 |
 
