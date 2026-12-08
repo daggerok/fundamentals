@@ -5,7 +5,8 @@
 // theme and the language of the address are this page's only, the saved choices stay (src/index.html boot script,
 // app/i18n showLang). `p` and `v` work as on the full page, annual charts by default. `head=0` (owner 2026-12-07: the
 // statement tabs of the Stocks ticker page "with better page content and without navbar") leaves the company header out;
-// the page around it also learns where each section starts, so its tabs follow the scroll. Pure: the App shell is ui/EmbedApp.tsx
+// the page around it also learns where each section starts, so its tabs follow the scroll, and the wheel and the touch over
+// the frame, for its pull past the top (pullPoster). Pure: the App shell is ui/EmbedApp.tsx
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED), the messages are fundamentals' own
 import type { Lang } from './i18n';
 import type { Mode, View } from './prefs';
@@ -92,5 +93,40 @@ export function sectionsPoster(ticker: string, target: Target): (tops: Record<st
     if (key === last || key === '{}') return;
     last = key;
     target.postMessage(msg, '*');
+  };
+}
+
+export const WHEEL_MESSAGE = 'fundamentals:wheel';
+export const TOUCH_MESSAGE = 'fundamentals:touch';
+export type TouchPhase = 'start' | 'move' | 'end' | 'cancel';
+export type WheelMessage = { type: typeof WHEEL_MESSAGE; ticker: string; deltaY: number };
+export type TouchMessage = { type: typeof TOUCH_MESSAGE; ticker: string; phase: TouchPhase; y: number };
+
+/**
+ * a wheel or a touch over a framed page never reaches the page around it (events stay in their document), so its pull
+ * past the top cannot see them: wheels add up to one message per `schedule` run (an animation frame), a touch start,
+ * end and cancel go at once, moves once per run with the last y
+ */
+export function pullPoster(ticker: string, target: Target, schedule: (run: () => void) => void): { wheel: (deltaY: number) => void; touch: (phase: TouchPhase, y: number) => void } {
+  let sum = 0;
+  let moveY: number | null = null;
+  let waiting = false;
+  const flush = () => {
+    waiting = false;
+    if (sum !== 0) { const m: WheelMessage = { type: WHEEL_MESSAGE, ticker, deltaY: sum }; target.postMessage(m, '*'); }
+    if (moveY !== null) { const m: TouchMessage = { type: TOUCH_MESSAGE, ticker, phase: 'move', y: moveY }; target.postMessage(m, '*'); }
+    sum = 0;
+    moveY = null;
+  };
+  const ask = () => { if (!waiting) { waiting = true; schedule(flush); } };
+  return {
+    wheel: (deltaY) => { if (!Number.isFinite(deltaY) || deltaY === 0) return; sum += deltaY; ask(); },
+    touch: (phase, y) => {
+      if (!Number.isFinite(y)) return;
+      if (phase === 'move') { moveY = y; ask(); return; }
+      moveY = null;
+      const m: TouchMessage = { type: TOUCH_MESSAGE, ticker, phase, y };
+      target.postMessage(m, '*');
+    },
   };
 }
