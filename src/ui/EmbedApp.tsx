@@ -3,13 +3,14 @@
 // Stocks ticker page). No navbar, panels, footer or anything that changes the saved choices: the company comes from the
 // published cache only (never a proxy), the theme and the language of the address were set for this page only before
 // it drew (src/index.html, main.tsx), ⤢ is hidden (index.css html.embed; its big view stores a chart's own period). The
-// page around it learns the height of the content on every change and, once, when the company has no data, so it
-// sizes the frame and the frame never scrolls
+// page around it learns the height of the content and where each section starts on every change and, once, when the
+// company has no data, so it sizes the frame, the frame never scrolls and its tabs follow the scroll; `head=0` leaves the
+// company header out
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED, accounts' Fundamentals window); fundamentals' own
 import * as React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lang as langStore } from '../app/i18n';
-import { heightPoster, missingMessage, type Embed } from '../app/embed';
+import { heightPoster, missingMessage, sectionsPoster, type Embed } from '../app/embed';
 import { loadStaticFacts, type Company } from '../app/sec-client';
 import type { CellTipApi } from './CellTipHost';
 import { Dashboard } from './Dashboard';
@@ -36,6 +37,7 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   const tipApi = useRef<CellTipApi>(null);
   const root = useRef<HTMLDivElement>(null);
   const post = useMemo(() => heightPoster(ticker, parentWindow()), [ticker]);
+  const postTops = useMemo(() => sectionsPoster(ticker, parentWindow()), [ticker]);
 
   // the published file of the company, nothing else: a missing file, a failed load or facts without a usable taxonomy
   // all answer missing
@@ -73,7 +75,15 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || failed) return undefined;
-    const measure = () => post(el.getBoundingClientRect().height);
+    // with the height, where each statement section starts (its card's data-card "section.<key>"), for the tabs of the
+    // page around it that follow the scroll
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      post(box.height);
+      const tops: Record<string, number> = {};
+      el.querySelectorAll<HTMLElement>('[data-card^="section."]').forEach((card) => { tops[card.dataset.card!.slice(8)] = card.getBoundingClientRect().top - box.top; });
+      postTops(tops);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(measure);
@@ -86,7 +96,7 @@ export function EmbedApp({ embed }: { embed: Embed }) {
     <div ref={root} className="flex flex-col gap-4 lg:gap-6" data-embed={ready ? 'ready' : 'loading'}>
       {loaded && pd ? (
         <ErrorBoundary resetKey={`${loaded.company.ticker}|${mode}|${view}`} onFail={(on) => on && setMissing(true)} fallback={null}>
-          <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} />
+          <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} header={embed.header} />
         </ErrorBoundary>
       ) : (
         <EmbedLoading />

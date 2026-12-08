@@ -1,5 +1,6 @@
 /// <reference lib="esnext" />
-// The company on screen (UI review U34): its header card, then one card per statement section (ui/SectionCard.tsx).
+// The company on screen (UI review U34): its header card, then one card per statement section (ui/SectionCard.tsx);
+// `header` false: the sections only (the embed with head=0, app/embed.ts)
 // It stays while another company loads or after one failed, dimmed (U8, U13); the provenance tooltip of a table cell
 // gets the mouse events of the whole dashboard, so a hover draws no table again (F16, ui/CellTipHost.tsx)
 import * as React from 'react';
@@ -16,7 +17,7 @@ import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
 import type { Scorecard, StarScore } from '../app/scorecard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare, scorecard, stars, verdictOpen, onVerdict }: {
+export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare, scorecard, stars, verdictOpen, onVerdict, header = true }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
@@ -45,6 +46,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   /** the verdict panel is open (ui/VerdictPanel.tsx); the embed mode has no panel and no chip */
   verdictOpen?: boolean;
   onVerdict?: () => void;
+  /** the company header card above the sections */
+  header?: boolean;
 }) {
   const ticker = company.ticker ?? '';
   return (
@@ -55,7 +58,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
       onMouseOut={(e) => tipApi.current?.out(e)}
       onClick={(e) => tipApi.current?.click(e)}
     >
-      <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} scorecard={scorecard} stars={stars} verdictOpen={verdictOpen} onVerdict={onVerdict} />
+      {header && <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} scorecard={scorecard} stars={stars} verdictOpen={verdictOpen} onVerdict={onVerdict} />}
       {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
       {sectionsFor(pd.industry.kind).map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} ticker={ticker} lang={lang} />

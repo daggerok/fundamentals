@@ -3,7 +3,9 @@
 // way accounts embeds Stocks): `?t=NFLX&embed=1&theme=dark|light&lang=en|ru` shows only the company and its sections,
 // read from the published cache, and tells the page around it its height and whether the company has data at all. The
 // theme and the language of the address are this page's only, the saved choices stay (src/index.html boot script,
-// app/i18n showLang). `p` and `v` work as on the full page, annual charts by default. Pure: the App shell is ui/EmbedApp.tsx
+// app/i18n showLang). `p` and `v` work as on the full page, annual charts by default. `head=0` (owner 2026-12-07: the
+// statement tabs of the Stocks ticker page "with better page content and without navbar") leaves the company header out;
+// the page around it also learns where each section starts, so its tabs follow the scroll. Pure: the App shell is ui/EmbedApp.tsx
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED), the messages are fundamentals' own
 import type { Lang } from './i18n';
 import type { Mode, View } from './prefs';
@@ -18,6 +20,8 @@ export type Embed = {
   theme: 'dark' | 'light' | null;
   /** the language of the page around it, null: the saved one */
   lang: Lang | null;
+  /** the company header card above the sections; `head=0` leaves it out */
+  header: boolean;
 };
 
 /** the embed mode of an address, or null for the full page; `?embed=1` only */
@@ -33,14 +37,18 @@ export function readEmbed(search: string): Embed | null {
     view: url.view ?? 'C',
     theme: theme === 'dark' || theme === 'light' ? theme : null,
     lang: lang === 'en' || lang === 'ru' ? lang : null,
+    header: q.get('head') !== '0',
   };
 }
 
 export const HEIGHT_MESSAGE = 'fundamentals:height';
 export const MISSING_MESSAGE = 'fundamentals:missing';
+export const SECTIONS_MESSAGE = 'fundamentals:sections';
 
 export type HeightMessage = { type: typeof HEIGHT_MESSAGE; ticker: string; height: number };
 export type MissingMessage = { type: typeof MISSING_MESSAGE; ticker: string };
+/** where each statement section starts, px from the top of the content: income, cash, balance, pershare */
+export type SectionsMessage = { type: typeof SECTIONS_MESSAGE; ticker: string; tops: Record<string, number> };
 
 /** the full height of the content in whole px (rounded up, so the frame never scrolls by a fraction) */
 export const heightMessage = (ticker: string, height: number): HeightMessage => ({
@@ -51,6 +59,13 @@ export const heightMessage = (ticker: string, height: number): HeightMessage => 
 
 /** no published data for the company, or it failed to load: the page around hides the block */
 export const missingMessage = (ticker: string): MissingMessage => ({ type: MISSING_MESSAGE, ticker });
+
+/** the tops of the sections in whole px (rounded down, so a scroll to one never lands under its first line) */
+export const sectionsMessage = (ticker: string, tops: Record<string, number>): SectionsMessage => {
+  const out: Record<string, number> = {};
+  Object.keys(tops).forEach((k) => { const v = tops[k]!; if (Number.isFinite(v)) out[k] = Math.max(0, Math.floor(v)); });
+  return { type: SECTIONS_MESSAGE, ticker, tops: out };
+};
 
 type Target = { postMessage: (message: unknown, targetOrigin: string) => void };
 
@@ -64,6 +79,18 @@ export function heightPoster(ticker: string, target: Target): (height: number) =
     const msg = heightMessage(ticker, height);
     if (msg.height === last) return;
     last = msg.height;
+    target.postMessage(msg, '*');
+  };
+}
+
+/** posts the section tops on each change, nothing when they did not change; `target` as in heightPoster */
+export function sectionsPoster(ticker: string, target: Target): (tops: Record<string, number>) => void {
+  let last = '';
+  return (tops) => {
+    const msg = sectionsMessage(ticker, tops);
+    const key = JSON.stringify(msg.tops);
+    if (key === last || key === '{}') return;
+    last = key;
     target.postMessage(msg, '*');
   };
 }

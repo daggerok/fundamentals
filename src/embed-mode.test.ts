@@ -129,3 +129,13 @@ test('the language of the address is this page only: the saved choices stay as t
   expect(document.querySelectorAll('[data-chart]').length).toBeGreaterThan(0);
   expect(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])).toEqual(before);
 });
+
+test('embed head=0: the sections without the company header, and where each starts told to the page around it', async () => {
+  const { until } = await kit();
+  await draw('/?t=NFLX&embed=1&theme=dark&head=0');
+  await until(() => document.querySelector('[data-embed="ready"]') !== null, 'the sections');
+  expect(document.querySelector('[data-company-header]')).toBeNull();
+  expect(document.querySelectorAll('[data-card^="section."]').length).toBe(4);
+  const tops = of('fundamentals:sections').map((p) => (p as [{ tops: Record<string, number> }])[0].tops);
+  expect(Object.keys(tops[tops.length - 1]!).sort()).toEqual(['balance', 'cash', 'income', 'pershare']);
+});
