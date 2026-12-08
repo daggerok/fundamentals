@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { HEIGHT_MESSAGE, MISSING_MESSAGE, SECTIONS_MESSAGE, heightMessage, heightPoster, missingMessage, readEmbed, sectionsMessage, sectionsPoster } from './embed';
+import { HEIGHT_MESSAGE, MISSING_MESSAGE, SECTIONS_MESSAGE, heightMessage, heightPoster, missingMessage, pullPoster, readEmbed, sectionsMessage, sectionsPoster } from './embed';
 
 test('embed mode only with embed=1; annual charts by default', () => {
   expect(readEmbed('')).toBeNull();
@@ -64,4 +64,31 @@ test('the section tops: whole px rounded down, junk dropped; posted only when th
     { type: 'fundamentals:sections', ticker: 'COST', tops: { income: 0, cash: 800 } },
     { type: 'fundamentals:sections', ticker: 'COST', tops: { income: 0, cash: 900 } },
   ]);
+});
+
+test('pulls: wheels add up to one message per frame, a touch start and end go at once, moves once per frame', () => {
+  const sent: unknown[] = [];
+  const queue: Array<() => void> = [];
+  const frame = () => queue.splice(0).forEach((f) => f());
+  const p = pullPoster('COST', { postMessage: (m) => sent.push(m) }, (run) => queue.push(run));
+  p.wheel(-40); p.wheel(-60);
+  expect(sent).toEqual([]);
+  expect(queue.length).toBe(1);
+  frame();
+  expect(sent).toEqual([{ type: 'fundamentals:wheel', ticker: 'COST', deltaY: -100 }]);
+  p.wheel(30); p.wheel(-30); p.wheel(0); p.wheel(Number.NaN);
+  frame();
+  expect(sent.length).toBe(1);
+  p.touch('start', 300);
+  expect(sent[1]).toEqual({ type: 'fundamentals:touch', ticker: 'COST', phase: 'start', y: 300 });
+  p.touch('move', 340); p.touch('move', 380);
+  expect(sent.length).toBe(2);
+  frame();
+  expect(sent[2]).toEqual({ type: 'fundamentals:touch', ticker: 'COST', phase: 'move', y: 380 });
+  p.touch('move', 400); p.touch('end', 410);
+  expect(sent[3]).toEqual({ type: 'fundamentals:touch', ticker: 'COST', phase: 'end', y: 410 });
+  frame();
+  expect(sent.length).toBe(4);
+  p.touch('cancel', Number.NaN);
+  expect(sent.length).toBe(4);
 });

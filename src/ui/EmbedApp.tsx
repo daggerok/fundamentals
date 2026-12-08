@@ -4,13 +4,14 @@
 // published cache only (never a proxy), the theme and the language of the address were set for this page only before
 // it drew (src/index.html, main.tsx), ⤢ is hidden (index.css html.embed; its big view stores a chart's own period). The
 // page around it learns the height of the content and where each section starts on every change and, once, when the
-// company has no data, so it sizes the frame, the frame never scrolls and its tabs follow the scroll; `head=0` leaves the
+// company has no data, so it sizes the frame, the frame never scrolls and its tabs follow the scroll; in a frame it also
+// passes on the wheel and the touch over it (the pull past the top of that page); `head=0` leaves the
 // company header out
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED, accounts' Fundamentals window); fundamentals' own
 import * as React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lang as langStore } from '../app/i18n';
-import { heightPoster, missingMessage, sectionsPoster, type Embed } from '../app/embed';
+import { heightPoster, missingMessage, pullPoster, sectionsPoster, type Embed } from '../app/embed';
 import { loadStaticFacts, type Company } from '../app/sec-client';
 import type { CellTipApi } from './CellTipHost';
 import { Dashboard } from './Dashboard';
@@ -69,6 +70,32 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   useEffect(() => {
     if (loaded?.company.ticker) document.title = `${loaded.company.ticker} - fundamentals`;
   }, [loaded]);
+
+  // in a frame only: the wheel and the touch over this page, for the pull past the top of the page around it (app/embed.ts pullPoster)
+  useEffect(() => {
+    const parent = parentWindow();
+    if (parent === window) return undefined;
+    const pull = pullPoster(ticker, parent, (run) => { requestAnimationFrame(run); });
+    const y = (e: TouchEvent) => (e.touches[0] ?? e.changedTouches[0])?.clientY ?? Number.NaN;
+    const onWheel = (e: WheelEvent) => { if (!e.ctrlKey && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) pull.wheel(e.deltaY); };
+    const onStart = (e: TouchEvent) => pull.touch('start', y(e));
+    const onMove = (e: TouchEvent) => pull.touch('move', y(e));
+    const onEnd = (e: TouchEvent) => pull.touch('end', y(e));
+    const onCancel = () => pull.touch('cancel', 0);
+    const opts = { passive: true } as const;
+    window.addEventListener('wheel', onWheel, opts);
+    window.addEventListener('touchstart', onStart, opts);
+    window.addEventListener('touchmove', onMove, opts);
+    window.addEventListener('touchend', onEnd, opts);
+    window.addEventListener('touchcancel', onCancel, opts);
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', onCancel);
+    };
+  }, [ticker]);
 
   // the full height of the content, on every change of its size (fonts, charts, a narrower frame) and of what is drawn
   const ready = !!(loaded && pd);
