@@ -32,8 +32,21 @@ export function showLang(next: Lang): void {
 /** reads the stored language again (the App mounts after app/migrate-boot moved sec-lang; tests reuse the module) */
 export const reloadLang = (): void => lang.set(read());
 
+// the language t() speaks while `withLang` runs, else the page's own
+let forced: Lang | null = null;
+
+/**
+ * Words of the other language without switching the page: the Guide's search finds a metric by its English and its Russian
+ * words whatever the page shows (owner 2026-12-09). Synchronous; the Russian lines are always loaded here
+ */
+export function withLang<T>(l: Lang, fn: () => T): T {
+  const before = forced;
+  forced = l;
+  try { return fn(); } finally { forced = before; }
+}
+
 export function t(text: string, params?: Record<string, string | number>): string {
-  let out = lang.get() === 'ru' ? RU[text] ?? text : text;
+  let out = (forced ?? lang.get()) === 'ru' ? RU[text] ?? text : text;
   if (params) Object.keys(params).forEach((k) => { out = out.split(`{${k}}`).join(String(params[k])); });
   return out;
 }

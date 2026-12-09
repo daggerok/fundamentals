@@ -31,14 +31,16 @@ beforeEach(async () => {
   stubFetch();
 });
 afterEach(async () => {
+  const { guideState } = await import('./app/guide');
+  guideState.set({ open: false, query: '', target: '', jump: 0 });
   await unmount?.();
   unmount = null;
   (await kit()).removeAppKeys();
 });
 
-const open = async () => {
+const open = async (view: 'C' | 'T' = 'C') => {
   const { loadSaved, renderApp, savePrefs } = await kit();
-  savePrefs({ dataSource: 'cache', ticker: 'AAPL', mode: 'Y', view: 'C' });
+  savePrefs({ dataSource: 'cache', ticker: 'AAPL', mode: 'Y', view });
   unmount = (await renderApp()).unmount;
   await loadSaved();
 };
@@ -66,7 +68,7 @@ test('📖 opens the Guide: the topics, then every metric with its formula and h
   expect(topics()).toEqual(['start', 'period', 'view', 'colours', 'stars', 'overview', 'compare', 'industries', 'data', 'stocks', 'settings', 'advice']);
   expect(metrics().length).toBeGreaterThan(60);
   const coverage = document.querySelector('[data-guide-metric="interestCoverage"]')!;
-  expect(coverage.textContent).toBe('Interest CoverageOperating income / interest expenseGood from 8.00x, weak below 3.00x; under 1.50x weak at once');
+  expect(coverage.textContent).toBe('Interest CoverageInterest coverage = operating income / interest expense: how many times the profit covers the interest on debtGood from 8.00x, weak below 3.00x; under 1.50x weak at once');
   expect(document.querySelector('[data-guide-metric="payoutFcf"]')!.textContent).toEndWith('Over the last 3 years: good up to 90.0%, weak past 120.0%');
   expect(document.querySelector('[data-guide-metric="capex"]')!.textContent).toEndWith('Spending: how much is right depends on the business');
 });
@@ -121,4 +123,48 @@ test('the Guide speaks Russian with the page', async () => {
   expect(document.querySelector('[data-guide-topic="stars"] h4')!.textContent).toBe('Звёзды и n/all');
   await press(document.querySelector('[data-lang-button]'));
   expect(document.documentElement.lang).toBe('en');
+});
+
+test('the Guide is the full screen window of the charts; its entries flow in columns of about 26rem and are never split', async () => {
+  await open();
+  const { press } = await kit();
+  await press(button());
+  const panel = dialog()!.querySelector<HTMLElement>('.card')!;
+  expect(panel.className.split(' ')).toContain('h-full');
+  expect(panel.className).not.toContain('max-w-');
+  expect(dialog()!.querySelector('[data-guide] [class*="columns-[26rem]"]')).not.toBeNull();
+  expect(dialog()!.querySelector('[data-guide-metric]')!.className).toContain('break-inside-avoid');
+  expect(dialog()!.querySelector('[data-guide-topic]')!.className).toContain('break-inside-avoid');
+});
+
+test('the search finds Russian words in the English page and English words in the Russian page, ё = е, any case', async () => {
+  await open();
+  const { press } = await kit();
+  await press(button());
+  await search('ВЫРУЧКА');
+  expect(metrics()).toContain('revenue');
+  await search('чистая ПРИБЫЛЬ');
+  expect(metrics()).toContain('netIncome');
+  await search('ёмкость');
+  expect(document.querySelector('[data-guide-empty]')).not.toBeNull();
+  await press(document.querySelector('[data-lang-button]'));
+  await search('Free Cash Flow');
+  expect(metrics()).toContain('fcf');
+  await search('interest coverage');
+  expect(metrics()).toEqual(['interestCoverage']);
+  await press(document.querySelector('[data-lang-button]'));
+});
+
+test('the ⓘ of a row name opens the Guide with the metric searched, scrolled to and marked; the name keeps its own click', async () => {
+  await open('T');
+  const { press, until } = await kit();
+  const th = Array.from(document.querySelectorAll('tbody th')).find((h) => h.textContent?.startsWith('Interest Coverage'))!;
+  const link = th.querySelector<HTMLButtonElement>('[data-guide-link="interestCoverage"]')!;
+  expect(link.getAttribute('aria-label')).toBe('Interest Coverage in the Guide');
+  expect(th.hasAttribute('title')).toBe(false);
+  await press(link);
+  expect(dialog()).not.toBeNull();
+  expect(document.querySelector<HTMLInputElement>('[data-guide-search]')!.value).toBe('Interest Coverage');
+  expect(metrics()).toEqual(['interestCoverage']);
+  await until(() => document.querySelector('[data-guide-metric="interestCoverage"]')!.hasAttribute('data-guide-marked'), 'marked');
 });

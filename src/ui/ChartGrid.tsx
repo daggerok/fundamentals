@@ -80,6 +80,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn, className = CHA
             color={lineColor(m.verdict?.verdict, by, m.section ?? color)}
             verdict={m.verdict}
             metricKey={anchors ? m.key : undefined}
+            guideKey={m.key}
             unit={m.unit}
             label={metricTitle(label, m.unit, d.source)}
             tip={pm === mode ? m.tip : rowTip(m.key, pm)}
