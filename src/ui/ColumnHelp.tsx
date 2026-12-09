@@ -7,11 +7,12 @@
 // always shows (index.css .guide-link), there is no hover there. Used by the row names of the tables and the titles of the
 // charts, one component for both
 import * as React from 'react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { KEYS_ATTR } from '../app/focus';
 import { guideAsk, openGuide, type GuideAsk } from '../app/guide';
 import { t } from '../app/i18n';
 import { Tip } from './Tip';
+import { useTip } from './useTip';
 import { metricName } from './words';
 
 /** where the ⓘ of a metric jumps: the search is the name the Guide shows (the row's own label when the metric has no listed name) */
@@ -29,20 +30,8 @@ const RING = `grid size-3 place-items-center rounded-full border border-current 
  * name, whose width is measured from the name); else it stands at the end of the line
  */
 export function ColumnHelp({ hint, ask, name, overlay, className = '', children }: { hint?: string; ask: GuideAsk; name: string; overlay?: boolean; className?: string; children: (describedBy: string | undefined) => ReactNode }) {
-  const [shown, setShown] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const id = useId();
-  const show = (wait: number) => { clearTimeout(timer.current); if (wait) timer.current = setTimeout(() => setShown(true), wait); else setShown(true); };
-  const hide = () => { clearTimeout(timer.current); setShown(false); };
-  useEffect(() => {
-    if (!shown) return undefined;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
-    window.addEventListener('keydown', key);
-    window.addEventListener('scroll', hide, true);
-    return () => { window.removeEventListener('keydown', key); window.removeEventListener('scroll', hide, true); };
-  }, [shown]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { shown, id, show, hide } = useTip();
   if (!hint) return <>{children(undefined)}</>;
   return (
     <span ref={box} className={`guide-host ${overlay ? 'relative' : 'inline-flex items-baseline gap-1'} ${className}`} data-column-help

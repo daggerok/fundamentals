@@ -61,7 +61,7 @@ export const SectionCard = memo(function SectionCard({ section, pd, mode, view, 
   // its stars and n/all after the title (owner 2026-12-04: "Income Statement **** (4 stars) but ... Balance Sheet **"),
   // so a glance down the page finds the weak sections
   const stars = starScore(shown.map((m) => m.verdict?.verdict));
-  const lead = stars || unitLead ? <>{stars && <Stars score={stars} what={title} data="section" />}{unitLead}</> : null;
+  const lead = stars || unitLead ? <>{stars && <Stars score={stars} what={title} data="section" lines={shown} />}{unitLead}</> : null;
   // the metrics of the section the company does not report, named once under it (U12)
   const body = (
     <>

@@ -202,7 +202,7 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
                   )}
                 </ColumnHelp>
                 {/* the verdict's glyph after the name; the numbers stay uncoloured (red there would read as a minus) */}
-                {m.verdict && m.verdict.verdict !== 'none' && <span className="ml-1.5"><VerdictMark result={m.verdict} unit={m.unit} /></span>}
+                {m.verdict && m.verdict.verdict !== 'none' && <span className="ml-1.5"><VerdictMark result={m.verdict} unit={m.unit} rule={m.rule} /></span>}
               </th>
               {m.series.map((d, j) => (
                 <td

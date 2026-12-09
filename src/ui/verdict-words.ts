@@ -63,13 +63,8 @@ export function verdictReason(r: VerdictResult, unit: string): string {
 /** what it was judged on; the same whatever period the chart draws */
 export function verdictBasis(r: VerdictResult): string {
   if (!r.basis) return '';
-  return r.basis.kind === 'ttm' ? t('Judged at {label} (the 12 months to it for flows), whatever period the chart shows', { label: r.basis.label })
+  return r.basis.kind === 'ttm' ? t('Judged on the last 12 months to {label} (balances at that quarter), whatever period the chart shows', { label: r.basis.label })
     : t('Judged on fiscal {label}, whatever period the chart shows', { label: r.basis.label });
-}
-
-/** the tooltip of a glyph: the verdict and its reason, then the basis */
-export function verdictTip(r: VerdictResult, unit: string): string {
-  return [`${verdictWord(r.verdict)}: ${verdictReason(r, unit)}`, verdictBasis(r)].filter(Boolean).join('\n');
 }
 
 /** the name of an area of the company verdict (app/scorecard.ts) */

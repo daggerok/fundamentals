@@ -44,7 +44,8 @@ export function guideTopics(): GuideTopic[] {
       title: t('Colours: good, so-so, weak'),
       body: [
         t('A chart line in the theme colour is good (✓), yellow is so-so (≈), red is weak (!), grey has no verdict (spending, balance lines). The mark next to the number says the same without colour; its tip says why and on which date'),
-        t('One verdict per row, whatever period the chart draws: on the last 12 months at the newest quarter, else on the last fiscal year. Weak needs two signals (now and a year before) unless a hard floor is crossed: a loss, interest covered under 1.5x'),
+        t('One verdict per row, whatever period the chart draws, and always on the newest data: on the last 12 months to the newest quarter when the company files 10-Q reports, else on the last fiscal year. A small label next to the mark (TTM 2026 Q3, FY 2025) names that period when the chart draws another one, so a chart that ends on fiscal 2025 can carry a mark judged on newer quarters'),
+        t('Hover the mark, focus it with Tab or tap it: the tooltip gives the reason with its numbers, the period and the thresholds of the rule. Weak needs two signals (now and a year before) unless a hard floor is crossed: a loss, interest covered under 1.5x'),
         t('Settings, chart colour: by verdict (the default) or by section'),
       ],
     },
@@ -55,6 +56,7 @@ export function guideTopics(): GuideTopic[] {
         t('A strong chart is 1 point, a so-so one half, a weak one 0; a chart without a verdict is not counted. 18.5/26 (71%) are the points over the charts judged, and the percent'),
         t('The stars step by 20%: more than 80% five, more than 60% four, more than 40% three, more than 20% two, else one. The badge is green from 70%, red under 40%, yellow between'),
         t('The badge next to the company verdict counts every chart on the page; each section and each area of the Overview has its own'),
+        t('Hover, focus or tap a section or an area badge: the tooltip lists every judged chart with its mark and reason, strong first, then so-so, then weak'),
       ],
     },
     {
