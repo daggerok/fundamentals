@@ -13,6 +13,8 @@ import { Pills } from './Pills';
 /** the word of an option: the pill from sm up and the mark of a chart's own choice (ui/OwnChoiceMark.tsx) */
 export const periodWord = (p: Period): string => (p === 'Y' ? t('Annual') : p === 'Q' ? t('Quarters') : t('TTM'));
 const LETTER: Record<Period, string> = { Y: 'Y', Q: 'Q', TTM: 'TTM' };
+/** the letters of a phone: Y, Q, TTM (the host of the embed draws them too) */
+export const periodLetter = (p: Period): string => LETTER[p];
 
 /** the full name of an option: its title and accessible name */
 export function periodName(p: Period): string {

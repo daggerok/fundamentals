@@ -35,9 +35,11 @@
         var framed = false;
         try { framed = window.self !== window.top; } catch (e) { framed = true; }
         document.documentElement.classList.toggle('embed-framed', embed && framed);
+        var flat = embed && u.get('surface') === 'flat';
+        document.documentElement.classList.toggle('embed-flat', flat);
         if (embed) {
-          // slate-950 and slate-100, the page colours of index.html's <body>
-          document.documentElement.style.backgroundColor = dark ? '#020617' : '#f1f5f9';
+          // slate-950 and slate-100, the page colours of <body>; flat (the page around it is a card): the card colours, slate-900 and white
+          document.documentElement.style.backgroundColor = flat ? (dark ? '#0f172a' : '#ffffff') : (dark ? '#020617' : '#f1f5f9');
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         }
         document.documentElement.dataset.themeMode = m;

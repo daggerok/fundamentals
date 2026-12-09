@@ -22,7 +22,7 @@ const run = (items: Record<string, string | null>, sys: boolean, search = '', fr
   fakeWindow.top = framed ? {} : fakeWindow;
   const fakeDocument = { documentElement: { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) }, dataset, style } };
   new Function('localStorage', 'window', 'document', code)(store, fakeWindow, fakeDocument);
-  return { dark: classes.has('dark'), mode: dataset.themeMode, palette: dataset.palette, embed: classes.has('embed'), framed: classes.has('embed-framed'), style, written };
+  return { dark: classes.has('dark'), mode: dataset.themeMode, palette: dataset.palette, embed: classes.has('embed'), framed: classes.has('embed-framed'), flat: classes.has('embed-flat'), style, written };
 };
 const theme = (items: Record<string, string | null>, sys: boolean) => {
   const { dark, mode } = run(items, sys);
@@ -83,4 +83,11 @@ test('only an embed page in a frame stops its own scrolling; opened in a tab of 
   expect(run({}, false, '?embed=1&t=NFLX', true).framed).toBe(true);
   expect(run({}, false, '?embed=1&t=NFLX', false).framed).toBe(false);
   expect(run({}, false, '?t=NFLX', true).framed).toBe(false);
+});
+
+test('flat embed: the card colours from the first paint, only in an embed', () => {
+  expect(run({}, false, '?t=NFLX&embed=1&theme=dark&surface=flat')).toMatchObject({ flat: true, style: { backgroundColor: '#0f172a' } });
+  expect(run({}, true, '?t=NFLX&embed=1&theme=light&surface=flat')).toMatchObject({ flat: true, style: { backgroundColor: '#ffffff' } });
+  expect(run({}, false, '?t=NFLX&embed=1&theme=dark')).toMatchObject({ flat: false, style: { backgroundColor: '#020617' } });
+  expect(run({}, true, '?surface=flat')).toMatchObject({ flat: false, embed: false, style: {} });
 });

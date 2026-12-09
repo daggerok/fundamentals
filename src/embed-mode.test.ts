@@ -148,3 +148,78 @@ test('standalone (no frame around it) posts no wheel message', async () => {
   await new Promise((r) => setTimeout(r, 50));
   expect(posted.some(([m]) => String((m as { type?: string }).type).startsWith('fundamentals:wheel'))).toBe(false);
 });
+
+// the switches drawn by the page around the frame (app/embed-switches.ts): the listener needs a frame, so window.parent
+// is a stub that records what the page posts
+async function inFrame(run: (stub: object) => Promise<void>): Promise<void> {
+  const stub = { postMessage: (m: unknown, o: string) => posted.push([m, o]) };
+  const real = Object.getOwnPropertyDescriptor(window, 'parent');
+  Object.defineProperty(window, 'parent', { value: stub, configurable: true });
+  try {
+    await run(stub);
+  } finally {
+    if (real) Object.defineProperty(window, 'parent', real);
+    else delete (window as { parent?: unknown }).parent;
+  }
+}
+type Sw = { ticker: string; period: string; view: string; hosted: boolean; labels: { period: string }; periods: { id: string; label: string; off: string | null }[]; views: { id: string }[] };
+const lastSwitches = () => (of('fundamentals:switches').at(-1) as [Sw, string])[0];
+async function say(stub: object, data: unknown, origin = 'http://127.0.0.1:1234'): Promise<void> {
+  const { act } = await import('react');
+  await act(async () => { window.dispatchEvent(new MessageEvent('message', { data, origin, source: stub as never })); });
+}
+
+test('a host draws the switches: the frame tells the state, hides its own row when claimed, takes clicks', async () => {
+  const { until } = await kit();
+  await inFrame(async (stub) => {
+    await draw('/?t=NFLX&embed=1');
+    await until(() => document.querySelectorAll('[data-card] h2').length > 0, 'the sections');
+    const first = of('fundamentals:switches');
+    expect(first.length).toBe(1);
+    expect(first[0]![1]).toBe('*');
+    expect(lastSwitches()).toMatchObject({ ticker: 'NFLX', period: 'Y', view: 'C', hosted: false });
+    expect(lastSwitches().periods.map((p) => p.id)).toEqual(['Y', 'Q', 'TTM']);
+    expect(lastSwitches().views.map((v) => v.id)).toEqual(['C', 'T']);
+    expect(document.querySelector('[data-switches]')).not.toBeNull();
+
+    await say(stub, { type: 'fundamentals:host', ticker: 'NFLX', switches: 'host' });
+    expect(document.querySelector('[data-switches]')).toBeNull();
+    expect(lastSwitches().hosted).toBe(true);
+
+    await say(stub, { type: 'fundamentals:set', ticker: 'NFLX', view: 'T' });
+    expect(lastSwitches().view).toBe('T');
+    expect(lastSwitches().periods.find((p) => p.id === 'TTM')!.off).toBe('Only for the charts: the table has its own TTM column');
+    expect(JSON.parse(localStorage.getItem('fundamentals.embed')!)).toEqual({ period: 'Y', view: 'T' });
+
+    const count = of('fundamentals:switches').length;
+    await say(stub, { type: 'fundamentals:set', ticker: 'NFLX', period: 'TTM' });
+    expect(of('fundamentals:switches').length).toBe(count);
+    expect(JSON.parse(localStorage.getItem('fundamentals.embed')!)).toEqual({ period: 'Y', view: 'T' });
+
+    await say(stub, { type: 'fundamentals:host', ticker: 'NFLX', switches: 'own' });
+    expect(document.querySelector('[data-switches]')).not.toBeNull();
+    expect(lastSwitches().hosted).toBe(false);
+  });
+});
+
+test('words from another origin or another source change nothing', async () => {
+  const { until } = await kit();
+  await inFrame(async (stub) => {
+    await draw('/?t=NFLX&embed=1');
+    await until(() => document.querySelectorAll('[data-card] h2').length > 0, 'the sections');
+    await say(stub, { type: 'fundamentals:host', ticker: 'NFLX', switches: 'host' }, 'https://evil.example');
+    await say({}, { type: 'fundamentals:host', ticker: 'NFLX', switches: 'host' });
+    expect(document.querySelector('[data-switches]')).not.toBeNull();
+    expect(lastSwitches().hosted).toBe(false);
+  });
+});
+
+test('the switches say their words in the language of the address', async () => {
+  const { until } = await kit();
+  await inFrame(async () => {
+    await draw('/?t=NFLX&embed=1&lang=ru');
+    await until(() => document.querySelectorAll('[data-card] h2').length > 0, 'the sections');
+    expect(lastSwitches().labels.period).toBe('Период');
+    expect(lastSwitches().periods[0]!.label).toBe('Годовые');
+  });
+});

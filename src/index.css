@@ -243,6 +243,13 @@ html.embed body { background: transparent; }
 html.embed-framed, html.embed-framed body { overflow: hidden; }
 html.embed [data-expand], html.embed [data-chart-expand], html.embed [data-stocks] { display: none !important; }
 html.embed [data-table-box] { max-height: none !important; }
+/* flat embed (?surface=flat, app/embed.ts): the page around the frame is a card of the card colour (the Stocks ticker
+   page), so the section cards are drawn flat on it, with the rule and the spacing of its own panes (Stocks .tp-pane):
+   no card inside a card, no band of another colour between the sections */
+html.embed-flat [data-embed], html.embed-flat [data-dashboard] { gap: 1rem; }
+html.embed-flat [data-card^="section."] { border: 0; border-radius: 0; background: transparent; padding: 0; }
+html.embed-flat [data-card^="section."]:not(:first-child) { border-top: 1px solid #e2e8f0; padding-top: .75rem; }
+@media screen { html.embed-flat.dark [data-card^="section."]:not(:first-child) { border-top-color: #334155; } }
 
 /* the ⓘ next to a metric's name (ui/ColumnHelp.tsx): on a desktop it shows when the pointer is on the name or the row, or the keys
    focus it; a touch screen has no hover, so it always shows there */

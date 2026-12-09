@@ -23,6 +23,8 @@ export type Embed = {
   lang: Lang | null;
   /** the company header card above the sections; `head=0` leaves it out */
   header: boolean;
+  /** the page around it is a card: section cards drawn flat on its colour; surface=flat */
+  flat: boolean;
 };
 
 /** the embed mode of an address, or null for the full page; `?embed=1` only */
@@ -39,6 +41,7 @@ export function readEmbed(search: string): Embed | null {
     theme: theme === 'dark' || theme === 'light' ? theme : null,
     lang: lang === 'en' || lang === 'ru' ? lang : null,
     header: q.get('head') !== '0',
+    flat: q.get('surface') === 'flat',
   };
 }
 

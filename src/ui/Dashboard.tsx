@@ -52,6 +52,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   const ticker = company.ticker ?? '';
   return (
     <div
+      data-dashboard
       className={`flex flex-col gap-4 lg:gap-6 animate-fade-in transition-opacity ${dim ? 'opacity-50' : ''}`}
       aria-busy={busy}
       onMouseOver={(e) => tipApi.current?.over(e)}
