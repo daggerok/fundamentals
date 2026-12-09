@@ -25,11 +25,13 @@ import { tileHeight } from '../app/chart-size';
 import { t } from '../app/i18n';
 import type { MetricSource, Point } from '../app/process';
 import type { VerdictResult } from '../app/verdict';
+import type { Rule } from '../app/verdict-rules';
 import type { LineColor } from '../app/verdict-look';
 import { BigRoom } from './BigRoom';
 import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { compact, formatValue, rowUnit } from './format';
 import { VerdictMark } from './VerdictMark';
+import { basisNote } from './verdict-explain';
 import { verdictReason, verdictWord } from './verdict-words';
 import { derivedText } from './words';
 import { Zoom } from './Zoom';
@@ -49,7 +51,7 @@ type Color = LineColor;
 /** what the head, the drawing and the big view share: the points with a value, their unit, currency and colour */
 type Line = { valid: Valid[]; unit: string; currency: string | null | undefined; color: Color; label: string; ttm: boolean; verdict?: VerdictResult };
 
-export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark, verdict, metricKey, guideKey }: {
+export function MetricChart({ data, color, unit, label, tip, source, width, ttm = false, zoomTools, mark, verdict, metricKey, guideKey, rule }: {
   data: Point[];
   /** the points are the TTM line of Q mode: a smooth line, TTM in its tip */
   ttm?: boolean;
@@ -59,6 +61,8 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
   mark?: React.ReactNode;
   /** the verdict of the metric (app/verdict.ts): its glyph in the head, its word in the big view */
   verdict?: VerdictResult;
+  /** the rule that judged it, for the thresholds in the mark's tooltip */
+  rule?: Rule;
   /** the row's key, for a jump from the Overview (ui/goToMetric.ts) */
   metricKey?: string;
   /** the row's key for the ⓘ of the name that jumps into the Guide (ui/ColumnHelp.tsx); without it the name has no ⓘ */
@@ -97,6 +101,8 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
       </div>
     );
   }
+  // the verdict judges the newest data: said next to the glyph when this chart draws another period
+  const note = verdict ? basisNote(verdict, { ttm, last: valid[valid.length - 1]!.label }) : '';
   const line: Line = { valid, unit, currency: source?.currency, color, label, ttm, verdict };
   const W = Math.max(200, Math.floor(width));
   return (
@@ -108,13 +114,13 @@ export function MetricChart({ data, color, unit, label, tip, source, width, ttm 
           {guideKey
             ? <ColumnHelp hint={tip} ask={metricAsk(guideKey, label)} name={label} className="min-w-0 max-w-full">{(d) => <span className={`min-w-0 truncate font-medium ${NAME}`} aria-describedby={d}>{label}</span>}</ColumnHelp>
             : <span className={`min-w-0 max-w-full truncate font-medium ${NAME}`}>{label}</span>}
-          <span className="ml-auto flex flex-none items-baseline gap-1.5">{mark}<VerdictMark result={verdict} unit={unit} /><Latest line={line} /></span>
+          <span className="ml-auto flex flex-none items-baseline gap-1.5">{mark}<VerdictMark result={verdict} unit={unit} rule={rule} note={note} /><Latest line={line} /></span>
         </div>
         <ZoomButton label={t('Open {name} big', { name: label })} title={t('Open big')} onClick={() => setOpen(true)} data-chart-expand />
       </div>
       <Plot line={line} width={W} height={tileHeight(W)} />
       <Zoom open={open} title={label} origin={box} onClose={() => setOpen(false)}
-        tools={<>{zoomTools}<VerdictMark result={verdict} unit={unit} word /><Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
+        tools={<>{zoomTools}<VerdictMark result={verdict} unit={unit} rule={rule} word note={note} /><Latest line={line} style={{ fontSize: 'calc(14px * var(--scale, 1))' }} /></>}>
         <BigRoom>{(w, h) => <Plot line={line} width={w} height={h} />}</BigRoom>
       </Zoom>
     </div>

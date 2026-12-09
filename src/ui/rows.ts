@@ -5,6 +5,7 @@ import { t } from '../app/i18n';
 import type { Mode } from '../app/prefs';
 import { hasValues, type MetricSource, type Point, type Processed } from '../app/process';
 import type { Verdict, VerdictResult } from '../app/verdict';
+import { ruleOf, type Rule } from '../app/verdict-rules';
 import { sectionsFor, TTM_RATIOS, type MetricDef, type SectionDef } from '../app/statements';
 import { metricHint, metricName } from './words';
 
@@ -25,7 +26,7 @@ export function rowTip(key: string, mode: Mode): string | undefined {
 
 /** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the
  * mode; `color` marks a company's row in Compare mode */
-export type ShownMetric = MetricDef & { /** the name before rowLabel gave it the words of the mode (a chart in its own period names itself again) */ name?: string; series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[]; /** its verdict (app/verdict.ts), none in Compare */ verdict?: VerdictResult; /** the colour of its section where a grid mixes sections (the verdict panel) */ section?: string };
+export type ShownMetric = MetricDef & { /** the name before rowLabel gave it the words of the mode (a chart in its own period names itself again) */ name?: string; series: Point[]; source?: MetricSource; tip?: string; color?: string; /** Q mode: the TTM line of its chart (Processed.ttmSeries) */ ttm?: Point[]; /** its verdict (app/verdict.ts), none in Compare */ verdict?: VerdictResult; /** the rule that judged it, for the verdict's explanation */ rule?: Rule; /** the colour of its section where a grid mixes sections (the verdict panel) */ section?: string };
 
 /** a row as a section card and the verdict panel draw it: its line, TTM line and source in `pd`, the name and formula of
  * the mode and its verdict (one builder for both, rules/reusable-components.md) */
@@ -41,7 +42,7 @@ export function shownRow(def: MetricDef, computed: boolean, pd: Processed, mode:
     // the formula of the row (F15)
     tip: rowTip(def.key, mode),
     // good, so-so or weak, the same in every period (app/verdict.ts)
-    ...(verdictFor ? { verdict: verdictFor(def.key) } : {}),
+    ...(verdictFor ? { verdict: verdictFor(def.key), rule: ruleOf(def.key, pd.industry) } : {}),
   };
 }
 

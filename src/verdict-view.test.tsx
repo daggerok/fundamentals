@@ -45,7 +45,19 @@ test('a chart takes its verdict\'s colour and glyph, the reason and the basis in
   const mark = chart('Revenue').querySelector<HTMLElement>('[data-verdict]')!;
   expect(mark.getAttribute('data-verdict')).toBe('good');
   expect(mark.textContent).toBe('✓Good');
-  expect(mark.title).toBe('Good: +15.1% on the year, +7.7% a year over 3 years\nJudged at 2026 Q4 (the 12 months to it for flows), whatever period the chart shows');
+  // the tooltip is the mark's own anchor: its name says the reason, the basis and the rule; a key focus draws it
+  const anchor = mark.closest<HTMLElement>('[data-verdict-mark]')!;
+  expect(anchor.getAttribute('aria-label')).toBe('✓ Good: +15.1% on the year, +7.7% a year over 3 years\nJudged on the last 12 months to 2026 Q4 (balances at that quarter), whatever period the chart shows\nRule: Good is +5% or more on the year with no fall over 3 years; weak is -5% or worse on the year, or a fall on the year and over 3 years; else so-so');
+  const { act } = await import('react');
+  document.documentElement.setAttribute('data-keys', '');
+  await act(async () => anchor.focus());
+  const tip = document.querySelector('[data-verdict-tip]')!;
+  expect(tip.getAttribute('role')).toBe('tooltip');
+  expect(tip.querySelector('[data-verdict-explain="head"]')!.textContent).toBe('✓ Good: +15.1% on the year, +7.7% a year over 3 years');
+  expect(anchor.getAttribute('aria-describedby')).toBe(tip.id);
+  await act(async () => anchor.blur());
+  expect(document.querySelector('[data-verdict-tip]')).toBeNull();
+  document.documentElement.removeAttribute('data-keys');
   // a current ratio near 1 is so-so: amber line, ≈
   expect(stroke(chart('Current Ratio'))).toBe('var(--verdict-soso)');
   expect(chart('Current Ratio').querySelector('[data-verdict]')!.textContent).toStartWith('≈');
@@ -58,7 +70,10 @@ test('the verdict is the same in every period of the page and of a chart\'s own 
   await open('C', { mode: 'Q', qLine: 'Q' });
   const mark = chart('Revenue').querySelector<HTMLElement>('[data-verdict]')!;
   expect(mark.getAttribute('data-verdict')).toBe('good');
-  expect(mark.title).toEndWith('Judged at 2026 Q4 (the 12 months to it for flows), whatever period the chart shows');
+  const anchor = mark.closest<HTMLElement>('[data-verdict-mark]')!;
+  expect(anchor.getAttribute('aria-label')).toContain('Judged on the last 12 months to 2026 Q4 (balances at that quarter), whatever period the chart shows');
+  // quarters drawn, the verdict judged on the TTM: the basis stands next to the glyph
+  expect(anchor.querySelector('[data-verdict-basis]')!.textContent).toBe('TTM 2026 Q4');
 });
 
 test('the table puts the glyph after a row\'s name and leaves the numbers uncoloured', async () => {

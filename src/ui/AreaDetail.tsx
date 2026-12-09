@@ -44,7 +44,7 @@ export function AreaDetail({ a, pd, mode, procIn, avail, verdictFor, onGo }: {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         {a.verdict === 'none' ? <span className="text-slate-500 dark:text-slate-400">{t('No verdict')}</span> : <VerdictGlyph verdict={a.verdict} word />}
         <span className="font-semibold">{areaName(a.area)}</span>
-        <Stars score={starScore(a.leads.map((l) => l.result.verdict))} what={areaName(a.area)} data="area" />
+        <Stars score={starScore(a.leads.map((l) => l.result.verdict))} what={areaName(a.area)} data="area" lines={charts} />
         <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">{t('Weight in the company verdict: {w}%', { w: AREA_WEIGHT[a.area] })}</span>
       </div>
       <ChartGrid metrics={charts} mode={mode} color="emerald" avail={avail} procIn={procIn} className={GRID} anchors={false}

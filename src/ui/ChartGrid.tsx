@@ -79,6 +79,7 @@ export function ChartGrid({ metrics, mode, color, avail, procIn, className = CHA
             mark={p !== pageHere ? <OwnChoiceMark text={periodWord(p)} /> : undefined}
             color={lineColor(m.verdict?.verdict, by, m.section ?? color)}
             verdict={m.verdict}
+            rule={m.rule}
             metricKey={anchors ? m.key : undefined}
             guideKey={m.key}
             unit={m.unit}
