@@ -7,12 +7,12 @@ test('embed mode only with embed=1; annual charts by default', () => {
   expect(readEmbed('?t=NFLX')).toBeNull();
   expect(readEmbed('?t=NFLX&embed=0')).toBeNull();
   expect(readEmbed('?t=NFLX&embed=true')).toBeNull();
-  expect(readEmbed('?t=nflx&embed=1')).toEqual({ ticker: 'NFLX', mode: 'Y', view: 'C', theme: null, lang: null, header: true });
+  expect(readEmbed('?t=nflx&embed=1')).toEqual({ ticker: 'NFLX', mode: 'Y', view: 'C', theme: null, lang: null, header: true, flat: false });
 });
 
 test('embed keeps p and v of the full page and takes the theme and the language of the page around it', () => {
-  expect(readEmbed('?t=NFLX&p=Q&v=T&embed=1&theme=dark&lang=ru')).toEqual({ ticker: 'NFLX', mode: 'Q', view: 'T', theme: 'dark', lang: 'ru', header: true });
-  expect(readEmbed('?embed=1&t=BRK-B&theme=light&lang=en')).toEqual({ ticker: 'BRK-B', mode: 'Y', view: 'C', theme: 'light', lang: 'en', header: true });
+  expect(readEmbed('?t=NFLX&p=Q&v=T&embed=1&theme=dark&lang=ru')).toEqual({ ticker: 'NFLX', mode: 'Q', view: 'T', theme: 'dark', lang: 'ru', header: true, flat: false });
+  expect(readEmbed('?embed=1&t=BRK-B&theme=light&lang=en')).toEqual({ ticker: 'BRK-B', mode: 'Y', view: 'C', theme: 'light', lang: 'en', header: true, flat: false });
 });
 
 test('embed head=0 leaves the company header out; anything else keeps it', () => {
@@ -25,7 +25,7 @@ test('embed head=0 leaves the company header out; anything else keeps it', () =>
 test('junk in embed mode: no ticker answers missing, a junk theme or language is the saved one', () => {
   expect(readEmbed('?embed=1')!.ticker).toBe('');
   expect(readEmbed('?embed=1&t=<script>')!.ticker).toBe('');
-  expect(readEmbed('?embed=1&t=A&theme=blue&lang=de&p=X&v=Z')).toEqual({ ticker: 'A', mode: 'Y', view: 'C', theme: null, lang: null, header: true });
+  expect(readEmbed('?embed=1&t=A&theme=blue&lang=de&p=X&v=Z')).toEqual({ ticker: 'A', mode: 'Y', view: 'C', theme: null, lang: null, header: true, flat: false });
 });
 
 test('the messages to the page around it', () => {
@@ -91,4 +91,10 @@ test('pulls: wheels add up to one message per frame, a touch start and end go at
   expect(sent.length).toBe(4);
   p.touch('cancel', Number.NaN);
   expect(sent.length).toBe(4);
+});
+
+test('surface=flat asks for the flat look', () => {
+  expect(readEmbed('?t=AMGN&embed=1&surface=flat')!.flat).toBe(true);
+  expect(readEmbed('?t=AMGN&embed=1')!.flat).toBe(false);
+  expect(readEmbed('?t=AMGN&embed=1&surface=x')!.flat).toBe(false);
 });

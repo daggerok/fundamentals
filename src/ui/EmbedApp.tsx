@@ -8,19 +8,23 @@
 // passes on the wheel and the touch over it (the pull past the top of that page); `head=0` leaves the
 // company header out; above the sections the period and view switches of the full page (ui/PeriodViewSwitches.tsx, owner
 // 2026-12-09), the choice kept under the embed's own key (app/embed-prefs.ts), the address its default
+// the switches are drawn by the page around the frame when it says so (app/embed-switches.ts: this page tells it the state,
+// it sends the clicks back), then this page's own row is gone
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED, accounts' Fundamentals window); fundamentals' own
 import * as React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { lang as langStore } from '../app/i18n';
+import { lang as langStore, t } from '../app/i18n';
 import { heightPoster, missingMessage, pullPoster, sectionsPoster, type Embed } from '../app/embed';
+import { applySet, hostAllowed, readHostWord, switchesMessage, switchesPoster } from '../app/embed-switches';
 import { addressChoice, loadEmbedChoice, saveEmbedChoice, type EmbedChoice } from '../app/embed-prefs';
-import { lineOf, modeOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
+import { PERIODS, lineOf, modeOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
 import { chartPeriods, type View } from '../app/prefs';
 import { loadStaticFacts, type Company } from '../app/sec-client';
 import type { CellTipApi } from './CellTipHost';
 import { Dashboard } from './Dashboard';
 import { ErrorBoundary } from './ErrorBoundary';
 import { EmbedLoading } from './EmbedLoading';
+import { periodLetter, periodName, periodOffText, periodWord } from './PeriodPills';
 import { PeriodViewSwitches } from './PeriodViewSwitches';
 import { useCompanyModel } from './useCompanyModel';
 import { useStore } from './useStore';
@@ -48,16 +52,22 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   const { ticker } = embed;
   const [choice, setChoice] = useState<EmbedChoice>(() => loadEmbedChoice(storage(), addressChoice(embed)));
   const { view } = choice;
+  // true: the page around the frame draws the switches (it said so, app/embed-switches.ts), this page hides its own row
+  const [hosted, setHosted] = useState(false);
   // the period as the page's mode: Quarters and TTM are both the quarterly columns, the line of the charts follows below
   const chosen = modeOf(choice.period);
   const [loaded, setLoaded] = useState<{ facts: any; company: Company } | null>(null);
   const [missing, setMissing] = useState(false);
   const { mode, processed, pd, procIn, fye, filing, interim, quarterly, verdictFor } = useCompanyModel(loaded?.facts ?? null, chosen, false, loaded?.company.ticker, loaded?.company.sic);
+  const facts = useRef({ interim, quarterly });
+  facts.current = { interim, quarterly };
   // the quarterly charts draw the line of the choice (Quarters or TTM); in memory only, the full page's prefs stay as they are
   useLayoutEffect(() => {
     chartPeriods.set({ line: lineOf(choice.period, chartPeriods.get().line), overrides: {} });
   }, [choice.period]);
   const scope: PeriodScope = { interim, quarterly, table: view === 'T' };
+  // the option marked now (a TTM that does not apply shows Quarters)
+  const shown = shownPeriod(mode === 'Y' ? 'Y' : choice.period === 'Y' ? 'Q' : choice.period, scope);
   const choose = (next: Partial<EmbedChoice>) => {
     const now = { ...choice, ...next };
     setChoice(now);
@@ -67,6 +77,7 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   const root = useRef<HTMLDivElement>(null);
   const post = useMemo(() => heightPoster(ticker, parentWindow()), [ticker]);
   const postTops = useMemo(() => sectionsPoster(ticker, parentWindow()), [ticker]);
+  const postSwitches = useMemo(() => switchesPoster(parentWindow()), [ticker]);
 
   // the published file of the company, nothing else: a missing file, a failed load or facts without a usable taxonomy
   // all answer missing
@@ -146,12 +157,42 @@ export function EmbedApp({ embed }: { embed: Embed }) {
     return () => ro.disconnect();
   }, [post, failed, ready]);
 
+  // the state of the switches, for the page around the frame to draw (once per change)
+  useEffect(() => {
+    if (!ready || failed) return;
+    postSwitches(switchesMessage(ticker, {
+      period: shown, view, hosted,
+      periods: PERIODS.map((p) => { const off = periodOff(p, scope); return { id: p, label: periodWord(p), short: periodLetter(p), name: periodName(p), off: off ? periodOffText(off) : null }; }),
+      views: [{ id: 'C', label: t('Charts'), name: t('Show charts') }, { id: 'T', label: t('Table'), name: t('Show the table') }],
+      labels: { period: t('Period'), view: t('Charts / table') },
+    }));
+  }, [ready, failed, shown, view, interim, quarterly, hosted, lang, ticker]);
+
+  // in a frame only: the words of the page around it, who draws the switches and its clicks
+  useEffect(() => {
+    const parent = parentWindow();
+    if (parent === window) return undefined;
+    const onWord = (e: MessageEvent) => {
+      if (e.source !== parent || !hostAllowed(e.origin, window.location.origin)) return;
+      const w = readHostWord(e.data, ticker);
+      if (!w) return;
+      if (w.kind === 'claim') { setHosted(w.on); return; }
+      setChoice((now) => {
+        const next = applySet(now, w, (p, v) => periodOff(p, { ...facts.current, table: v === 'T' }));
+        if (next.period !== now.period || next.view !== now.view) saveEmbedChoice(storage(), next);
+        return next;
+      });
+    };
+    window.addEventListener('message', onWord);
+    return () => window.removeEventListener('message', onWord);
+  }, [ticker]);
+
   if (failed) return null;
   return (
-    <div ref={root} className="flex flex-col gap-4 lg:gap-6" data-embed={ready ? 'ready' : 'loading'}>
+    <div ref={root} className="flex flex-col gap-4 lg:gap-6" data-embed={ready ? 'ready' : 'loading'} data-switches-hosted={hosted ? 'on' : undefined}>
       {loaded && pd ? (
         <>
-        <PeriodViewSwitches period={shownPeriod(mode === 'Y' ? 'Y' : choice.period === 'Y' ? 'Q' : choice.period, scope)} onPeriod={(period: Period) => choose({ period })} offOf={(p) => periodOff(p, scope)} view={view} onView={(v: View) => choose({ view: v })} />
+        {!hosted && <PeriodViewSwitches period={shown} onPeriod={(period: Period) => choose({ period })} offOf={(p) => periodOff(p, scope)} view={view} onView={(v: View) => choose({ view: v })} />}
         <ErrorBoundary resetKey={`${loaded.company.ticker}|${mode}|${view}`} onFail={(on) => on && setMissing(true)} fallback={null}>
           <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} header={embed.header} />
         </ErrorBoundary>
