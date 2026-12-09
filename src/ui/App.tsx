@@ -64,7 +64,7 @@ import { VerdictPanel } from './VerdictPanel';
 import { Logo } from './Logo';
 import { BAR } from './bar';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
-import { PeriodPills } from './PeriodPills';
+import { PeriodViewSwitches } from './PeriodViewSwitches';
 import type { CellInfo } from './ProvenanceTip';
 import { ProxyHelp } from './ProxyHelp';
 import { rowLabel, rowTip } from './rows';
@@ -82,7 +82,6 @@ import { GutterScrollbars } from './GutterScrollbars';
 import type { Rect } from '../app/gutter-bars';
 import { useStore } from './useStore';
 import { useTheme } from './useTheme';
-import { ViewToggle } from './ViewToggle';
 import { derivedText, loadErrorText, notMeaningfulText } from './words';
 
 /** the browser's localStorage, or none in a blocked or private window */
@@ -630,10 +629,7 @@ export function App() {
                 (a chart's own one is set in its big view, ui/PeriodPills.tsx); the groups wrap whole, never inside a track */}
             {/* a phone (owner 2026-12-04: the switches "below input not good designed"): one row exactly as wide as the
                 search row, the period filling it and the view at its right end, so both edges line up with the field */}
-            <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:grid max-sm:w-full max-sm:grid-cols-[minmax(0,1fr)_auto]">
-              <PeriodPills value={shownPeriod(periodOf(compare ? chosenMode : mode, line), pageScope)} onChange={choosePeriod} offOf={(p) => periodOff(p, pageScope)} scope="page" />
-              <ViewToggle view={view} setView={setView} />
-            </div>
+            <PeriodViewSwitches period={shownPeriod(periodOf(compare ? chosenMode : mode, line), pageScope)} onPeriod={choosePeriod} offOf={(p) => periodOff(p, pageScope)} view={view} onView={setView} />
           </div>
 
           <div className="hidden flex-1 sm:block xl:hidden" />

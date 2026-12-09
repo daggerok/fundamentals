@@ -6,17 +6,22 @@
 // page around it learns the height of the content and where each section starts on every change and, once, when the
 // company has no data, so it sizes the frame, the frame never scrolls and its tabs follow the scroll; in a frame it also
 // passes on the wheel and the touch over it (the pull past the top of that page); `head=0` leaves the
-// company header out
+// company header out; above the sections the period and view switches of the full page (ui/PeriodViewSwitches.tsx, owner
+// 2026-12-09), the choice kept under the embed's own key (app/embed-prefs.ts), the address its default
 // shape of Stocks' embed mode (investments/Stocks src/main.tsx EMBED, accounts' Fundamentals window); fundamentals' own
 import * as React from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lang as langStore } from '../app/i18n';
 import { heightPoster, missingMessage, pullPoster, sectionsPoster, type Embed } from '../app/embed';
+import { addressChoice, loadEmbedChoice, saveEmbedChoice, type EmbedChoice } from '../app/embed-prefs';
+import { lineOf, modeOf, periodOff, shownPeriod, type Period, type PeriodScope } from '../app/period';
+import { chartPeriods, type View } from '../app/prefs';
 import { loadStaticFacts, type Company } from '../app/sec-client';
 import type { CellTipApi } from './CellTipHost';
 import { Dashboard } from './Dashboard';
 import { ErrorBoundary } from './ErrorBoundary';
 import { EmbedLoading } from './EmbedLoading';
+import { PeriodViewSwitches } from './PeriodViewSwitches';
 import { useCompanyModel } from './useCompanyModel';
 import { useStore } from './useStore';
 
@@ -29,12 +34,35 @@ const parentWindow = (): Window => {
   }
 };
 
+/** the browser's localStorage, or none in a blocked window */
+const storage = (): Storage | undefined => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
 export function EmbedApp({ embed }: { embed: Embed }) {
   const lang = useStore(langStore);
-  const { ticker, mode, view } = embed;
+  const { ticker } = embed;
+  const [choice, setChoice] = useState<EmbedChoice>(() => loadEmbedChoice(storage(), addressChoice(embed)));
+  const { view } = choice;
+  // the period as the page's mode: Quarters and TTM are both the quarterly columns, the line of the charts follows below
+  const chosen = modeOf(choice.period);
   const [loaded, setLoaded] = useState<{ facts: any; company: Company } | null>(null);
   const [missing, setMissing] = useState(false);
-  const { processed, pd, procIn, fye, filing, interim, quarterly, verdictFor } = useCompanyModel(loaded?.facts ?? null, mode, false, loaded?.company.ticker, loaded?.company.sic);
+  const { mode, processed, pd, procIn, fye, filing, interim, quarterly, verdictFor } = useCompanyModel(loaded?.facts ?? null, chosen, false, loaded?.company.ticker, loaded?.company.sic);
+  // the quarterly charts draw the line of the choice (Quarters or TTM); in memory only, the full page's prefs stay as they are
+  useLayoutEffect(() => {
+    chartPeriods.set({ line: lineOf(choice.period, chartPeriods.get().line), overrides: {} });
+  }, [choice.period]);
+  const scope: PeriodScope = { interim, quarterly, table: view === 'T' };
+  const choose = (next: Partial<EmbedChoice>) => {
+    const now = { ...choice, ...next };
+    setChoice(now);
+    saveEmbedChoice(storage(), now);
+  };
   const tipApi = useRef<CellTipApi>(null);
   const root = useRef<HTMLDivElement>(null);
   const post = useMemo(() => heightPoster(ticker, parentWindow()), [ticker]);
@@ -122,9 +150,12 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   return (
     <div ref={root} className="flex flex-col gap-4 lg:gap-6" data-embed={ready ? 'ready' : 'loading'}>
       {loaded && pd ? (
+        <>
+        <PeriodViewSwitches period={shownPeriod(mode === 'Y' ? 'Y' : choice.period === 'Y' ? 'Q' : choice.period, scope)} onPeriod={(period: Period) => choose({ period })} offOf={(p) => periodOff(p, scope)} view={view} onView={(v: View) => choose({ view: v })} />
         <ErrorBoundary resetKey={`${loaded.company.ticker}|${mode}|${view}`} onFail={(on) => on && setMissing(true)} fallback={null}>
           <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} header={embed.header} />
         </ErrorBoundary>
+        </>
       ) : (
         <EmbedLoading />
       )}
