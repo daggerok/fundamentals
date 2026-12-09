@@ -17,6 +17,7 @@ import { loadStaticManifest } from '../app/sec-client';
 import { SEC } from '../app/statements';
 import type { TickerList } from '../app/suggest';
 import { Card } from './Card';
+import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { CompareChart } from './CompareChart';
 import { CORNER_BUTTON, CloseIcon, CompareIcon } from './icons';
 import { MetricTable } from './MetricTable';
@@ -167,7 +168,7 @@ function CompareBody({ metrics, labels, mode, view, noIndexLine, indexed }: { me
       <div ref={ref} className={CHART_GRID} data-compare-charts>
         {metrics.map((m) => (
           <div key={m.key} className="flex flex-col gap-1">
-            <CompareChart name={indexed ? `${m.label} (${t('index')})` : m.label} unit={m.unit} tip={m.tip} labels={charted} width={chartWidth}
+            <CompareChart name={indexed ? `${m.label} (${t('index')})` : m.label} metricKey={m.key} unit={m.unit} tip={m.tip} labels={charted} width={chartWidth}
               lines={m.rows.map((r) => ({ sym: r.sym, color: r.color, currency: r.currency, values: charted.map((l) => r.points[labels.indexOf(l)]?.value ?? null) }))} />
             {noIndexLine(m)}
           </div>
@@ -185,8 +186,8 @@ function CompareBody({ metrics, labels, mode, view, noIndexLine, indexed }: { me
         const unitText = m.unit === '$M' && head ? t('{cur}, millions', { cur: head }) : m.unit === 'idx' ? t('index, first shared period = 100') : '';
         return (
           <div key={m.key} className="flex flex-col gap-1.5" data-compare-metric={m.key}>
-            <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold" title={m.tip}>
-              {m.label}{unitText && <span className={`text-xs font-normal ${MUTED}`}>{unitText}</span>}
+            <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+              <ColumnHelp hint={m.tip} ask={metricAsk(m.key, m.label)} name={m.label}>{(d) => <span aria-describedby={d}>{m.label}</span>}</ColumnHelp>{unitText && <span className={`text-xs font-normal ${MUTED}`}>{unitText}</span>}
             </h3>
             <MetricTable metrics={rows} pd={columns} ticker={`compare-${m.key}`} headCurrency={head} corner={t('Company')}
               caption={[m.label, unitText].filter(Boolean).join(', ')} />

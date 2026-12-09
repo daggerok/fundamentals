@@ -55,6 +55,7 @@ import { DrawFailed, ErrorBoundary } from './ErrorBoundary';
 import { formatValue, rowUnit } from './format';
 import { GuideButton, LangButton, LogButton, ThemeButton, VerdictNavButton } from './IconButtons';
 import { Guide } from './Guide';
+import { closeGuide, guideState, openGuide } from '../app/guide';
 import { defaultArea, scorecard, starScore, type Area } from '../app/scorecard';
 import { pageVerdicts } from './rows';
 import { goToMetric } from './goToMetric';
@@ -121,8 +122,7 @@ export function App() {
   const [panel, setPanel] = useState<'settings' | 'debug' | 'verdict' | null>(null);
   const togglePanel = (which: 'settings' | 'debug' | 'verdict') => setPanel((open) => (open === which ? null : which));
   // the Guide: a modal window over everything (ui/Guide.tsx), not one of the panels
-  const [guideOpen, setGuideOpen] = useState(false);
-  const closeGuide = useCallback(() => setGuideOpen(false), []);
+  const { open: guideOpen } = useStore(guideState);
   // the phone toolbar: its buttons fold under ☰ (ui/MobileMenu.tsx), the theme button travels between two slots
   const phone = useMedia(PHONE_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -643,7 +643,7 @@ export function App() {
             {/* order (accounts, owner 2026-12-05: "switch on navbar settings and guide icons"): the log, the Guide (pattern in-app-guide), settings, language, then the theme last on the right */}
             <VerdictNavButton verdict={!compare && sc ? sc.verdict : null} open={panel === 'verdict'} onToggle={() => togglePanel('verdict')} />
             <LogButton open={panel === 'debug'} onToggle={() => togglePanel('debug')} state={{ live: dataSource === 'live', wwwOk, dataOk, busy: tkL || loading }} />
-            <GuideButton open={guideOpen} onOpen={() => setGuideOpen(true)} />
+            <GuideButton open={guideOpen} onOpen={() => openGuide()} />
             <button
               type="button"
               onClick={() => togglePanel('settings')}

@@ -14,6 +14,7 @@ import { chartScale, nearestIndex, xLabelIndexes } from '../app/chart-scale';
 import { tileHeight, tipBeside } from '../app/chart-size';
 import { t } from '../app/i18n';
 import { BigRoom } from './BigRoom';
+import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { compact, DASH, indexed } from './format';
 import { BOX, CHAR_W, FS, NAME } from './MetricChart';
 import { Zoom } from './Zoom';
@@ -48,7 +49,7 @@ const latestOf = (l: CompareLine): { i: number; v: number } | null => {
   return null;
 };
 
-export function CompareChart({ name, unit, labels, lines, width, tip }: {
+export function CompareChart({ name, unit, labels, lines, width, tip, metricKey }: {
   name: string;
   unit: string;
   labels: readonly string[];
@@ -56,6 +57,8 @@ export function CompareChart({ name, unit, labels, lines, width, tip }: {
   /** the inner width of the chart's box */
   width: number;
   tip?: string;
+  /** the metric's key, for the ⓘ that jumps into the Guide */
+  metricKey?: string;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -67,7 +70,11 @@ export function CompareChart({ name, unit, labels, lines, width, tip }: {
       {/* the name with ⤢ at the far right of its line, the legend under it */}
       <div className="mb-1 flex flex-col gap-0.5" style={{ fontSize: 'calc(12px * var(--scale, 1))' }}>
         <div className="flex items-start gap-2">
-          <span className={`min-w-0 flex-1 truncate font-medium ${NAME} ${tip ? 'cursor-help' : ''}`} title={tip}>{name}</span>
+          <span className="min-w-0 flex-1">
+            {metricKey
+              ? <ColumnHelp hint={tip} ask={metricAsk(metricKey, name)} name={name} className="max-w-full">{(d) => <span className={`min-w-0 truncate font-medium ${NAME}`} aria-describedby={d}>{name}</span>}</ColumnHelp>
+              : <span className={`block truncate font-medium ${NAME}`}>{name}</span>}
+          </span>
           {drawn && <ZoomButton label={t('Open {name} big', { name })} title={t('Open big')} onClick={() => setOpen(true)} data-chart-expand />}
         </div>
         <Legend shown={shown} />

@@ -243,3 +243,11 @@ html.embed body { background: transparent; }
 html.embed-framed, html.embed-framed body { overflow: hidden; }
 html.embed [data-expand], html.embed [data-chart-expand], html.embed [data-stocks] { display: none !important; }
 html.embed [data-table-box] { max-height: none !important; }
+
+/* the ⓘ next to a metric's name (ui/ColumnHelp.tsx): on a desktop it shows when the pointer is on the name or the row, or the keys
+   focus it; a touch screen has no hover, so it always shows there */
+@media (hover: hover) {
+  .guide-link { opacity: 0; transition: opacity .15s; }
+  th:hover .guide-link, .guide-host:hover .guide-link, html[data-keys] .guide-link:focus-visible, .guide-link[data-tip-open] { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .guide-link { transition: none; } }

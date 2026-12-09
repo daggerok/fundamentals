@@ -35,8 +35,10 @@ test('the wide window is the full screen view, the text window keeps its reading
   expect(panel().className.split(' ')).toContain('h-full');
   expect(panel().className.split(' ')).toContain('w-full');
   expect(panel().className).not.toContain('max-w-');
-  await act(async () => root.render(<Zoom open title="Guide" size="text" onClose={() => undefined}><p>text</p></Zoom>));
-  expect(panel().className).toContain('max-w-3xl');
-  expect(panel().className.split(' ')).not.toContain('h-full');
+  // the Guide is the same full screen window; its head stays in view while the text scrolls under it
+  await act(async () => root.render(<Zoom open title="Guide" sticky onClose={() => undefined}><p>text</p></Zoom>));
+  expect(panel().className.split(' ')).toContain('h-full');
+  expect(panel().className).not.toContain('max-w-');
+  expect(panel().querySelector('h2')!.parentElement!.className.split(' ')).toContain('sticky');
   await act(async () => root.unmount());
 });

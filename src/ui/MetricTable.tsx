@@ -21,6 +21,7 @@ import type { MetricSource, Processed } from '../app/process';
 import { isYearKey, TTM_KEY } from '../app/quarters';
 import { endScrollLeft } from '../app/scroll-end';
 import { tableFit } from '../app/table-fit';
+import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { formatValue, rowUnit } from './format';
 import type { ShownMetric } from './rows';
 import { TableBox } from './TableBox';
@@ -181,18 +182,25 @@ export function MetricTable({ metrics, pd, ticker, headCurrency, caption, corner
             <tr key={m.key} data-metric={m.key} className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-700/20">
               <th
                 scope="row"
-                className={`text-left px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap ${m.tip ? 'cursor-help' : ''}`}
+                className={`text-left px-4 font-medium ${INK} sticky left-0 z-10 bg-white dark:bg-slate-900 whitespace-nowrap`}
                 style={{ paddingTop: CELL_PY, paddingBottom: CELL_PY }}
-                title={m.tip}
                 data-tip={m.tip ? '' : undefined}
                 data-pin
               >
-                {/* a company of Compare mode: its colour, as on the chart */}
-                {m.color && <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full align-middle" style={{ background: m.color }} />}
-                {m.label}
-                {rowUnit(m.unit, m.source?.currency, headCurrency) && (
-                  <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
-                )}
+                {/* the name and its unit explain themselves in a themed tooltip, and the ⓘ opens the Guide at the metric (ui/ColumnHelp.tsx);
+                    a company's row in Compare mode has no tip, so no ⓘ */}
+                <ColumnHelp hint={m.tip} ask={metricAsk(m.key, m.name ?? m.label)} name={m.label} overlay>
+                  {(d) => (
+                    <span aria-describedby={d}>
+                      {/* a company of Compare mode: its colour, as on the chart */}
+                      {m.color && <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full align-middle" style={{ background: m.color }} />}
+                      {m.label}
+                      {rowUnit(m.unit, m.source?.currency, headCurrency) && (
+                        <span className={`text-xs ${MUTED}`}> ({rowUnit(m.unit, m.source?.currency, headCurrency)})</span>
+                      )}
+                    </span>
+                  )}
+                </ColumnHelp>
                 {/* the verdict's glyph after the name; the numbers stay uncoloured (red there would read as a minus) */}
                 {m.verdict && m.verdict.verdict !== 'none' && <span className="ml-1.5"><VerdictMark result={m.verdict} unit={m.unit} /></span>}
               </th>

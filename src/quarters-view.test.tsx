@@ -82,23 +82,35 @@ test('ROE and ROA are named TTM in Q mode and use the trailing net income over t
   expect(number(row('Net Margin').get('2026 Q3'))).toBe('27.2');
 });
 
+/** the tooltip of a row's name, the way a keyboard user gets it: the keys mode on, the focus on its ⓘ (ui/ColumnHelp.tsx) */
+const tipOf = async (label: string): Promise<string | undefined> => {
+  const { act } = await import('react');
+  const th = Array.from(document.querySelectorAll<HTMLElement>('tbody th')).find((h) => h.textContent?.startsWith(label));
+  const link = th?.querySelector<HTMLButtonElement>('[data-guide-link]');
+  if (!link) return undefined;
+  document.documentElement.setAttribute('data-keys', '');
+  await act(async () => link.focus());
+  const text = document.querySelector('[data-column-tip] span')?.textContent ?? undefined;
+  await act(async () => link.blur());
+  document.documentElement.removeAttribute('data-keys');
+  return text;
+};
+
 test('Y mode: no TTM, no Q4; ROE and ROA on average balances, named avg, the same as the FY column of Q mode (F6)', async () => {
   await open('AAPL', 'T', 'Y');
   expect(headers().some((th) => th.textContent === 'TTM')).toBe(false);
   expect(() => row('ROE (TTM)')).toThrow();
   // 132,175 / ((73,733 + 112,093) / 2)
   expect(number(row('ROE (avg)').get('2026'))).toBe('142.3');
-  const name = Array.from(document.querySelectorAll('tbody th')).find((th) => th.textContent?.startsWith('ROE (avg)'))!;
-  expect(name.getAttribute('title')).toContain('average of the opening and closing equity');
+  expect(await tipOf('ROE (avg)')).toContain('average of the opening and closing equity');
   expect(document.querySelector('[data-derived]')).toBeNull();
 });
 
 test('the new rows carry their formula as the tooltip of their name (F15)', async () => {
   await open('AAPL', 'T', 'Y');
-  const tip = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('tbody th[data-tip]')).find((th) => th.textContent?.startsWith(label))?.title;
-  expect(tip('EBITDA')).toBe('EBITDA = operating income + D&A');
-  expect(tip('Net Debt')).toContain('short-term investments (ShortTermInvestments');
-  expect(tip('DSO, days')).toContain('receivables / revenue x 365');
+  expect(await tipOf('EBITDA')).toBe('EBITDA = operating income + D&A');
+  expect(await tipOf('Net Debt')).toContain('short-term investments (ShortTermInvestments');
+  expect(await tipOf('DSO, days')).toContain('receivables / revenue x 365');
   expect(number(row('EBITDA').get('2026'))).toBe('171,486');
   expect(number(row('Revenue YoY').get('2026'))).toBe('15.1');
 });

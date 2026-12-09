@@ -6,7 +6,7 @@ import type { Mode } from '../app/prefs';
 import { hasValues, type MetricSource, type Point, type Processed } from '../app/process';
 import type { Verdict, VerdictResult } from '../app/verdict';
 import { sectionsFor, TTM_RATIOS, type MetricDef, type SectionDef } from '../app/statements';
-import { metricName, metricTip } from './words';
+import { metricHint, metricName } from './words';
 
 /** Row names after the metric name: Q mode return ratios are on the trailing twelve months, Y mode ones on average balances (F6). */
 export function rowLabel(key: string, fallback: string, mode: Mode): string {
@@ -17,10 +17,10 @@ export function rowLabel(key: string, fallback: string, mode: Mode): string {
   return name;
 }
 
-/** The formula of a row, its tooltip: `tip.<key>.<mode>` first, then `tip.<key>`; Q mode return ratios say TTM. */
+/** What a row's name explains, its tooltip: the formula (`<key>.<mode>` first, then `<key>`), else what the line is; Q mode return ratios say TTM. */
 export function rowTip(key: string, mode: Mode): string | undefined {
   if (mode === 'Q' && TTM_RATIOS.has(key)) return t('Net income of the last 4 quarters over the average of the opening and closing balance');
-  return metricTip(key, mode);
+  return metricHint(key, mode);
 }
 
 /** a row of a section as the cards draw it: its definition, its cells, the unit source and the name and formula of the

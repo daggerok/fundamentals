@@ -105,10 +105,10 @@ export function metricTip(key: string, mode: Mode): string | undefined {
     netIncomeCagr3: t('Compound annual growth: (net income / net income 3 years earlier)^(1/3) - 1; quarterly mode: on the 12 months to the column (TTM)'),
     netIncomeCagr5: t('Compound annual growth: (net income / net income 5 years earlier)^(1/5) - 1; quarterly mode: on the 12 months to the column (TTM)'),
     ebitda: t('EBITDA = operating income + D&A'),
-    interestCoverage: t('Operating income / interest expense'),
+    interestCoverage: t('Interest coverage = operating income / interest expense: how many times the profit covers the interest on debt'),
     sbc: t('Share-based compensation, added back in the cash flow statement (ShareBasedCompensation)'),
     fcfMargin: t('Free cash flow / revenue; FCF = operating CF - CapEx'),
-    cashConversion: t('Operating CF / net income'),
+    cashConversion: t('Cash conversion = operating CF / net income: how much of the reported profit arrived as cash'),
     fcfAfterSbc: t('Operating CF - CapEx - share-based compensation'),
     payoutFcf: t('(Dividends + buybacks) / free cash flow; a missing one counts as 0'),
     netDebt: t('Total debt - cash and equivalents - short-term investments (ShortTermInvestments, else MarketableSecuritiesCurrent, else AvailableForSaleSecuritiesDebtSecuritiesCurrent; already inside the cash line of a company that reports cash and short-term investments as one line)'),
@@ -133,11 +133,58 @@ export function metricTip(key: string, mode: Mode): string | undefined {
     lossRatio: t('Approximate: benefits and claims / net premiums earned. Life insurers book benefits beyond premiums (reserve growth, annuities), so above 100% is common there; not the combined ratio'),
     gainOnSaleOfRealEstate: t('Gains on sales of real estate (a loss below zero); tagged only in a period with sales'),
     ffo: t('Approximate funds from operations = net income + D&A (else the Schedule III depreciation of real estate) - gains on sale of real estate (a missing gain counts as 0). The reported FFO also adds back impairments and differs in other details'),
-    ffoPerShare: t('FFO (approx.) / shares outstanding'),
+    ffoPerShare: t('FFO per share = FFO (approx.) / shares outstanding: the cash earnings of a REIT that fall on one share'),
     realEstateAssets: t('Real estate held for investment, net of accumulated depreciation (RealEstateInvestmentPropertyNet)'),
   };
   return tips[`${key}.${mode}`] ?? tips[key];
 }
+
+/** what a metric is in plain words, for the rows that have no formula of their own (a line as reported); `metricHint` takes this or the formula */
+export function metricAbout(key: string): string | undefined {
+  const about: Record<string, string> = {
+    revenue: t('Total sales of the company in the period, before any cost is taken off; the top line of the income statement'),
+    costOfRevenue: t('What it cost the company to produce what it sold: materials, labor and delivery directly tied to the sales'),
+    grossProfit: t('Revenue minus the cost of revenue: what is left to pay for everything else the company spends on'),
+    rnd: t('Money spent on research and development of new products and technology in the period'),
+    sga: t('Selling, general and administrative costs: marketing, sales staff, offices and management salaries'),
+    operatingIncome: t('Profit from the core business: gross profit minus operating costs, before interest and taxes'),
+    netIncome: t('What is left for the owners after all costs, interest and taxes: the bottom line of the income statement'),
+    epsDiluted: t('Net income per share, counting also the shares that options and convertibles could add: the cautious earnings per share'),
+    epsBasic: t('Net income divided by the shares outstanding in the period, without options and convertibles'),
+    grossMargin: t('Gross profit as a share of revenue: how many cents of each sales dollar remain after the direct costs'),
+    netMargin: t('Net income as a share of revenue: how many cents of each sales dollar the owners finally keep'),
+    opMargin: t('Operating income as a share of revenue: how profitable the core business is before interest and taxes'),
+    ocf: t('Cash the business itself brought in during the period, before investing and financing; hard to dress up with accounting'),
+    capex: t('Cash spent on buying and upgrading long-lived assets such as plants, equipment and buildings (capital expenditure)'),
+    depreciation: t('Depreciation and amortization: the part of past purchases written off as a cost in this period, with no cash leaving now'),
+    dividendsPaid: t('Cash the company paid to its shareholders as dividends in the period'),
+    shareRepurchase: t('Cash spent on buying back the own shares from the market; it shrinks the share count and returns cash to owners'),
+    fcf: t('Cash left after the investment in the business: operating cash flow minus CapEx; what can go to owners or debt'),
+    assets: t('Everything the company owns that has value: cash, receivables, inventory, equipment, buildings and more'),
+    currentAssets: t('Assets that turn into cash within a year: cash, receivables and inventory'),
+    cash: t('Cash and the near-cash holdings the company can spend at once, at the balance sheet date'),
+    receivables: t('Money customers still owe the company for goods and services already delivered, at the balance sheet date'),
+    inventory: t('Goods and materials the company holds for sale or production, at the balance sheet date'),
+    ppe: t('Property, plant and equipment: the land, buildings and machines the company uses, net of accumulated depreciation'),
+    goodwill: t('The premium the company paid for acquisitions above the value of the assets it received; it is not a physical asset'),
+    intangibles: t('Assets with no physical form, such as patents, brands and customer lists, net of amortization'),
+    liabilities: t('Everything the company owes: debt, payables, deferred revenue and other obligations'),
+    currentLiabilities: t('Obligations due within a year: payables, short-term debt and the like'),
+    payables: t('Money the company owes its suppliers for goods and services it already received'),
+    shortTermDebt: t('Borrowings that must be repaid within a year, including the part of long-term debt coming due'),
+    longTermDebt: t('Borrowings that fall due later than a year from the balance sheet date, such as bonds and term loans'),
+    equity: t('What belongs to the shareholders: total assets minus total liabilities, at the balance sheet date'),
+    debtToEquity: t('Total debt divided by equity: how much the company borrowed for each dollar the owners put in'),
+    currentRatio: t('Current assets divided by current liabilities: whether the cash due within a year covers the bills due within a year'),
+    sharesOut: t('The number of shares held by investors at the date of the report, as the company states it'),
+    revenuePerShare: t('Revenue divided by shares outstanding: the sales that fall on one share'),
+    fcfPerShare: t('Free cash flow divided by shares outstanding: the free cash that falls on one share'),
+  };
+  return about[key];
+}
+
+/** what a row's name explains, in the Guide and in the tooltip of its name: its formula, else what it is */
+export const metricHint = (key: string, mode: Mode): string | undefined => metricTip(key, mode) ?? metricAbout(key);
 
 /** why a ratio cell shows n/m (app/process.ts reasons) */
 export function notMeaningfulText(reason: string): string {
