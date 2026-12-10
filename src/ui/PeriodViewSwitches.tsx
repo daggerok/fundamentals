@@ -6,6 +6,7 @@ import * as React from 'react';
 import type { Period, PeriodOff } from '../app/period';
 import type { View } from '../app/prefs';
 import { PeriodPills } from './PeriodPills';
+import { TextSizeStepper } from './TextSizeStepper';
 import { ViewToggle } from './ViewToggle';
 
 export function PeriodViewSwitches({ period, onPeriod, offOf, view, onView }: {
@@ -19,6 +20,7 @@ export function PeriodViewSwitches({ period, onPeriod, offOf, view, onView }: {
     <div className="ml-auto flex flex-none flex-wrap items-center justify-end gap-2 sm:gap-3 max-sm:grid max-sm:w-full max-sm:grid-cols-[minmax(0,1fr)_auto]" data-switches>
       <PeriodPills value={period} onChange={onPeriod} offOf={offOf} scope="page" />
       <ViewToggle view={view} setView={onView} />
+      <TextSizeStepper />
     </div>
   );
 }
