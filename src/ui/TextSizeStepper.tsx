@@ -1,6 +1,6 @@
 /// <reference lib="esnext" />
-// The text size of the tables and charts in steps: A- 100% A+ and a way back (owner 2026-12-10: the "A—A" goes back on the
-// navbar). One component for the navbar (ui/PeriodViewSwitches.tsx) and Settings (ui/LookSettings.tsx). A step only sets
+// The text size of the tables and charts in steps: A- 100% A+ and a way back (owner 2026-12-10: in Settings only, not on
+// the navbar; the same component in accounts' Settings). A step only sets
 // `--scale` on <html> (app/prefs.ts setTextScale): the sizes are CSS, so no card is drawn again
 import * as React from 'react';
 import { t } from '../app/i18n';
