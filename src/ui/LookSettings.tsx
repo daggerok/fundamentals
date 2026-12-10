@@ -4,7 +4,8 @@
 // is fundamentals' own (accounts has none)
 import * as React from 'react';
 import { t } from '../app/i18n';
-import { chartColourBy, DEFAULT_SCALE, setColourBy, setTextScale, stepScale, textScale } from '../app/prefs';
+import { chartColourBy, setColourBy } from '../app/prefs';
+import { TextSizeStepper } from './TextSizeStepper';
 import { COLOUR_BY } from '../app/verdict-look';
 import { GUTTER_SIDES, gutterSides, saveSides, toggleSide, type GutterSide } from '../app/gutter-sides';
 import { SHOWN_SECONDS, saveShown, scrollShown } from '../app/scroll-shown';
@@ -28,21 +29,7 @@ export function ThemeLanguageSetting({ theme }: { theme: { mode: ThemeMode; syst
  * again
  */
 export function TextSizeSetting() {
-  const scale = useStore(textScale);
-  const btn = 'tb !h-[26px] !w-auto px-2 text-xs font-semibold';
-  return (
-    <SettingRow control={
-      <div role="group" aria-label={t('Text size')} className="flex flex-none items-center gap-1" data-text-size={scale}>
-        <button type="button" className={btn} onClick={() => setTextScale(stepScale(scale, -1))} disabled={stepScale(scale, -1) === scale}
-          title={t('Smaller text')} aria-label={t('Smaller text')}>A-</button>
-        <span className="num w-11 text-center text-xs font-medium" aria-live="polite">{Math.round(scale * 100)}%</span>
-        <button type="button" className={btn} onClick={() => setTextScale(stepScale(scale, 1))} disabled={stepScale(scale, 1) === scale}
-          title={t('Larger text')} aria-label={t('Larger text')}>A+</button>
-        <button type="button" className={btn} onClick={() => setTextScale(DEFAULT_SCALE)} disabled={scale === DEFAULT_SCALE}
-          title={t('Text size back to 100%')} aria-label={t('Text size back to 100%')}>↺</button>
-      </div>
-    }>{t('Text size of the tables and charts')}</SettingRow>
-  );
+  return <SettingRow control={<TextSizeStepper />}>{t('Text size of the tables and charts')}</SettingRow>;
 }
 
 /**
