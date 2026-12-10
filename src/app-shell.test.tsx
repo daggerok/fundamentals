@@ -293,8 +293,8 @@ test('the text size goes in steps in Settings only, 100% by default; a step sets
   savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
   await draw();
   await loadSaved();
-  // no slider in the section heads any more (UI review U27)
-  expect(document.querySelectorAll('input[type="range"]').length).toBe(0);
+  // no slider in the section heads or on the navbar (UI review U27); the one slider is in Settings, beside A- and A+
+  expect(Array.from(document.querySelectorAll('input[type="range"]')).filter((el) => !el.closest('#settings-wrap')).length).toBe(0);
   await press(gear());
   const size = () => panelOf('settings-wrap').querySelector<HTMLElement>('[data-text-size]')!;
   expect(size().getAttribute('data-text-size')).toBe('1');

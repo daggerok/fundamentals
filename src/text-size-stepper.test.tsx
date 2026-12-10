@@ -10,7 +10,7 @@ afterAll(() => GlobalRegistrator.unregister());
 test('the navbar text size: A+ steps --scale on <html>, the arrow goes back to 100%', async () => {
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { DEFAULT_SCALE, setTextScale, stepScale, textScale } = await import('./app/prefs');
+  const { DEFAULT_SCALE, SCALE_STEPS, setTextScale, stepScale, textScale } = await import('./app/prefs');
   const { TextSizeStepper } = await import('./ui/TextSizeStepper');
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const store = { getItem: () => null, setItem: () => undefined };
@@ -24,6 +24,10 @@ test('the navbar text size: A+ steps --scale on <html>, the arrow goes back to 1
   expect(textScale.get()).toBe(stepScale(DEFAULT_SCALE, 1));
   expect(document.documentElement.style.getPropertyValue('--scale')).toBe(String(stepScale(DEFAULT_SCALE, 1)));
   expect(box.querySelector('[data-text-size]')!.textContent).toContain('%');
+  const slider = box.querySelector<HTMLInputElement>('[data-text-slider]')!;
+  expect(Number(slider.value)).toBe(SCALE_STEPS.indexOf(stepScale(DEFAULT_SCALE, 1)));
+  await React.act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(slider, '0'); slider.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(textScale.get()).toBe(SCALE_STEPS[0]);
   await React.act(async () => btn('Text size back to 100%').click());
   expect(textScale.get()).toBe(DEFAULT_SCALE);
   expect(btn('Text size back to 100%').disabled).toBe(true);
