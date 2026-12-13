@@ -7,6 +7,7 @@ import {
   hasUsableFacts,
   inspectReporting,
   impliedShares,
+  isStructureConcept,
   normalizeFacts,
   perShareCount,
   periodLabels,
@@ -24,6 +25,15 @@ function loadFixture(name: string): any | null {
   if (!existsSync(url)) return null;
   return JSON.parse(readFileSync(url, 'utf8'));
 }
+
+describe('dividend facts do not define financial-statement periods', () => {
+  test('keeps dividend and distribution facts available without letting ex-date-like ends move filing columns', () => {
+    expect(isStructureConcept('PaymentsOfDividends')).toBe(false);
+    expect(isStructureConcept('CommonStockDividendsPerShareDeclared')).toBe(false);
+    expect(isStructureConcept('InvestmentCompanyDividendDistribution')).toBe(false);
+    expect(isStructureConcept('Assets')).toBe(true);
+  });
+});
 
 describe('companyfacts normalization', () => {
   test('uses facts from a raw SEC response without requiring a symbol field', () => {

@@ -77,6 +77,10 @@ export const RULES: Record<string, Rule> = {
   // cash quality
   cashConversion: { kind: 'sum3', of: 'cashConversion', good: 1, weak: 0.7 },
   payoutFcf: { kind: 'sum3', of: 'payoutFcf', good: 90, weak: 120 },
+  dividendFcfPayout: level(60, 100),
+  earningsPayout: level(60, 100),
+  dividendFfoPayout: level(80, 100),
+  dividendCashGrowth: { kind: 'baseGrowth', base: 'dividendsPaid', years: 1, good: 5, weak: 0 },
   // working capital days against their own 3-year median: up to 5% over is good, over 20% weak
   dso: { kind: 'history', years: 3, mode: 'shareOver', good: 5, weak: 20 },
   dio: { kind: 'history', years: 3, mode: 'shareOver', good: 5, weak: 20 },
@@ -93,6 +97,7 @@ export const RULES: Record<string, Rule> = {
   interestExpense: none('judgedElsewhere'),
   sbc: none('judgedElsewhere'),
   dividendsPaid: none('judgedElsewhere'),
+  dividendPerShare: none('judgedElsewhere'),
   shareRepurchase: none('judgedElsewhere'),
   dpo: none('judgedElsewhere'),
   assets: none('balanceLine'),

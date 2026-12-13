@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
+import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractExtras, extractParts, extractRows, metricOptions, perShareCounts } from './concepts';
 import {
   type DataMode,
   detectPrimaryCurrency,
@@ -27,6 +27,21 @@ function rows(ticker: string, mode: DataMode = 'Y', withTicker = true) {
 }
 
 const at = (list: any[] | undefined, periodKey: string) => list?.find((row) => row._periodKey === periodKey);
+
+
+describe('dividend statement extraction', () => {
+  test('keeps dividend cash payments positive even when the issuer tags cash outflow as negative', () => {
+    const facts = {
+      'us-gaap': {
+        PaymentsOfDividends: {
+          units: { USD: [{ start: '2023-01-01', end: '2023-12-31', val: -150, form: '10-K', fp: 'FY', fy: 2023, accn: '0000000000-23-000001', filed: '2024-02-01' }] },
+        },
+      },
+    };
+    const row = extractMetric(facts, CON.dividendsPaid, 'Y', {}, metricOptions('dividendsPaid'))[0];
+    expect(row?.val).toBe(150);
+  });
+});
 
 describe('revenue: Revenues of the newest filing is the total, else its largest alias (F1)', () => {
   test('MA FY2018 and FY2019 show net revenue, the gross contract revenue is a warning', () => {

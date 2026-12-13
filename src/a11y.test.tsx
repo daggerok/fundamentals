@@ -94,7 +94,7 @@ test('the ticker field is a combobox: Down and Up move the active option, Enter 
   expect(options()[0]!.querySelector('span')!.textContent).toBe('JPM');
   // Enter loads the active option
   await key('Enter', field());
-  await until(() => sectionTitles().length === 4 && document.querySelector('[data-company-header] h2')!.textContent!.toUpperCase().includes('JPMORGAN'), 'the company of the option');
+  await until(() => sectionTitles().length === 5 && document.querySelector('[data-company-header] h2')!.textContent!.toUpperCase().includes('JPMORGAN'), 'the company of the option');
   expect(field().value).toBe('JPM');
   expect(field().getAttribute('aria-expanded')).toBe('false');
   expect(active()).toBeNull();
@@ -115,7 +115,7 @@ test('a press on an option loads it; the list closes when the focus leaves the f
   await typeTicker('AAPL');
   const aapl = options().find((o) => o.querySelector('span')!.textContent === 'AAPL')!;
   await press(aapl);
-  await until(() => sectionTitles().length === 4, 'AAPL');
+  await until(() => sectionTitles().length === 5, 'AAPL');
   expect(document.querySelector('[data-company-header] h2')!.textContent!.toUpperCase()).toContain('APPLE');
 }, 20000);
 
@@ -132,7 +132,7 @@ test('landmarks and headings: header, main, footer, the app name as h1, a sectio
   expect(document.querySelectorAll('h1').length).toBe(1);
   // the company and every section have an h2 inside main
   expect(document.querySelector('main [data-company-header] h2')).not.toBeNull();
-  expect(sectionTitles().length).toBe(4);
+  expect(sectionTitles().length).toBe(5);
   expect(document.querySelector('main [role="status"]')).not.toBeNull();
 }, 20000);
 

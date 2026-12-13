@@ -111,7 +111,9 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   // double counting, perShareCounts checks the share count against net income / EPS.
   const debtParts = extractParts(facts, DEBT_PARTS, mode, preference);
   const shareCounts = perShareCounts(ex, extractParts(facts, CON.sharesOut, mode, preference));
-  const allE = Object.values(ex).flat() as any[];
+  // Dividend facts may use declaration/payment dates rather than the statement end. Keep them as series values,
+  // but never let them introduce or shift the shared financial-statement period axis.
+  const allE = Object.entries(ex).filter(([key]) => key !== 'dividendsPaid' && key !== 'dividendPerShare').flatMap(([, rows]) => rows) as any[];
   // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
   Object.assign(ex, extractExtras(facts, mode, preference));
   // the rows of the bank, insurer and REIT statements join the same way (F17)
@@ -404,6 +406,22 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
         case 'fcfAfterSbc':
           value = compatible('ocf', 'capex', 'sbc') ? minus(minus(ocf, cx), g('sbc', periodKey)) : null;
           break;
+        case 'dividendFcfPayout':
+          use(percentOf(compatible('dividendsPaid', 'ocf', 'capex') ? over(g('dividendsPaid', periodKey), minus(ocf, cx), 'negativeFcf') : none));
+          break;
+        case 'earningsPayout':
+          use(percentOf(compatible('dividendsPaid', 'netIncome') ? over(g('dividendsPaid', periodKey), ni, 'negativeIncome') : none));
+          break;
+        case 'dividendCashGrowth':
+          use(percentOf(yoy('dividendsPaid', periodKey)));
+          break;
+        case 'dividendFfoPayout': {
+          const dna = g('depreciation', periodKey) ?? (compatible('netIncome', 'realEstateDepreciation') ? g('realEstateDepreciation', periodKey) : null);
+          const ffo = industry.kind === 'reit' && compatible('dividendsPaid', 'netIncome') && (g('depreciation', periodKey) == null || compatible('dividendsPaid', 'depreciation'))
+            ? ffoOf(ni, dna, g('gainOnSaleOfRealEstate', periodKey)) : null;
+          use(percentOf(over(g('dividendsPaid', periodKey), ffo, 'negativeFfo')));
+          break;
+        }
         case 'payoutFcf': {
           const paid = shareholderReturn(g('dividendsPaid', periodKey), g('shareRepurchase', periodKey));
           use(percentOf(compatible('ocf', 'capex', 'dividendsPaid', 'shareRepurchase') ? over(paid, minus(ocf, cx), 'negativeFcf') : none));

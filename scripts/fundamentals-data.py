@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -62,8 +63,8 @@ REQUEST_SLEEP = float(os.environ.get("REQUEST_SLEEP", os.environ.get("REQUEST_SL
 SKIP_FRESH_HOURS = float(os.environ.get("SKIP_FRESH_HOURS", "24"))
 UNIVERSE_SIZE = int(os.environ.get("UNIVERSE_SIZE", "0"))  # 0 = entire company_tickers map
 MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
-# Concepts the dashboard reads (src/concepts.ts `CON`, `PART_CON`, `FILL_CON` and `REVENUE_FILL_BY_TICKER`) plus the alias
-# candidates (alias_candidates): everything else is dropped from the static files.
+# Concepts the dashboard reads (src/concepts.ts `CON`, `PART_CON`, `FILL_CON` and `REVENUE_FILL_BY_TICKER`) plus dividend/distribution facts
+# (for future dividend-specific rows) and alias candidates (alias_candidates).
 # Keep in sync: src/concepts-parity.test.ts fails when the two lists differ.
 KEEP_CONCEPTS = frozenset("""
 AccountsPayableCurrent AccountsReceivableNet AccountsReceivableNetCurrent AdjustedWeightedAverageShares
@@ -75,7 +76,7 @@ CommonStockSharesOutstanding CostOfGoodsAndServicesSold CostOfGoodsSold CostOfRe
 CreditLossExpenseReversal CurrentAssets CurrentLiabilities CurrentTradeReceivables DebtCurrent
 DebtLongtermAndShorttermCombinedAmount Deposits Depreciation DepreciationAmortizationAndAccretionNet
 DepreciationAmortizationAndOther DepreciationAndAmortisationExpense DepreciationAndAmortization
-DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare DividendsPaid
+DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare DividendsPaid DividendsCommonStockCash DividendsCommonStock DividendsCash PaymentsOfOrdinaryDividends DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities DividendsRecognisedAsDistributionsToOwnersOfParent DividendsPaidOrdinaryShares CashDividends CommonStockDividendsPerShareDeclared CommonStockDividendsPerShareCashPaid CommonStockDividendsPerShareDeclaredAndPaid DividendsPerShare
 DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerShareBasicAndDiluted
 EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent
 FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss GainLossOnDispositionOfAssets
@@ -91,7 +92,7 @@ NetCashProvidedByUsedInOperatingActivities NetCashProvidedByUsedInOperatingActiv
 NetIncomeLoss NetIncomeLossAttributableToNoncontrollingInterest NetIncomeLossAvailableToCommonStockholdersBasic
 NetInvestmentIncome NoninterestExpense NoninterestIncome NotesPayable OperatingIncome OperatingIncomeLoss
 OperatingProfitLoss PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity
-PaymentsOfDividends PaymentsOfDividendsCommonStock PaymentsToAcquireOtherPropertyPlantAndEquipment
+PaymentsOfDividends PaymentsOfDividendsCommonStock DividendsCommonStockCash DividendsCommonStock DividendsCash PaymentsOfOrdinaryDividends DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities DividendsRecognisedAsDistributionsToOwnersOfParent DividendsPaidOrdinaryShares CashDividends CommonStockDividendsPerShareDeclared CommonStockDividendsPerShareCashPaid CommonStockDividendsPerShareDeclaredAndPaid DividendsPerShare PaymentsToAcquireOtherPropertyPlantAndEquipment
 PaymentsToAcquireOwnEquity PaymentsToAcquireProductiveAssets PaymentsToAcquirePropertyPlantAndEquipment
 PolicyholderBenefitsAndClaimsIncurredHealthCare PolicyholderBenefitsAndClaimsIncurredNet PremiumsEarnedNet ProfitLoss
 ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
@@ -120,16 +121,16 @@ CashFlowsFromUsedInOperatingActivities CashGeneratedFromOperatingActivities Comm
 CommonStockSharesOutstanding CostOfGoodsAndServicesSold CostOfGoodsSold CostOfRevenue CostOfSales CurrentAssets
 CurrentLiabilities CurrentTradeReceivables DebtCurrent Depreciation DepreciationAmortizationAndAccretionNet
 DepreciationAmortizationAndOther DepreciationAndAmortisationExpense DepreciationAndAmortization
-DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare DividendsPaid
-DividendsPaidClassifiedAsFinancingActivities EarningsPerShareBasic EarningsPerShareBasicAndDiluted
+DepreciationDepletionAndAmortization DepreciationExpense DilutedEarningsLossPerShare
+EarningsPerShareBasic EarningsPerShareBasicAndDiluted
 EarningsPerShareDiluted Equity EquityAttributableToOwnersOfParent Goodwill GrossProfit
 IntangibleAssetsNetExcludingGoodwill IntangibleAssetsOtherThanGoodwill Inventories InventoryNet Liabilities
 LiabilitiesCurrent LongTermDebt LongTermDebtAndCapitalLeaseObligations LongTermDebtAndCapitalLeaseObligationsCurrent
 LongTermDebtCurrent LongTermDebtNoncurrent LongtermBorrowings NetCashFlowsFromUsedInOperatingActivities
 NetCashProvidedByUsedInOperatingActivities NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
 NetIncomeLoss NetIncomeLossAvailableToCommonStockholdersBasic OperatingIncome OperatingIncomeLoss OperatingProfitLoss
-PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity PaymentsOfDividends
-PaymentsOfDividendsCommonStock PaymentsToAcquireOtherPropertyPlantAndEquipment PaymentsToAcquireOwnEquity
+PaymentsForCapitalImprovements PaymentsForRepurchaseOfCommonStock PaymentsForRepurchaseOfEquity
+PaymentsToAcquireOtherPropertyPlantAndEquipment PaymentsToAcquireOwnEquity
 PaymentsToAcquireProductiveAssets PaymentsToAcquirePropertyPlantAndEquipment ProfitLoss
 ProfitLossFromOperatingActivities PropertyPlantAndEquipment PropertyPlantAndEquipmentNet
 PurchaseOfPropertyPlantAndEquipment PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities
@@ -191,7 +192,7 @@ def trim_facts(facts: dict) -> dict:
             continue
         kept: dict = {}
         for concept, fact in concepts.items():
-            if (concept not in KEEP_CONCEPTS and concept not in extra) or not isinstance(fact, dict):
+            if (concept not in KEEP_CONCEPTS and concept not in extra and not re.search(r'(dividend|distribution)', concept, re.IGNORECASE)) or not isinstance(fact, dict):
                 continue
             units_in = fact.get("units") if isinstance(fact.get("units"), dict) else {}
             units_out = {}

@@ -127,7 +127,7 @@ test('a non-USD filer shows its own currency and offers a Prefer USD checkbox th
   await draw();
   await loadSaved();
   // issuer currency by default: the section heads say TWD, once each (ui/format.ts)
-  expect(Array.from(document.querySelectorAll('[data-section-unit]')).map((u) => u.textContent)).toEqual(['TWD, millions', 'TWD, millions', 'TWD, millions']);
+  expect(Array.from(document.querySelectorAll('[data-section-unit]')).map((u) => u.textContent)).toEqual(['TWD, millions', 'TWD, millions', 'TWD, millions', 'TWD, millions']);
   await press(gear());
   const box = preferUsdBox();
   expect(box).not.toBeNull();
@@ -250,7 +250,7 @@ test('the window scrolls the page (GoFullPage captures it whole): the navbar sti
   // no box of its own scrolls the content: a full-page capture scrolls the window only
   expect(scroll.className).not.toContain('overflow-y-auto');
   expect(navbar().closest('[data-navbar]')!.className).toContain('sticky');
-  expect(scroll.querySelectorAll('[data-card^="section."] h2').length).toBe(4);
+  expect(scroll.querySelectorAll('[data-card^="section."] h2').length).toBe(5);
   expect(scroll.contains(navbar())).toBe(false);
   // the footer is the last part of the shell, outside the scrolling middle, its height the gutter (16 px, 24 px from lg)
   const footer = shell.lastElementChild!;

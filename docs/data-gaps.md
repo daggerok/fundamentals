@@ -1,6 +1,6 @@
 # Data gaps over the published cache
 
-Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies of data/fundamentals, the 29 rows of CON. A new gap or a newly proven alias shows here in the diff
+Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies of data/fundamentals, the 30 rows of CON. A new gap or a newly proven alias shows here in the diff
 
 ## Summary
 
@@ -16,7 +16,8 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | ocf | 281 | 2 | 3 | 0 |
 | capex | 254 | 5 | 12 | 27 |
 | depreciation | 273 | 2 | 7 | 8 |
-| dividendsPaid | 190 | 11 | 10 | 91 |
+| dividendsPaid | 190 | 10 | 10 | 91 |
+| dividendPerShare | 3 | 0 | 0 | 278 |
 | shareRepurchase | 239 | 55 | 35 | 42 |
 | assets | 280 | 0 | 1 | 1 |
 | currentAssets | 232 | 0 | 4 | 49 |
@@ -74,7 +75,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | BRK-B | shareRepurchase | 2013, 2014, 2015, 2016, 2017 |
 | BRK-B | liabilities | 2021 |
 | CAT | shareRepurchase | 2010 |
-| CBOE | dividendsPaid | 2013, 2014 |
 | CBOE | shareRepurchase | 2017 |
 | CBOE | liabilities | 2017 |
 | CBOE | shortTermDebt | 2019, 2021 |
@@ -635,17 +635,14 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | ARCC | revenue | GrossInvestmentIncomeOperating | listed | 6 |
 | ARM | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 1 |
 | ASM | longTermDebt | NoncurrentPortionOfOtherNoncurrentBorrowings | proven | 2 |
-| ASML | dividendsPaid | DividendsCommonStockCash | proven | 7 |
 | ASML | shareRepurchase | TreasuryStockValueAcquiredCostMethod | proven | 1 |
 | AU | revenue | RevenueFromContractsWithCustomers | listed | 5 |
 | AU | capex | AdditionsToNoncurrentAssets | proven | 5 |
 | AXP | operatingIncome | IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments | proven | 11 |
-| BAC | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 12 |
 | BAC | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 6 |
 | BAC | intangibles | FiniteLivedIntangibleAssetsNet | proven | 6 |
 | BE | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 5 |
 | BEN | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 5 |
-| BLK | dividendsPaid | DividendsCash | proven | 1 |
 | BX | dividendsPaid | PaymentsOfCapitalDistribution | proven | 7 |
 | BX | equity | PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest | proven | 4 |
 | C | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 7 |
@@ -688,7 +685,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | HEI | receivables | ReceivablesNetCurrent | proven | 17 |
 | HL | revenue | SegmentReportingInformationRevenue | proven | 2 |
 | HOOD | capex | PaymentsToAcquireOtherProductiveAssets | proven | 3 |
-| HSY | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 4 |
 | HSY | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 7 |
 | HSY | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 5 |
 | IDCC | sga | GeneralAndAdministrativeExpense | proven | 4 |
@@ -740,7 +736,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | O | revenue | RealEstateRevenueNet | listed | 4 |
 | O | cash | CashEquivalentsAtCarryingValue | proven | 8 |
 | OLED | inventory | InventoryFinishedGoods | proven | 3 |
-| OXY | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 3 |
 | OXY | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 6 |
 | PAGS | epsDiluted | DilutedEarningsLossPerShareFromContinuingOperations | proven | 5 |
 | PAGS | epsBasic | BasicEarningsLossPerShareFromContinuingOperations | proven | 5 |
@@ -756,7 +751,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | POWL | intangibles | FiniteLivedIntangibleAssetsNet | proven | 6 |
 | PWR | revenue | SalesRevenueServicesNet | proven | 9 |
 | PWR | costOfRevenue | CostOfServices | proven | 9 |
-| QCOM | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 13 |
 | REGN | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 7 |
 | RF | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 7 |
 | RGLD | shortTermDebt | LoansPayableToBankCurrent | proven | 1 |
@@ -773,8 +767,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | SCHW | ppe | PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization | proven | 5 |
 | SGOL | grossProfit | GainLossOnSaleOfTrustAssetsToPayExpenses | proven | 12 |
 | SHEL | depreciation | AdjustmentsForDepreciationAndAmortisationExpense | proven | 7 |
-| SIRI | dividendsPaid | DividendsCommonStockCash | proven | 2 |
-| SIRI | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 2 |
 | SIVR | grossProfit | GainLossOnSaleOfTrustAssetsToPayExpenses | proven | 12 |
 | SNDK | cash | CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents | proven | 1 |
 | SPG | capex | PaymentsForProceedsFromProductiveAssets | proven | 7 |
@@ -790,7 +782,6 @@ Written by `bun run gaps:report` (scripts/data-gaps.ts), Y mode, 281 companies o
 | TRGP | revenue | GasGatheringTransportationMarketingAndProcessingRevenue | proven | 2 |
 | TRGP | revenue | RevenueMineralSales | listed | 5 |
 | TRGP | costOfRevenue | CostOfPurchasedOilAndGas | proven | 7 |
-| TRGP | dividendsPaid | PaymentsOfOrdinaryDividends | proven | 3 |
 | TRGP | shortTermDebt | LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths | proven | 7 |
 | TRGP | intangibles | FiniteLivedIntangibleAssetsNet | proven | 12 |
 | TROW | depreciation | DepreciationNonproduction | proven | 12 |

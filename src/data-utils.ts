@@ -232,6 +232,9 @@ let structureConcepts: ReadonlySet<string> | null = null;
  * column, and a typo in one CommonStockSharesIssued of IDR read as a 5-for-4 split.
  */
 export function isStructureConcept(concept: string): boolean {
+  // Dividend and distribution facts may end on declaration/payment dates rather than the statement period end.
+  // They are valuable series inputs, but must never define statement columns or filing boundaries.
+  if (/(dividend|distribution)/i.test(concept)) return false;
   structureConcepts ??= new Set(KEPT_CONCEPTS);
   return structureConcepts.has(concept);
 }
@@ -387,7 +390,10 @@ function splitAdjusted(row: any, unit: string, scales: Map<string, number>): any
 
 /** True when the row describes the filing's own period, not a prior-period comparative. */
 function isOwnPeriod(row: any, index: FilingIndex): boolean {
-  return index.periodEnd.get(filingId(row)) === String(row?.end || '');
+  const ownEnd = index.periodEnd.get(filingId(row));
+  // A dividend-only filing (or a minimal fixture) has no statement fact from which to infer its end.
+  // Keep its reported period rather than silently dropping an otherwise useful dividend point.
+  return ownEnd ? ownEnd === String(row?.end || '') : !!row?.end;
 }
 
 function interimLabel(start: string, end: string): string {
@@ -449,7 +455,7 @@ function periodInfos(row: any, mode: DataMode, index: FilingIndex): PeriodInfo[]
       days == null
         ? index.annualEnds.get(id)?.has(end) ??
           // An annual filing without 52/53-week durations: keep only its own balance sheet.
-          index.periodEnd.get(id) === end
+          (index.periodEnd.has(id) ? index.periodEnd.get(id) === end : isOwnPeriod(row, index))
         : within(days, ANNUAL_DAYS);
     const fiscal = ownFiscal(row, index, /^FY$/);
     if (!annual) {

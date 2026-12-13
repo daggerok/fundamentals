@@ -10,6 +10,7 @@
 | [REQUIREMENTS.ru.md](REQUIREMENTS.ru.md) | Русский | То же по-русски |
 | [findings.en.md](findings.en.md) | English | История: архитектурный обзор прототипа от 2026-07-13 и что с его находками сейчас |
 | [findings.ru.md](findings.ru.md) | Русский | То же по-русски |
+| [dividends-plan.ru.md](dividends-plan.ru.md) | Русский | План реализации раздела Dividends, карта данных SEC и ограничения источника |
 
 ## Как использовать
 
