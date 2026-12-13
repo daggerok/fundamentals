@@ -109,15 +109,15 @@ test('the header chip opens the verdict panel: the verdict on the title line, fi
   expect(chip.getAttribute('aria-expanded')).toBe('true');
   const panel = document.getElementById('verdict-wrap')!;
   expect(panel.hasAttribute('inert')).toBe(false);
-  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-so★★★★18.5/26(71%)Strong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
-  // the stars of all charts: the same in the header after the chip and in the panel, the sum of the sections' stars
-  // (owner 2026-12-04: "for all sections in total", a so-so chart counts half)
+  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-so★★★★20.5/28(73%)Strong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  // The company total deduplicates repeated metric rows across sections; each section's local denominator still includes its context charts.
   const company = document.querySelector<HTMLElement>('[data-company-header] [data-stars="company"]')!;
-  expect(company.textContent).toBe('★★★★18.5/26(71%)');
-  expect(company.getAttribute('aria-label')).toEndWith(': 4 of 5 stars, 18.5 of 26 points (71%): 14 strong, 9 so-so, 3 weak; a so-so chart counts half');
+  expect(company.textContent).toBe('★★★★20.5/28(73%)');
+  expect(company.getAttribute('aria-label')).toEndWith(': 4 of 5 stars, 20.5 of 28 points (73%): 16 strong, 9 so-so, 3 weak; a so-so chart counts half');
   const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."] [data-stars="section"]'));
   const sum = sections.reduce((all, s) => all + Number(s.querySelector('.num')!.textContent!.split('/')[1]), 0);
-  expect(sum).toBe(26);
+  expect(sum).toBe(33);
+  expect(Number(company.textContent!.match(/\/(\d+)/)?.[1])).toBeLessThan(sum);
   const tabs = Array.from(panel.querySelectorAll<HTMLElement>('[role="tab"]'));
   expect(tabs.map((tab) => tab.getAttribute('data-area'))).toEqual(['growth', 'profitability', 'cash', 'balance', 'shareholders']);
   // it opens on the first problem area: the balance sheet, its lead charts together with their reasons

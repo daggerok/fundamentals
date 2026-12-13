@@ -98,13 +98,15 @@ describe.if(cached)('statements by industry on the cache', () => {
   });
 
   test('AAPL and MSFT: industrial, the SEC sections and their numbers as before', () => {
-    expect(sectionsFor(load('AAPL').industry.kind)).toBe(SEC);
+    expect(sectionsFor(load('AAPL').industry.kind).slice(0, SEC.length)).toEqual(SEC);
+    expect(sectionsFor(load('AAPL').industry.kind)).toHaveLength(SEC.length + 1);
     const aapl = load('AAPL');
     expect(at(aapl, 'revenue', '2026')!.value).toBe(478_834 * M);
     expect(at(aapl, 'ebitda', '2026')!.value).toBe(171_486 * M);
     expect(at(aapl, 'fcf', '2026')!.value).toBe(136_056 * M);
     const msft = load('MSFT');
-    expect(sectionsFor(msft.industry.kind)).toBe(SEC);
+    expect(sectionsFor(msft.industry.kind).slice(0, SEC.length)).toEqual(SEC);
+    expect(sectionsFor(msft.industry.kind)).toHaveLength(SEC.length + 1);
     expect(at(msft, 'netIncome', '2025')!.value).toBe(101_832 * M);
     expect(at(msft, 'grossMargin', '2025')!.value).toBeCloseTo(68.8237423861652, 9);
   });

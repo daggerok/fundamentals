@@ -43,7 +43,7 @@ test('every table opens at its right end, with the newest period in view, and th
   savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
   unmount = (await renderApp()).unmount;
   await loadSaved();
-  expect(boxes().length).toBe(4);
+  expect(boxes().length).toBe(5);
   for (const box of boxes()) {
     expect(columns(box)).toBeGreaterThan(10);
     expect(box.scrollLeft).toBe(columns(box) * 100 - 1000);

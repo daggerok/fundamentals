@@ -48,7 +48,7 @@ test('a company that fails to load leaves the loaded one on screen and saved; Re
   unmount = (await renderApp()).unmount;
   await loadSaved();
   const aapl = sectionTitles();
-  expect(aapl.length).toBe(4);
+  expect(aapl.length).toBe(5);
   // GM has no file in the static cache and no proxy runs
   await typeTicker('GM');
   await press(byLabel('Load company data'));

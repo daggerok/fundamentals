@@ -97,7 +97,7 @@ test('the last company comes back from the cache on the next start, without a cl
   await unmount();
   const calls = stubFetch();
   unmount = (await renderApp()).unmount;
-  await until(() => sectionTitles().length === 4, 'the restored sections');
+  await until(() => sectionTitles().length === 5, 'the restored sections');
   expect(calls.filter((u) => u.endsWith('/AAPL.json'))).toEqual([]);
   cache.setCacheBackend();
 });

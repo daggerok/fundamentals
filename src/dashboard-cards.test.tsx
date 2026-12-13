@@ -50,7 +50,7 @@ test('the company header is a bar like the navbar, each section a card; a sectio
   expect(document.querySelector('[data-company-header]')!.className).toContain(BAR);
   expect(document.querySelector('[data-navbar] header')!.className).toContain(BAR);
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."]'));
-  expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual(['📊 Income Statement', '💰 Cash Flow', '🏦 Balance Sheet', '📈 Per Share & Other']);
+  expect(cards.map((c) => c.querySelector('h2')!.textContent)).toEqual(['📊 Income Statement', '💰 Cash Flow', '🏦 Balance Sheet', '📈 Per Share & Other', '💵 Dividends']);
   cards.forEach((c) => expect(c.querySelector('[data-expand]')!.getAttribute('title')).toBe('Open big'));
   expect(cards[0]!.querySelector('[data-section-unit]')!.textContent).toBe('USD, millions');
 });
@@ -83,7 +83,7 @@ test('a section without data keeps ⤢ (controls always shown); its big view say
   aapl.facts['us-gaap'] = Object.fromEntries(Object.entries(gaap).filter(([k]) => k.startsWith('Revenue')));
   stubFetch((url) => (url.endsWith('/AAPL.json') ? new Response(JSON.stringify(aapl), { status: 200 }) : null));
   await open({ ticker: 'AAPL', view: 'T', mode: 'Y' });
-  expect(document.querySelectorAll('[data-card] [data-expand]').length).toBe(4);
+  expect(document.querySelectorAll('[data-card] [data-expand]').length).toBe(5);
   const empty = document.querySelector('[data-section-empty]')!.closest('[data-card]')!;
   await press(empty.querySelector('[data-expand]'));
   expect(dialog()!.querySelector('[data-section-empty]')!.textContent).toContain('The company reports none of these metrics in this mode');
@@ -117,7 +117,7 @@ test('typing in the search or opening a panel draws no section card again and pr
 test('Charts view: no ⤢ in a section card head, a ⤢ at the end of every chart head (owner 2026-12-03)', async () => {
   await open({ ticker: 'AAPL', view: 'C', mode: 'Y' });
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."]'));
-  expect(cards.length).toBe(4);
+  expect(cards.length).toBe(5);
   cards.forEach((c) => expect(c.querySelector('.card-head [data-expand]')).toBeNull());
   const charts = Array.from(document.querySelectorAll<HTMLElement>('[data-chart]'));
   expect(charts.length).toBeGreaterThan(10);
