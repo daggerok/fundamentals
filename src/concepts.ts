@@ -110,9 +110,25 @@ export const CON: Record<string, string[]> = {
   dividendsPaid: [
     'PaymentsOfDividends',
     'PaymentsOfDividendsCommonStock',
+    'DividendsCommonStockCash',
+    'DividendsCommonStock',
+    'DividendsCash',
+    'PaymentsOfOrdinaryDividends',
+    'DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities',
+    'DividendsRecognisedAsDistributionsToOwnersOfParent',
+    'DividendsPaidOrdinaryShares',
+    'CashDividends',
     // IFRS
     'DividendsPaid',
     'DividendsPaidClassifiedAsFinancingActivities',
+  ],
+  // SEC filings sometimes report an amount per common share; coverage is issuer-specific, so retain this
+  // as-reported series without pretending it is a complete payment calendar or yield.
+  dividendPerShare: [
+    'CommonStockDividendsPerShareDeclared',
+    'CommonStockDividendsPerShareCashPaid',
+    'CommonStockDividendsPerShareDeclaredAndPaid',
+    'DividendsPerShare',
   ],
   shareRepurchase: [
     'PaymentsForRepurchaseOfCommonStock',
@@ -329,7 +345,7 @@ export const KEPT_CONCEPTS: string[] = [
 ].sort();
 
 /** Every concept of a CON row: what the fetcher compares candidate concepts with (ALIAS_BASE_CONCEPTS of scripts/fundamentals-data.py). */
-export const ALIAS_BASE_CONCEPTS: string[] = [...new Set(Object.values(CON).flat())].sort();
+export const ALIAS_BASE_CONCEPTS: string[] = [...new Set(Object.entries(CON).filter(([key]) => key !== 'dividendsPaid' && key !== 'dividendPerShare').flatMap(([, concepts]) => concepts))].sort();
 
 /**
  * Revenue concepts of one filing compete as totals (`maxOf`).
@@ -385,7 +401,7 @@ export const COST_PART_BELOW = 0.5;
 
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
-  if (key === 'capex') return { absolute: true, fallbackOnly: CAPEX_FALLBACK };
+  if (key === 'capex' || key === 'dividendsPaid' || key === 'shareRepurchase') return { absolute: true, ...(key === 'capex' ? { fallbackOnly: CAPEX_FALLBACK } : {}) };
   if (key === 'costOfRevenue') return { partBelow: COST_PART_BELOW };
   if (key !== 'revenue') return {};
   return {

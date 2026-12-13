@@ -8,9 +8,12 @@ const cells = (rows: any[]) => rows.map((row) => [row._periodKey, row.val]).sort
 
 describe('the structure of a filing comes from the kept concepts only (concept gaps plan, amendment 1)', () => {
   test('isStructureConcept: a concept of KEPT_CONCEPTS, nothing else', () => {
-    expect(KEPT_CONCEPTS.every(isStructureConcept)).toBe(true);
+    expect(KEPT_CONCEPTS.filter((concept) => !/(dividend|distribution)/i.test(concept)).every(isStructureConcept)).toBe(true);
     expect(isStructureConcept('Assets')).toBe(true);
     expect(isStructureConcept('RegulatedAndUnregulatedOperatingRevenue')).toBe(true);
+    expect(isStructureConcept('PaymentsOfDividends')).toBe(false);
+    expect(isStructureConcept('CommonStockDividendsPerShareDeclared')).toBe(false);
+    expect(isStructureConcept('InvestmentCompanyDividendDistribution')).toBe(false);
     expect(isStructureConcept('DividendsCommonStock')).toBe(false);
     expect(isStructureConcept('StockRepurchasedDuringPeriodValue')).toBe(false);
   });

@@ -45,7 +45,7 @@ const empties = () => Array.from(document.querySelectorAll('[data-section-empty]
 test('a saved Interim from before is Quarters now, and the choice itself stays (owner 2026-12-04)', async () => {
   await open({ ticker: 'AAPL', mode: 'I' });
   expect(empties().length).toBe(0);
-  expect(document.querySelectorAll('[data-table-box]').length).toBe(4);
+  expect(document.querySelectorAll('[data-table-box]').length).toBe(5);
   expect(pill('Q').getAttribute('aria-checked')).toBe('true');
   expect(document.querySelector('[data-pill="I"]')).toBeNull();
   const { readPrefs } = await kit();

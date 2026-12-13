@@ -135,9 +135,9 @@ test('embed head=0: the sections without the company header, and where each star
   await draw('/?t=NFLX&embed=1&theme=dark&head=0');
   await until(() => document.querySelector('[data-embed="ready"]') !== null, 'the sections');
   expect(document.querySelector('[data-company-header]')).toBeNull();
-  expect(document.querySelectorAll('[data-card^="section."]').length).toBe(4);
+  expect(document.querySelectorAll('[data-card^="section."]').length).toBe(5);
   const tops = of('fundamentals:sections').map((p) => (p as [{ tops: Record<string, number> }])[0].tops);
-  expect(Object.keys(tops[tops.length - 1]!).sort()).toEqual(['balance', 'cash', 'income', 'pershare']);
+  expect(Object.keys(tops[tops.length - 1]!).sort()).toEqual(['balance', 'cash', 'dividends', 'income', 'pershare']);
 });
 
 test('standalone (no frame around it) posts no wheel message', async () => {

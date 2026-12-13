@@ -12,7 +12,7 @@ import * as React from 'react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { guideState, markTarget, matches, queryWords, setGuideQuery } from '../app/guide';
 import { lang, t, withLang, type Lang } from '../app/i18n';
-import { INDUSTRY_ROWS_DEFS, SEC, type MetricDef } from '../app/statements';
+import { INDUSTRY_ROWS_DEFS, sectionsFor, type MetricDef } from '../app/statements';
 import { RULES } from '../app/verdict-rules';
 import { BRAND } from './brand';
 import { guideTopics, ruleText } from './guide-words';
@@ -28,11 +28,17 @@ const MARK_MS = 2400;
 type Entry = { key: string; name: string; about?: string; rule: string };
 type Group = { id: string; title: string; entries: Entry[] };
 
-/** the reference: the four sections of an industrial company, then the rows only banks, insurers and REITs have */
+/** the reference: company sections, with repeated rows listed once, then rows only banks, insurers and REITs have */
 export function groups(): Group[] {
   const entry = (m: MetricDef): Entry => ({ key: m.key, name: metricName(m.key) ?? m.label, about: metricHint(m.key, 'Y'), rule: ruleText(RULES[m.key], m.unit) });
+  const seen = new Set<string>();
+  const sections = sectionsFor(null).map((section) => ({
+    id: section.titleKey,
+    title: sectionTitle(section.titleKey) ?? section.title,
+    entries: [...section.metrics, ...(section.computed || [])].filter((m) => !seen.has(m.key) && !!seen.add(m.key)).map(entry),
+  }));
   return [
-    ...SEC.map((s) => ({ id: s.titleKey, title: sectionTitle(s.titleKey) ?? s.title, entries: [...s.metrics, ...(s.computed || [])].map(entry) })),
+    ...sections,
     { id: 'industry', title: t('Banks, insurers and REITs'), entries: INDUSTRY_ROWS_DEFS.map(entry) },
   ];
 }

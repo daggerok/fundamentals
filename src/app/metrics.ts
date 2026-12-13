@@ -10,6 +10,7 @@ export type MetricNm =
   | 'cagrSign'
   | 'negativeIncome'
   | 'negativeFcf'
+  | 'negativeFfo'
   | 'negativeEbitda'
   | 'noInterest'
   | 'negativeRevenue'
@@ -135,6 +136,7 @@ export const BANK_NM = new Set([
   'cashConversion',
   'fcfAfterSbc',
   'payoutFcf',
+  'dividendFcfPayout',
   'netDebt',
   'netDebtToEbitda',
   'dso',

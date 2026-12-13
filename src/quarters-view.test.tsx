@@ -231,7 +231,7 @@ test('the period switch in the big view of a chart is that chart\'s own period: 
   // own choices on two charts, then the navbar: every chart follows it again, the marks are gone
   await inBigView(chart('Revenue'), async (win) => { await press(win.querySelector('[data-zoom-tools] [data-period-choice] [data-pill="Q"]')); });
   await inBigView(chart('Net Income'), async (win) => { await press(win.querySelector('[data-zoom-tools] [data-period-choice] [data-pill="Q"]')); });
-  expect(document.querySelectorAll('[data-own-choice]').length).toBe(2);
+  expect(document.querySelectorAll('[data-own-choice]').length).toBe(3);
   await press(document.querySelector('[data-period-scope="page"] [data-pill="TTM"]'));
   expect(document.querySelector('[data-own-choice]')).toBeNull();
   expect(ttmLines()).toEqual(before);

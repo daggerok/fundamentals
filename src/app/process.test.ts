@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hasValues, proc, type Processed } from './process';
-import { SEC } from './statements';
+import { DIVIDENDS_SECTION, SEC, sectionsFor } from './statements';
 
 const log = console.log;
 beforeAll(() => {
@@ -83,6 +83,57 @@ describe.if(cached)('proc on the cached facts', () => {
     const pd = proc(facts('AAPL'), 'I', false, 'AAPL');
     expect(pd.periodKeys).toEqual([]);
     expect(Object.values(pd.metricSeries).some(hasValues)).toBe(false);
+  });
+
+
+  test('dividend/distribution date facts cannot add a new financial-statement period', () => {
+    const ordinary = facts('AAPL');
+    const amended = structuredClone(ordinary);
+    amended['us-gaap'].CommonStockDividendsPerShareDeclared = {
+      label: 'Common Stock Dividends Per Share Declared',
+      units: { 'USD/shares': [{ start: '2039-01-01', end: '2039-12-31', val: 3.2, form: '10-K', fy: 2039, fp: 'FY', filed: '2040-02-01', accn: '0000320193-40-000001' }] },
+    };
+    const before = proc(ordinary, 'Y', false, 'AAPL');
+    const after = proc(amended, 'Y', false, 'AAPL');
+    expect(after.periodKeys).toEqual(before.periodKeys);
+    expect(after.metricSeries.dividendPerShare?.every((point) => !point.periodKey.startsWith('2039'))).toBe(true);
+  });
+
+  test('the Dividends section repeats useful context and computes dividend-only, earnings and REIT FFO payout ratios', () => {
+    const annual = proc(facts('AAPL'), 'Y', false, 'AAPL');
+    expect(sectionsFor(null).at(-1)?.titleKey).toBe('section.dividends');
+    expect(DIVIDENDS_SECTION.metrics.map((m) => m.key)).toContain('dividendsPaid');
+    expect(DIVIDENDS_SECTION.computed?.map((m) => m.key)).toContain('fcf');
+
+    const latest = (key: string) => (annual.metricSeries[key] ?? annual.computedSeries[key])!.at(-1)!.value;
+    const dividend = latest('dividendsPaid')!;
+    const freeCashFlow = latest('fcf')!;
+    const netIncome = latest('netIncome')!;
+    expect(dividend).toBeGreaterThan(0);
+    expect(freeCashFlow).toBeGreaterThan(0);
+    expect(annual.computedSeries.dividendFcfPayout!.at(-1)!.value).toBeCloseTo((dividend / freeCashFlow) * 100, 8);
+    expect(annual.computedSeries.earningsPayout!.at(-1)!.value).toBeCloseTo((dividend / netIncome) * 100, 8);
+    expect(annual.computedSeries.payoutFcf!.at(-1)!.value).toBeGreaterThan(annual.computedSeries.dividendFcfPayout!.at(-1)!.value!);
+
+    const bank = proc(facts('JPM'), 'Y', false, 'JPM');
+    expect(bank.computedSeries.dividendFcfPayout!.at(-1)).toMatchObject({ value: null, nm: 'bank' });
+
+    const reitDoc = JSON.parse(readFileSync(file('O'), 'utf8'));
+    const reit = proc(reitDoc.facts, 'Y', false, 'O', reitDoc.sic);
+    expect(reit.industry.kind).toBe('reit');
+    expect(reit.computedSeries.dividendFfoPayout!.at(-1)!.value).toBeGreaterThan(0);
+  });
+
+  test('the Dividends payout ratios recompute over TTM flows and never divide by non-positive FCF or earnings', () => {
+    const pd = proc(facts('AAPL'), 'Q', false, 'AAPL');
+    expect(pd.periodKeys.at(-1)).toBe('TTM');
+    const quarterKeys = pd.periodKeys.filter((key) => key !== 'TTM' && !key.includes('|'));
+    const last = quarterKeys.at(-1)!;
+    const dividendTtm = pd.ttmSeries.dividendsPaid!.at(-1)!.value!;
+    const fcfTtm = pd.ttmSeries.fcf!.at(-1)!.value!;
+    expect(pd.ttmSeries.dividendFcfPayout!.at(-1)!.value).toBeCloseTo((dividendTtm / fcfTtm) * 100, 8);
+    expect(pd.ttmSeries.earningsPayout!.at(-1)!.value).toBeCloseTo((pd.ttmSeries.dividendsPaid!.at(-1)!.value! / pd.ttmSeries.netIncome!.at(-1)!.value!) * 100, 8);
+    expect(pd.ttmSeries.dividendCashGrowth!.at(-1)!.periodKey).toBe(last);
   });
 });
 

@@ -66,7 +66,7 @@ export const SEC: SectionDef[] = [
       { key: 'fcfMargin', label: 'FCF Margin', unit: '%' },
       { key: 'cashConversion', label: 'Cash Conversion', unit: 'x' },
       { key: 'fcfAfterSbc', label: 'FCF minus SBC', unit: '$M' },
-      { key: 'payoutFcf', label: 'Payout / FCF', unit: '%' },
+      { key: 'payoutFcf', label: 'Total Payout / FCF', unit: '%' },
     ],
   },
   {
@@ -141,9 +141,61 @@ export const INDUSTRY_ROWS_DEFS: MetricDef[] = [
   { key: 'realEstateAssets', label: 'Real Estate, net', unit: '$M' },
 ];
 
+/**
+ * Dividend-focused view: deliberately repeats relevant statement facts so a reader can assess
+ * the distribution beside its funding, earnings, debt-service burden and share-count context.
+ * It is an issuer-reported cash-flow view, not a payment calendar or a market-yield series.
+ */
+export const DIVIDENDS_SECTION: SectionDef = {
+  titleKey: 'section.dividends',
+  title: '💵 Dividends',
+  color: 'amber',
+  metrics: [
+    { key: 'dividendPerShare', label: 'Dividend per Share (reported)', unit: '$', raw: true },
+    { key: 'dividendsPaid', label: 'Dividends Paid', unit: '$M' },
+    { key: 'shareRepurchase', label: 'Share Buybacks', unit: '$M' },
+    { key: 'ocf', label: 'Operating CF', unit: '$M' },
+    { key: 'capex', label: 'CapEx', unit: '$M' },
+    { key: 'netIncome', label: 'Net Income', unit: '$M' },
+    { key: 'epsDiluted', label: 'EPS diluted', unit: '$', raw: true },
+    { key: 'interestExpense', label: 'Interest Expense', unit: '$M' },
+  ],
+  computed: [
+    { key: 'fcf', label: 'Free Cash Flow', unit: '$M' },
+    { key: 'dividendFcfPayout', label: 'Dividend / FCF', unit: '%' },
+    { key: 'earningsPayout', label: 'Dividend / Net Income', unit: '%' },
+    { key: 'dividendCashGrowth', label: 'Dividend Cash Paid YoY', unit: '%' },
+    { key: 'payoutFcf', label: 'Total Payout / FCF', unit: '%' },
+    { key: 'dividendFfoPayout', label: 'Dividend / FFO (approx.)', unit: '%' },
+    { key: 'ffo', label: 'FFO (approx.)', unit: '$M' },
+    { key: 'netDebt', label: 'Net Debt', unit: '$M' },
+    { key: 'netDebtToEbitda', label: 'Net Debt/EBITDA', unit: 'x' },
+    { key: 'interestCoverage', label: 'Interest Coverage', unit: 'x' },
+    { key: 'fcfPerShare', label: 'FCF/Share', unit: '$' },
+  ],
+};
+
 const DEFS = new Map<string, MetricDef>(
-  [...SEC.flatMap((section) => [...section.metrics, ...(section.computed || [])]), ...INDUSTRY_ROWS_DEFS].map((def) => [def.key, def]),
+  [...SEC.flatMap((section) => [...section.metrics, ...(section.computed || [])]), ...DIVIDENDS_SECTION.metrics, ...(DIVIDENDS_SECTION.computed || []), ...INDUSTRY_ROWS_DEFS].map((def) => [def.key, def]),
 );
+
+/** Industrial dividend context: leave the REIT-specific approximate FFO pair out. */
+const INDUSTRIAL_DIVIDENDS_SECTION: SectionDef = {
+  ...DIVIDENDS_SECTION,
+  computed: DIVIDENDS_SECTION.computed!.filter((metric) => !['dividendFfoPayout', 'ffo'].includes(metric.key)),
+};
+
+/** Financial-company dividend context avoids industrial FCF; a REIT uses approximate FFO instead. */
+const FINANCIAL_DIVIDENDS_SECTION: SectionDef = {
+  ...DIVIDENDS_SECTION,
+  metrics: DIVIDENDS_SECTION.metrics.filter((metric) => ['dividendPerShare', 'dividendsPaid', 'shareRepurchase', 'netIncome', 'epsDiluted'].includes(metric.key)),
+  computed: DIVIDENDS_SECTION.computed!.filter((metric) => ['earningsPayout', 'dividendCashGrowth'].includes(metric.key)),
+};
+const REIT_DIVIDENDS_SECTION: SectionDef = {
+  ...DIVIDENDS_SECTION,
+  metrics: DIVIDENDS_SECTION.metrics.filter((metric) => ['dividendPerShare', 'dividendsPaid', 'shareRepurchase', 'ocf', 'netIncome', 'epsDiluted', 'interestExpense'].includes(metric.key)),
+  computed: DIVIDENDS_SECTION.computed!.filter((metric) => ['earningsPayout', 'dividendCashGrowth', 'dividendFfoPayout', 'ffo', 'netDebt', 'netDebtToEbitda', 'interestCoverage'].includes(metric.key)),
+};
 
 /** the rows of each section of an industry by key, in the order shown: reported rows, then computed ones */
 type Layout = Record<string, { metrics: string[]; computed: string[] }>;
@@ -212,10 +264,13 @@ export const INDUSTRY_SECTIONS: Record<Industry, SectionDef[]> = {
 };
 
 /** the sections a company of this industry shows; an industrial company (null) the SEC ones */
-export const sectionsFor = (industry: Industry | null | undefined): SectionDef[] => (industry ? INDUSTRY_SECTIONS[industry] : SEC);
+export const sectionsFor = (industry: Industry | null | undefined): SectionDef[] => {
+  const dividendSection = industry === 'bank' || industry === 'insurer' ? FINANCIAL_DIVIDENDS_SECTION : industry === 'reit' ? REIT_DIVIDENDS_SECTION : INDUSTRIAL_DIVIDENDS_SECTION;
+  return [...(industry ? INDUSTRY_SECTIONS[industry] : SEC), dividendSection];
+};
 
 /** every section of every industry, for the rules that need every row (TTM flows, the cell tooltip) */
-export const ALL_SECTIONS: SectionDef[] = [SEC, ...Object.values(INDUSTRY_SECTIONS)].flat();
+export const ALL_SECTIONS: SectionDef[] = [...[SEC, ...Object.values(INDUSTRY_SECTIONS)].flat(), DIVIDENDS_SECTION];
 
 /** the definition of a row by key and whether it is computed */
 export function rowDef(key: string): { def: MetricDef; computed: boolean } | undefined {
@@ -239,7 +294,7 @@ export const FLOW_KEYS = new Set(ALL_SECTIONS.filter((section) => section.flow).
  */
 export const TTM_LINE_ROWS = new Set([
   'grossMargin', 'netMargin', 'opMargin', 'fcf', 'ebitda', 'interestCoverage', 'fcfMargin', 'cashConversion', 'fcfAfterSbc',
-  'payoutFcf', 'efficiencyRatio', 'lossRatio', 'ffo', 'ffoPerShare', 'revenuePerShare', 'fcfPerShare',
+  'payoutFcf', 'dividendFcfPayout', 'earningsPayout', 'dividendCashGrowth', 'dividendFfoPayout', 'efficiencyRatio', 'lossRatio', 'ffo', 'ffoPerShare', 'revenuePerShare', 'fcfPerShare',
 ]);
 /** Return ratios that Q mode builds on the trailing twelve months and average balances (F6); margins stay per quarter. */
 export const TTM_RATIOS = new Set(['roe', 'roa']);

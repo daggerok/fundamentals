@@ -14,7 +14,7 @@ import type { DataSource, Mode, View } from '../app/prefs';
 import { hasValues, type Point } from '../app/process';
 import { TTM_KEY } from '../app/quarters';
 import { loadStaticManifest } from '../app/sec-client';
-import { SEC } from '../app/statements';
+import { sectionsFor } from '../app/statements';
 import type { TickerList } from '../app/suggest';
 import { Card } from './Card';
 import { ColumnHelp, metricAsk } from './ColumnHelp';
@@ -30,9 +30,9 @@ import { CHART_GRID, useGridColumn } from './useGridColumn';
 import { sectionTitle } from './words';
 
 const MUTED = 'text-slate-500 dark:text-slate-400';
-const SECTIONS = SEC.map((s) => s.titleKey);
+const SECTIONS = sectionsFor(null).map((s) => s.titleKey);
 const shortName = (key: string): string =>
-  key === 'section.income' ? t('Income') : key === 'section.cash' ? t('Cash flow') : key === 'section.balance' ? t('Balance') : t('Per share');
+  key === 'section.income' ? t('Income') : key === 'section.cash' ? t('Cash flow') : key === 'section.balance' ? t('Balance') : key === 'section.dividends' ? t('Dividends') : t('Per share');
 
 /** why a company of the comparison has no data */
 function failText(sym: string, kind: CompareFailure | 'draw'): string {
@@ -80,7 +80,7 @@ export function CompareView({ list, entries, mode, view, dataSource, tickers, on
     const shared = sharedPeriods(ok.map((e) => e.pd.periodKeys.map((k) => e.pd.getLabel(k))));
     return indexed ? shared.filter((l) => l !== TTM_KEY) : shared;
   }, [ok, indexed]);
-  const def = SEC.find((s) => s.titleKey === section) ?? SEC[0]!;
+  const def = sectionsFor(null).find((s) => s.titleKey === section) ?? sectionsFor(null)[0]!;
   const metrics: MetricRows[] = useMemo(() => {
     const defs = [...def.metrics.map((m) => ({ ...m, computed: false })), ...(def.computed ?? []).map((m) => ({ ...m, computed: true }))];
     return defs.map((m) => {

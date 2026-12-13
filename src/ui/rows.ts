@@ -53,5 +53,13 @@ export const sectionRows = (section: SectionDef, pd: Processed, mode: Mode, verd
 
 /** the verdicts of every chart with values on the page, section by section: the company's stars are the sum of the stars
  * of its sections (owner 2026-12-04: "for all sections in total") */
-export const pageVerdicts = (pd: Processed, mode: Mode, verdictFor: (key: string) => VerdictResult): Verdict[] =>
-  sectionsFor(pd.industry.kind).flatMap((s) => sectionRows(s, pd, mode, verdictFor).filter((m) => hasValues(m.series)).map((m) => m.verdict?.verdict ?? 'none'));
+export const pageVerdicts = (pd: Processed, mode: Mode, verdictFor: (key: string) => VerdictResult): Verdict[] => {
+  const seen = new Set<string>();
+  return sectionsFor(pd.industry.kind).flatMap((section) =>
+    sectionRows(section, pd, mode, verdictFor).filter((row) => {
+      if (seen.has(row.key) || !hasValues(row.series)) return false;
+      seen.add(row.key);
+      return true;
+    }).map((row) => row.verdict?.verdict ?? 'none'),
+  );
+};

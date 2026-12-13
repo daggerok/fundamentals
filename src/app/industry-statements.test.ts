@@ -4,7 +4,7 @@
 // ratios proc() computes for them, on small made-up 10-K facts (the cached companies are pinned in industry-cache.test.ts)
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { proc } from './process';
-import { ALL_SECTIONS, FLOW_KEYS, INDUSTRY_SECTIONS, rowDef, SEC, sectionsFor } from './statements';
+import { ALL_SECTIONS, DIVIDENDS_SECTION, FLOW_KEYS, INDUSTRY_SECTIONS, rowDef, SEC, sectionsFor } from './statements';
 
 const log = console.log;
 beforeAll(() => {
@@ -17,10 +17,16 @@ afterAll(() => {
 const keys = (sections: typeof SEC) => sections.flatMap((s) => [...s.metrics, ...(s.computed || [])].map((m) => m.key));
 
 describe('the sections of each industry', () => {
-  test('an industrial company and a utility read the SEC sections; every industry has the same four sections', () => {
-    expect(sectionsFor(null)).toBe(SEC);
-    expect(sectionsFor(undefined)).toBe(SEC);
-    expect(sectionsFor('utility')).toBe(SEC);
+  test('all companies get the shared Dividends section after their four industry-specific statement sections', () => {
+    for (const industry of [null, undefined, 'utility', 'bank', 'insurer', 'reit'] as const) {
+      expect(sectionsFor(industry).at(-1)?.titleKey).toBe(DIVIDENDS_SECTION.titleKey);
+      expect(sectionsFor(industry).slice(0, -1).map((section) => section.titleKey)).toEqual(SEC.map((section) => section.titleKey));
+      const dividendKeys = keys(sectionsFor(industry).slice(-1));
+      expect(dividendKeys).toContain('dividendsPaid');
+      if (industry === 'bank' || industry === 'insurer') expect(dividendKeys).not.toContain('fcf');
+      if (industry === 'reit') { expect(dividendKeys).toContain('dividendFfoPayout'); expect(dividendKeys).not.toContain('fcf'); }
+      if (industry === null || industry === undefined || industry === 'utility') expect(dividendKeys).not.toContain('dividendFfoPayout');
+    }
     for (const kind of ['bank', 'insurer', 'reit'] as const) {
       expect(INDUSTRY_SECTIONS[kind].map((s) => s.titleKey)).toEqual(SEC.map((s) => s.titleKey));
       expect(INDUSTRY_SECTIONS[kind].map((s) => s.flow)).toEqual(SEC.map((s) => s.flow));
