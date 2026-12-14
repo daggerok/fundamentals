@@ -1,5 +1,5 @@
 // Data-quality report over the cache (concept gaps plan, PR C): interior gaps, rows that stop early, revenue empty while
-// net income is reported, the aliases in use and odd columns. Pure rules; scripts/data-gaps.ts writes docs/data-gaps.md
+// net income is reported, the aliases in use and odd columns. Pure rules; scripts/data-gaps.ts prints the summary
 import { CON, extractRows, FILL_CON, REVENUE_FILL_BY_TICKER } from '../concepts';
 import { detectPrimaryCurrency, normalizeFacts } from '../data-utils';
 import { proc } from './process';
@@ -41,7 +41,7 @@ export function aliasUse(key: string, rows: ReadonlyArray<{ _periodKey: string; 
 const table = (head: string[], lines: string[][]): string[] =>
   lines.length ? [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...lines.map((cells) => `| ${cells.join(' | ')} |`)] : ['None'];
 
-/** docs/data-gaps.md: the whole cache in Y mode over the rows of CON, deterministic (tickers sorted, rows in CON order). */
+/** The data-gaps report: the whole cache in Y mode over the rows of CON, deterministic (tickers sorted, rows in CON order). */
 export function gapsReport(companies: ReadonlyArray<{ ticker: string; sic?: string | number | null; facts: any }>): string {
   const keys = Object.keys(CON);
   const stat = new Map(keys.map((key) => [key, { values: 0, interior: 0, stops: 0, empty: 0 }]));

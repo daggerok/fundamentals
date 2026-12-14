@@ -1,14 +1,13 @@
 /// <reference types="bun" />
 /// <reference types="node" />
-// Data-quality report over the whole published cache (concept gaps plan, PR C): writes docs/data-gaps.md. Run:
+// Data-quality report over the whole published cache (concept gaps plan, PR C): prints it to stdout (no file). Run:
 // bun run gaps:report (works from any folder)
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gapsReport } from '../src/app/gaps';
 
 const root = join(__dirname, '..');
 const dir = join(root, 'data', 'fundamentals');
-const out = join(root, 'docs', 'data-gaps.md');
 
 /** every company file of the cache: index.json and company_tickers.json are no companies */
 export function cacheCompanies(): Array<{ ticker: string; sic: string | number | null; facts: any }> {
@@ -30,9 +29,8 @@ function main(): void {
   } finally {
     console.log = log;
   }
-  writeFileSync(out, text);
   const summary = text.split('## Interior gaps')[0].split('\n').filter((line) => line.startsWith('| ') && !line.startsWith('| Row'));
-  console.log(`${out}\n${summary.join('\n')}`);
+  console.log(summary.join('\n'));
 }
 
 if (require.main === module) main();
