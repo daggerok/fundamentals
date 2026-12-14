@@ -2,6 +2,20 @@
 
 Дашборд фундаментальных данных публичных компаний США по бесплатному API SEC EDGAR: отчёты, графики, оценка качества бизнеса, сравнение компаний. Статическое приложение (React, TypeScript, Tailwind 4, Parcel), живёт на https://daggerok.github.io/fundamentals/
 
+<!-- toc -->
+<a id="toc"></a>
+
+**Оглавление**
+
+- [Как пользоваться](#kak-polzovatsya)
+- [Features](#features)
+- [Возможности](#vozmozhnosti)
+- [Быстрый старт](#bystryy-start)
+- [Что нужно знать разработчику](#chto-nuzhno-znat-razrabotchiku)
+- [License](#license)
+<!-- /toc -->
+
+<a id="kak-polzovatsya"></a>
 ## Как пользоваться
 
 1. Набери тикер или название компании в поле поиска
@@ -10,6 +24,9 @@
 4. Клик по чипу оценки открывает Обзор: пять областей и их главные графики
 5. 📖 в навбаре открывает Гайд: как всё устроено и справочник всех метрик с формулами и границами оценки, с поиском
 
+[к оглавлению](#toc)
+
+<a id="features"></a>
 ## Features
 
 **Search and navigation**
@@ -79,6 +96,9 @@
 - Published cache of SEC companyfacts, refreshed every workday evening by a workflow
 - Embed mode for an iframe: company sections only, with theme, language, period and view from the address; the page around it hears its height and a missing-data message
 
+[к оглавлению](#toc)
+
+<a id="vozmozhnosti"></a>
 ## Возможности
 
 **Поиск и навигация**
@@ -148,6 +168,9 @@
 - Опубликованный кэш SEC companyfacts, обновляется по рабочим вечерам workflow
 - Режим embed для iframe: только разделы компании, тема, язык, период и вид из адреса; страница вокруг получает высоту и сообщение об отсутствии данных
 
+[к оглавлению](#toc)
+
+<a id="bystryy-start"></a>
 ## Быстрый старт
 
 ```bash
@@ -160,20 +183,26 @@ bun test
 bun run build
 ```
 
-Прокси (`scripts/fundamentals-local-proxy.ts`) и Cloudflare Worker (`scripts/fundamentals-cloudflare-proxy.js`) описаны в [docs/proxies.md](docs/proxies.md)
+Остальные команды: `bun run all` (прокси и Parcel вместе), `bun run build-github-pages`, `bun run data:fetch` (кэш, нужен uv), `bun run verdicts:report`, `bun run gaps:report`
 
-## Больше документации
+[к оглавлению](#toc)
 
-- [docs/development.md](docs/development.md) - команды, структура, CI
-- [docs/data.md](docs/data.md) - кэш, обновление, периоды, валюты
-- [docs/verdicts.md](docs/verdicts.md) - как считается оценка
-- [docs/proxies.md](docs/proxies.md) - SEC-прокси
-- [docs/links-and-embed.md](docs/links-and-embed.md) - ссылка на компанию и встраивание
-- [docs/REQUIREMENTS.ru.md](docs/REQUIREMENTS.ru.md) и [docs/REQUIREMENTS.en.md](docs/REQUIREMENTS.en.md) - требования к приложению
-- [docs/findings.ru.md](docs/findings.ru.md) и [docs/findings.en.md](docs/findings.en.md) - обзор прототипа и состояние его находок
-- [docs/README.md](docs/README.md) - навигация по документации
-- [SEC EDGAR API](https://www.sec.gov/edgar/sec-api-documentation)
+<a id="chto-nuzhno-znat-razrabotchiku"></a>
+## Что нужно знать разработчику
 
+- Данные: режим CACHE читает `data/fundamentals/{TICKER}.json` рядом с приложением (по умолчанию на Pages), режим LIVE берёт companyfacts SEC через прокси (по умолчанию на localhost)
+- Кэш: `scripts/fundamentals-data.py` (переменные `TICKERS`, `MAX_FETCHES`, `SKIP_FRESH_HOURS`, `SEC_USER_AGENT`); любой 403 от SEC останавливает запуск без коммита
+- Обновление: workflow Update SEC data по рабочим дням в 22:37 по Нью-Йорку и вручную; коммит называется `chore(data): update data`, Pages публикуется заново только если данные изменились
+- Оценка: правила в `src/app/verdict-rules.ts`, `verdict.ts` и `scorecard.ts`; это качество бизнеса по отчётам, не цена акции и не совет
+- Прокси: `scripts/fundamentals-local-proxy.ts` слушает 127.0.0.1 (8011 для www.sec.gov, 8012 для data.sec.gov) и ставит нужный User-Agent; `scripts/fundamentals-cloudflare-proxy.js` для Pages вставляется в панель Cloudflare вручную, адрес вводится в Настройки -> Данные
+- Ссылка: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`; embed: `?t=NFLX&embed=1&theme=dark&lang=ru`, странице вокруг приходят `postMessage` `fundamentals:height` и `fundamentals:missing`
+- Отчёт о пропусках `docs/data-gaps.md` пишет `bun run gaps:report`, сверяет тест, обновляет workflow данных
+
+[к оглавлению](#toc)
+
+<a id="license"></a>
 ## License
 
 MIT
+
+[к оглавлению](#toc)

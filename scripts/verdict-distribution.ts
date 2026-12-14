@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 /// <reference types="node" />
 // The verdicts of every row over the whole published cache (plan reports/2026-12-04-fundamentals-verdicts-plan.md): how
-// many companies get good, so-so, weak and no verdict per row, written to docs/verdict-distribution.md so a change of a
-// threshold shows in the diff. Run: bun run verdicts:report (works from any folder)
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// many companies get good, so-so, weak and no verdict per row, printed to stdout so a change of a
+// threshold can be compared. Run: bun run verdicts:report (works from any folder)
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hasQuarterlyReports } from '../src/app/period';
 import { proc } from '../src/app/process';
@@ -12,7 +12,6 @@ import { verdictOf, type Verdict } from '../src/app/verdict';
 
 const root = join(__dirname, '..');
 const dir = join(root, 'data', 'fundamentals');
-const out = join(root, 'docs', 'verdict-distribution.md');
 
 function main(): void {
   const log = console.log;
@@ -44,15 +43,14 @@ function main(): void {
   const lines = [
     '# Verdicts over the published cache',
     '',
-    `Written by \`bun run verdicts:report\` (scripts/verdict-distribution.ts) over ${companies} companies of data/fundamentals: per row, how many companies that report it get each verdict (src/app/verdict.ts, src/app/verdict-rules.ts). A change of a rule or a threshold shows here in the diff`,
+    `Written by \`bun run verdicts:report\` (scripts/verdict-distribution.ts) over ${companies} companies of data/fundamentals: per row, how many companies that report it get each verdict (src/app/verdict.ts, src/app/verdict-rules.ts).`,
     '',
     '| Row | Good | So-so | Weak | No verdict |',
     '|---|---:|---:|---:|---:|',
     ...Array.from(counts).map(([key, c]) => `| ${key} | ${c.good} | ${c.soso} | ${c.weak} | ${c.none} |`),
     '',
   ];
-  writeFileSync(out, lines.join('\n'));
-  console.log(`${out}: ${counts.size} rows, ${companies} companies`);
+  console.log(lines.join('\n'));
 }
 
 main();
