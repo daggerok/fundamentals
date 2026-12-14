@@ -10,6 +10,11 @@
 | [REQUIREMENTS.ru.md](REQUIREMENTS.ru.md) | Русский | То же по-русски |
 | [findings.en.md](findings.en.md) | English | История: архитектурный обзор прототипа от 2026-07-13 и что с его находками сейчас |
 | [findings.ru.md](findings.ru.md) | Русский | То же по-русски |
+| [development.md](development.md) | Русский | Команды, структура, CI |
+| [data.md](data.md) | Русский | Кэш, обновление, периоды, валюты |
+| [verdicts.md](verdicts.md) | Русский | Как считается оценка графиков и компании |
+| [proxies.md](proxies.md) | Русский | SEC-прокси для режима LIVE |
+| [links-and-embed.md](links-and-embed.md) | Русский | Ссылка на компанию и встраивание |
 
 ## Как использовать
 
