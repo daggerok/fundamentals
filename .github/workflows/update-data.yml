@@ -91,9 +91,6 @@ jobs:
 
       - run: bun install -E
 
-      - name: Data-gaps report
-        run: bun scripts/data-gaps.ts
-
       - name: Commit and push refreshed data
         id: push
         env:
@@ -102,11 +99,10 @@ jobs:
         run: |
           git config user.name  "Maksim Kostromin"
           git config user.email "daggerok@gmail.com"
-          git diff -- docs/data-gaps.md >> "$GITHUB_STEP_SUMMARY" || true
           before=$(git rev-parse HEAD)
           # shared block: values that did not change commit nothing, 10+ data commits at the tip become one, one message
           # chore(data): update data, the token reaches git only for the push, master moved -> rebase and retry
-          bun ./scripts/data-commit.ts data docs/data-gaps.md
+          bun ./scripts/data-commit.ts data
           if [ "$(git rev-parse HEAD)" != "$before" ]; then echo "pushed=true" >> "$GITHUB_OUTPUT"; else echo "pushed=false" >> "$GITHUB_OUTPUT"; fi
 
       # Pushes made with GITHUB_TOKEN do not emit a push workflow run. Dispatch

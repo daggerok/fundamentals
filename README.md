@@ -196,7 +196,7 @@ bun run build
 - Оценка: правила в `src/app/verdict-rules.ts`, `verdict.ts` и `scorecard.ts`; это качество бизнеса по отчётам, не цена акции и не совет
 - Прокси: `scripts/fundamentals-local-proxy.ts` слушает 127.0.0.1 (8011 для www.sec.gov, 8012 для data.sec.gov) и ставит нужный User-Agent; `scripts/fundamentals-cloudflare-proxy.js` для Pages вставляется в панель Cloudflare вручную, адрес вводится в Настройки -> Данные
 - Ссылка: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`; embed: `?t=NFLX&embed=1&theme=dark&lang=ru`, странице вокруг приходят `postMessage` `fundamentals:height` и `fundamentals:missing`
-- Отчёт о пропусках `docs/data-gaps.md` пишет `bun run gaps:report`, сверяет тест, обновляет workflow данных
+- Отчёт о пропусках `bun run gaps:report` печатает в консоль, файла нет; тест `src/data-gaps.test.ts` прогоняет его по всему кэшу
 
 [к оглавлению](#toc)
 
