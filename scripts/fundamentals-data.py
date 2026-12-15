@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -308,8 +309,20 @@ def _progress(i: int, n: int) -> str:
     return _tag(f"{str(i).rjust(len(str(n)))}/{n}")
 
 
+def _output_columns(line: str) -> str:
+    """Every line has the same columns after the repo column: a 13-wide tag (blank when the line has none), TICKER (7),
+    status (10), then the text. A word tag (`[ done      ]`) is a status and moves into the status column; counter
+    lines and blank-tagged lines pass unchanged. Same rules as outputColumns of the ETF brands and repo_column of the hub."""
+    tag = re.match(r"\[[^\]]*\]", line)
+    if tag and len(tag.group(0)) == 13:
+        if re.fullmatch(r"\[ *\d+/\d+ *\]", tag.group(0)) or re.fullmatch(r"\[ +\]", tag.group(0)):
+            return line
+        return "[" + " " * 11 + "] " + " " * 7 + tag.group(0)[1:-1].strip().ljust(10) + re.sub(r"^ ", "", line[13:])
+    return "[" + " " * 11 + "] " + " " * 17 + line
+
+
 def _log(msg: str) -> None:
-    print("\n".join(REPO_COLUMN + line if line else REPO_COLUMN.rstrip() for line in str(msg).split("\n")), flush=True)
+    print("\n".join(REPO_COLUMN + _output_columns(line) if line else REPO_COLUMN.rstrip() for line in str(msg).split("\n")), flush=True)
 
 
 def _note(tag: str, msg: str) -> None:
