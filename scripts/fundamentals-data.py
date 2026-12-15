@@ -296,7 +296,7 @@ def _now_iso() -> str:
 # Console columns (owner 2026-12-14), the same as the ETF brands, Stocks and gex print them, so the workspace
 # scripts/update-data.sh shows every repo in one layout: the repo column padded to 14 (Northern-Trust, the longest hub
 # updater), a tag of 9 inside `[ ... ]`, then for a ticker line the ticker padded to 6 and the status padded to 9:
-# `[fundamentals  ] [   7/448   ] META   ok        META.json (722409 B) SIC 7370`. Presentation only.
+# `[fundamentals  ] [    7/448  ] META  ok        META.json (722409 B) SIC 7370`. Presentation only.
 REPO_COLUMN = "[" + "fundamentals".ljust(14) + "] "
 
 
@@ -305,8 +305,8 @@ def _tag(word: str) -> str:
 
 
 def _progress(i: int, n: int) -> str:
-    """`[   7/448   ]`: i right-aligned to the width of n, the pair padded to 9."""
-    return _tag(f"{str(i).rjust(len(str(n)))}/{n}")
+    """`[    7/448  ]`: i right-aligned to 4, n left-aligned to 4, so the slash is always in the same column."""
+    return _tag(f"{str(i).rjust(4)}/{str(n).ljust(4)}".ljust(9))
 
 
 def _output_columns(line: str) -> str:
