@@ -14,6 +14,7 @@
 # RUN:
 #   uv run python scripts/fundamentals-data.py
 #   MAX_FETCHES=100 uv run python scripts/fundamentals-data.py
+#   uv run python scripts/fundamentals-data.py -l 3     # same as MAX_FETCHES=3; -h prints the help
 #   TICKERS="AAPL MSFT" uv run python scripts/fundamentals-data.py   # explicit only
 #   UNIVERSE_SIZE=500 SKIP_FRESH_HOURS=0 MAX_FETCHES=50 uv run python scripts/fundamentals-data.py
 #
@@ -35,15 +36,72 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import sys
-import time
-from datetime import datetime, timezone
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+FLAGS_HELP = """Flags (each one sets its env var, a flag beats the env var):
+  -h, --help            this help
+  -l N, --limit N       for tests: at most N companies per run (MAX_FETCHES=N)
+  no -p: SEC requests run one at a time (REQUEST_SLEEP)"""
+
+
+def cli_flags(argv):
+    """Pure: -l N, --limit N, --limit=N, -lN -> MAX_FETCHES; -h, --help, help -> help.
+    Returns (env, help, error); every other argument is ignored."""
+    env = {}
+    show_help = False
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        i += 1
+        if arg in ("-h", "--help", "help"):
+            show_help = True
+            continue
+        m = re.match(r"^(?:-l(.*)|--limit(?:=(.*))?)$", arg)
+        if not m:
+            continue
+        if arg.startswith("-l"):
+            inline = m.group(1)
+        else:
+            inline = m.group(2)
+        if inline:
+            value = inline
+        elif arg.startswith("--limit") and inline is None and i < len(argv):
+            value = argv[i]
+            i += 1
+        elif arg == "-l" and i < len(argv):
+            value = argv[i]
+            i += 1
+        else:
+            value = ""
+        if not re.match(r"^[1-9][0-9]*$", value):
+            return env, show_help, f"-l needs a positive number, got '{value}'"
+        env["MAX_FETCHES"] = value
+    return env, show_help, None
+
+
+def apply_cli_flags(argv):
+    env, show_help, error = cli_flags(argv)
+    if error:
+        print(f"update-data: {error}", file=sys.stderr)
+        sys.exit(2)
+    os.environ.update(env)
+    if show_help:
+        header = open(__file__, encoding="utf-8").read().split("# ENV:\n", 1)[1].split("# ====", 1)[0]
+        lines = [ln[2:] if ln.startswith("# ") else ln.lstrip("#") for ln in header.splitlines()]
+        print("ENV:\n" + "\n".join(lines).rstrip() + "\n\n" + FLAGS_HELP)
+        sys.exit(0)
+
+
+apply_cli_flags(sys.argv[1:])
+
+import json  # noqa: E402
+import time  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+ROOT =Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "fundamentals"
 INDEX_PATH = DATA_DIR / "index.json"
 TICKERS_PATH = DATA_DIR / "company_tickers.json"
