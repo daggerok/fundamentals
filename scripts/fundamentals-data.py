@@ -292,8 +292,32 @@ def _now_iso() -> str:
     return _now().isoformat()
 
 
+# Console columns (owner 2026-12-14), the same as the ETF brands, Stocks and gex print them, so the workspace
+# scripts/update-data.sh shows every repo in one layout: the repo column padded to 14 (Northern-Trust, the longest hub
+# updater), a tag of 9 inside `[ ... ]`, then for a ticker line the ticker padded to 6 and the status padded to 9:
+# `[fundamentals  ] [   7/448   ] META   ok        META.json (722409 B) SIC 7370`. Presentation only.
+REPO_COLUMN = "[" + "fundamentals".ljust(14) + "] "
+
+
+def _tag(word: str) -> str:
+    return f"[ {word.ljust(9)} ]"
+
+
+def _progress(i: int, n: int) -> str:
+    """`[   7/448   ]`: i right-aligned to the width of n, the pair padded to 9."""
+    return _tag(f"{str(i).rjust(len(str(n)))}/{n}")
+
+
 def _log(msg: str) -> None:
-    print(f"[{_now_iso()}] {msg}", flush=True)
+    print("\n".join(REPO_COLUMN + line if line else REPO_COLUMN.rstrip() for line in str(msg).split("\n")), flush=True)
+
+
+def _note(tag: str, msg: str) -> None:
+    _log(f"{_tag(tag)} {msg}")
+
+
+def _item(i: int, n: int, sym: str, status: str, detail: str = "") -> None:
+    _log(f"{_progress(i, n)} {sym.ljust(6)} {status.ljust(9)}{' ' + detail if detail else ''}".rstrip())
 
 
 def _headers() -> dict[str, str]:
@@ -336,7 +360,7 @@ def _get_json(session, url: str) -> dict:
             raise
         except Exception as e:
             last = e
-            _log(f"WARN attempt {attempt}/{MAX_RETRIES}: {e}")
+            _note("warn", f"attempt {attempt}/{MAX_RETRIES}: {e}")
             if attempt < MAX_RETRIES:
                 time.sleep(1.0 * attempt)
     assert last is not None
@@ -352,16 +376,16 @@ def load_company_tickers(session) -> dict:
         try:
             data = json.loads(TICKERS_PATH.read_text(encoding="utf-8"))
             if isinstance(data, dict) and len(data) >= 50:
-                _log(f"tickers: using existing {TICKERS_PATH} ({len(data)} entries)")
+                _note("tickers", f"using existing {TICKERS_PATH} ({len(data)} entries)")
                 return data
         except Exception:
             pass
-    _log(f"tickers: fetching {SEC_TICKERS_URL}")
+    _note("tickers", f"fetching {SEC_TICKERS_URL}")
     data = _get_json(session, SEC_TICKERS_URL)
     if not isinstance(data, dict):
         raise TypeError(f"unexpected company_tickers type {type(data)}")
     TICKERS_PATH.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    _log(f"tickers: wrote {TICKERS_PATH} ({len(data)} entries)")
+    _note("tickers", f"wrote {TICKERS_PATH} ({len(data)} entries)")
     return data
 
 
@@ -446,13 +470,14 @@ def build_work_queue(tmap: dict[str, dict]) -> tuple[list[str], int, int, int]:
     stale_syms = [s for _, s in stale]
 
     queue = missing_ordered + stale_syms
-    _log(
-        f"queue plan: universe={len(universe)} missing={len(missing_ordered)} "
+    _note(
+        "queue",
+        f"universe={len(universe)} missing={len(missing_ordered)} "
         f"(priority={len(prio)}) stale={len(stale_syms)} fresh_skipped={fresh} "
         f"total_queued={len(queue)} MAX_FETCHES={MAX_FETCHES}"
     )
     if not missing_ordered and stale_syms:
-        _log("coverage complete for current universe — refreshing oldest caches")
+        _note("queue", "coverage complete for current universe — refreshing oldest caches")
     return queue, len(missing_ordered), len(stale_syms), fresh
 
 
@@ -494,7 +519,7 @@ def fetch_industry(session, cik: str, path: Path) -> dict:
     except FileNotFoundError:
         return {}
     except Exception as e:
-        _log(f"WARN industry of CIK{cik}: {e}; keeping the cached one")
+        _note("warn", f"industry of CIK{cik}: {e}; keeping the cached one")
         return cached_industry(path)
 
 
@@ -609,11 +634,11 @@ def rebuild_index(names: dict[str, str]) -> bool:
     # Also rewrite once when migrating off legacy timestamp fields.
     legacy = "generated" in prev or isinstance(prev.get("files"), dict)
     if prev_normalized == index and not legacy:
-        _log(f"index: unchanged ({len(files)} ticker caches) — skip rewrite")
+        _note("index", f"unchanged ({len(files)} ticker caches) — skip rewrite")
         return False
 
     INDEX_PATH.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
-    _log(f"index: wrote {INDEX_PATH} ({index['count']} ticker caches)")
+    _note("index", f"wrote {INDEX_PATH} ({index['count']} ticker caches)")
     return True
 
 
@@ -632,20 +657,20 @@ def main() -> int:
     try:
         import requests  # noqa: F401
     except ImportError:
-        _log("ERROR: requests required — uv run python scripts/fundamentals-data.py")
+        _note("error", "requests required — uv run python scripts/fundamentals-data.py")
         return 1
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     session = _session()
     company_tickers = load_company_tickers(session)
     tmap = ticker_index(company_tickers)
-    _log(f"tickers map size: {len(tmap)}")
+    _note("tickers", f"map size: {len(tmap)}")
 
     override = parse_tickers_env()
     if override:
         queue = override
         n_missing = n_stale = n_fresh = 0
-        _log(f"queue: {len(queue)} from TICKERS env (explicit; ignores coverage queue)")
+        _note("queue", f"{len(queue)} from TICKERS env (explicit; ignores coverage queue)")
     else:
         queue, n_missing, n_stale, n_fresh = build_work_queue(tmap)
 
@@ -655,15 +680,16 @@ def main() -> int:
 
     for i, sym in enumerate(queue, start=1):
         if fetched >= MAX_FETCHES:
-            _log(
-                f"STOP: reached MAX_FETCHES={MAX_FETCHES} successful writes "
+            _note(
+                "stop",
+                f"reached MAX_FETCHES={MAX_FETCHES} successful writes "
                 f"(queue remaining={len(queue) - i + 1}; re-run to continue coverage)"
             )
             break
 
         resolved = resolve_meta(tmap, sym)
         if not resolved:
-            _log(f"SKIP [{i}/{len(queue)}] {sym}: not in company_tickers")
+            _item(i, len(queue), sym, "skipped", "not in company_tickers")
             failed += 1
             continue
         sym, meta = resolved
@@ -671,7 +697,7 @@ def main() -> int:
 
         # Explicit TICKERS still honor freshness unless SKIP_FRESH_HOURS=0
         if is_fresh(path):
-            _log(f"FRESH [{i}/{len(queue)}] {sym}: skip (<{SKIP_FRESH_HOURS}h)")
+            _item(i, len(queue), sym, "fresh", f"skip (<{SKIP_FRESH_HOURS}h)")
             skipped += 1
             names[sym] = meta.get("title") or sym
             continue
@@ -679,13 +705,13 @@ def main() -> int:
         cik = meta["cik"]
         url = SEC_FACTS_URL.format(cik=cik)
         phase = "coverage" if not path.exists() else "refresh"
-        _log(f"FETCH [{i}/{len(queue)}] {phase} {sym} CIK{cik} (writes={fetched}/{MAX_FETCHES})")
+        _item(i, len(queue), sym, "fetch", f"{phase} CIK{cik} (writes={fetched}/{MAX_FETCHES})")
         try:
             if REQUEST_SLEEP > 0:
                 time.sleep(REQUEST_SLEEP)
             raw = _get_json(session, url)
             for old_cik in PREDECESSOR_CIKS.get(sym, []):
-                _log(f"FETCH [{i}/{len(queue)}] {sym} predecessor CIK{old_cik}")
+                _item(i, len(queue), sym, "fetch", f"predecessor CIK{old_cik}")
                 if REQUEST_SLEEP > 0:
                     time.sleep(REQUEST_SLEEP)
                 old = _get_json(session, SEC_FACTS_URL.format(cik=old_cik))
@@ -698,18 +724,18 @@ def main() -> int:
             fetched += 1
             names[sym] = meta.get("title") or raw.get("entityName") or sym
             with_sic += 1 if industry.get("sic") else 0
-            sic = f" SIC {industry['sic']}" if industry.get("sic") else " no SIC"
-            _log(f"OK [{i}/{len(queue)}] {sym}: {out.name} ({out.stat().st_size} B){sic}")
+            sic = f"SIC {industry['sic']}" if industry.get("sic") else "no SIC"
+            _item(i, len(queue), sym, "ok", f"{out.name} ({out.stat().st_size} B) {sic}")
         except FileNotFoundError:
-            _log(f"NO_FACTS [{i}/{len(queue)}] {sym}: 404")
+            _item(i, len(queue), sym, "no-facts", "404")
             failed += 1
         except SecForbidden as e:
-            _log(f"ABORT [{i}/{len(queue)}] {sym}: {e}")
+            _item(i, len(queue), sym, "abort", str(e))
             failed += 1
             aborted = True
             break
         except Exception as e:
-            _log(f"ERROR [{i}/{len(queue)}] {sym}: {e}")
+            _item(i, len(queue), sym, "error", str(e))
             failed += 1
 
     # Keep names for fresh-skipped files too
@@ -722,24 +748,26 @@ def main() -> int:
                 names[s] = s
 
     rebuild_index(names)
-    _log(
-        f"DONE: fetched={fetched} with_sic={with_sic} skipped_fresh={skipped} failed={failed} "
+    _note(
+        "done",
+        f"fetched={fetched} with_sic={with_sic} skipped_fresh={skipped} failed={failed} "
         f"cached_total={len(cached_symbols())} map={len(tmap)}"
     )
     if not override and n_missing:
         still_missing = n_missing - fetched  # rough
         if still_missing > 0 and fetched >= MAX_FETCHES:
-            _log(
-                f"HINT: coverage incomplete — re-run with MAX_FETCHES={MAX_FETCHES} "
+            _note(
+                "hint",
+                f"coverage incomplete — re-run with MAX_FETCHES={MAX_FETCHES} "
                 f"(or higher) to continue downloading missing tickers"
             )
     if aborted:
         # Any 403 fails the run, even after some tickers were written: the "Update SEC data" workflow then
         # skips its commit step, so a partial refresh never lands in git.
-        _log(f"FAILED: SEC 403 after {fetched} write(s); exit 1 so the workflow commits nothing")
+        _note("failed", f"SEC 403 after {fetched} write(s); exit 1 so the workflow commits nothing")
         return 1
     if fetched == 0 and failed:
-        _log("FAILED: nothing fetched")
+        _note("failed", "nothing fetched")
         return 1
     return 0
 
