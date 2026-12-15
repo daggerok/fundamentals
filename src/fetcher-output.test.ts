@@ -35,15 +35,30 @@ test('ticker lines: repo column 14, [ n/N ] with the pair padded to 9, ticker 6,
   ].join('\n'));
 });
 
-test('other lines carry a tag 13 wide; every line of a message gets the column', () => {
+test('word tags move to the status column under a blank tag; every line of a message gets the column', () => {
   expect(py([
     'fd._note("done", "fetched=1 failed=0")',
     'fd._note("abort", "SEC 403\\n  hint line\\n")',
   ])).toBe([
-    '[fundamentals  ] [ done      ] fetched=1 failed=0',
-    '[fundamentals  ] [ abort     ] SEC 403',
-    '[fundamentals  ]   hint line',
+    '[fundamentals  ] [           ]        done      fetched=1 failed=0',
+    '[fundamentals  ] [           ]        abort     SEC 403',
+    '[fundamentals  ] [           ]                    hint line',
     '[fundamentals  ]',
+    '',
+  ].join('\n'));
+});
+
+test('_output_columns: counter and blank-tag lines pass, plain text gets a blank tag, idempotent', () => {
+  expect(py([
+    'for s in ["[ 25/51     ] TROW   updated   cap", "[           ]        done      x", "hello", "[ catalog   ] a"]:',
+    '    once = fd._output_columns(s)',
+    '    print(once)',
+    '    assert fd._output_columns(once) == once',
+  ])).toBe([
+    '[ 25/51     ] TROW   updated   cap',
+    '[           ]        done      x',
+    '[           ]                  hello',
+    '[           ]        catalog   a',
     '',
   ].join('\n'));
 });
