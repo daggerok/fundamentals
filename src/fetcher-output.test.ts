@@ -20,45 +20,48 @@ function py(body: string[]): string {
   return execFileSync('python3', ['-c', code, script], { encoding: 'utf8' });
 }
 
-test('ticker lines: repo column 14, [ n/N ] with n right-aligned to 4 and N left-aligned to 4, ticker 6, status 9', () => {
+const sp = (n: number) => ' '.repeat(n);
+const C = `fundamentals${sp(4)}`;
+
+test('ticker lines: repo column 14 and two spaces, n/N with n right-aligned to 4 and N left-aligned to 4, ticker 7, status 10, no brackets', () => {
   expect(py([
     'fd._item(7, 448, "META", "ok", "META.json (722409 B) SIC 7370")',
     'fd._item(8, 448, "GOOG", "fetch", "refresh CIK0001652044 (writes=7/500)")',
     'fd._item(3053, 7118, "HBNB", "no-facts", "404")',
     'fd._item(1, 2, "XYZ", "error")',
   ])).toBe([
-    '[fundamentals  ] [    7/448  ] META   ok        META.json (722409 B) SIC 7370',
-    '[fundamentals  ] [    8/448  ] GOOG   fetch     refresh CIK0001652044 (writes=7/500)',
-    '[fundamentals  ] [ 3053/7118 ] HBNB   no-facts  404',
-    '[fundamentals  ] [    1/2    ] XYZ    error',
+    `${C}   7/448   META   ok        META.json (722409 B) SIC 7370`,
+    `${C}   8/448   GOOG   fetch     refresh CIK0001652044 (writes=7/500)`,
+    `${C}3053/7118  HBNB   no-facts  404`,
+    `${C}   1/2     XYZ    error`,
     '',
   ].join('\n'));
 });
 
-test('word tags move to the status column under a blank tag; every line of a message gets the column', () => {
+test('word tags move to the status column under blank progress; every line of a message gets the column', () => {
   expect(py([
     'fd._note("done", "fetched=1 failed=0")',
     'fd._note("abort", "SEC 403\\n  hint line\\n")',
   ])).toBe([
-    '[fundamentals  ] [           ]        done      fetched=1 failed=0',
-    '[fundamentals  ] [           ]        abort     SEC 403',
-    '[fundamentals  ] [           ]                    hint line',
-    '[fundamentals  ]',
+    `${C}${sp(18)}done      fetched=1 failed=0`,
+    `${C}${sp(18)}abort     SEC 403`,
+    `${C}${sp(28)}  hint line`,
+    'fundamentals',
     '',
   ].join('\n'));
 });
 
-test('_output_columns: counter and blank-tag lines pass, plain text gets a blank tag, idempotent', () => {
+test('_output_columns: brackets go, counter keeps its slash column, word tags become status, no tag gets blank columns', () => {
   expect(py([
-    'for s in ["[   25/51   ] TROW   updated   cap", "[           ]        done      x", "hello", "[ catalog   ] a"]:',
-    '    once = fd._output_columns(s)',
-    '    print(once)',
-    '    assert fd._output_columns(once) == once',
+    'for s in ["[   25/51   ] TROW   updated   cap", "[ 3053/7118 ] X", "[           ]        x", "[ done      ] 10 funds", "hello", "[main 1a2b3c4] msg"]:',
+    '    print(fd._output_columns(s))',
   ])).toBe([
-    '[   25/51   ] TROW   updated   cap',
-    '[           ]        done      x',
-    '[           ]                  hello',
-    '[           ]        catalog   a',
+    '  25/51    TROW   updated   cap',
+    '3053/7118  X',
+    `${sp(18)}x`,
+    `${sp(18)}done      10 funds`,
+    `${sp(28)}hello`,
+    `${sp(28)}[main 1a2b3c4] msg`,
     '',
   ].join('\n'));
 });
