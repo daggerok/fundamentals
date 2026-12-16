@@ -353,9 +353,9 @@ def _now_iso() -> str:
 
 # Console columns (owner 2026-12-14), without brackets (owner 2026-12-15), the same as the ETF brands, Stocks and gex print
 # them, so the workspace scripts/update-data.sh shows every repo in one layout: the repo column padded to 14
-# (Northern-Trust, the longest hub updater) and two spaces, the progress `n/N` and two spaces, the ticker (7), the status
-# (10), then the text: `fundamentals       7/448   META   ok        META.json (722409 B) SIC 7370`. Presentation only.
-REPO_COLUMN = "fundamentals".ljust(14) + "  "
+# (Northern-Trust, the longest hub updater) and one space, the progress `n/N` and one space, the ticker (7), the status
+# (10), then the text: `fundamentals      7/448  META   ok        META.json (722409 B) SIC 7370`. Presentation only.
+REPO_COLUMN = "fundamentals".ljust(14) + " "
 
 
 def _tag(word: str) -> str:
@@ -369,8 +369,8 @@ def _progress(i: int, n: int) -> str:
 
 def _output_columns(line: str) -> str:
     """Every line has the same columns after the repo column, printed without brackets (owner 2026-12-15): the progress
-    `n/N` (n right-aligned to 4, N left-aligned to 4, so the slash keeps its column; blank when the line has none) and two
-    spaces, TICKER (7), status (10), then the text. The 13-wide tags (`[    7/448  ]`, `[ done      ]`) lose their
+    `n/N` (n right-aligned to 4, N left-aligned to 4, so the slash keeps its column; blank when the line has none) and one
+    space, TICKER (7), status (10), then the text. The 13-wide tags (`[    7/448  ]`, `[ done      ]`) lose their
     brackets only here: a word tag is a status and moves into the status column, a line without a tag gets blank columns.
     Same rules as outputColumns of the ETF brands (etf-std output-block.ts) and repo_column of the hub."""
     tag = re.match(r"\[[^\]]*\]", line)
@@ -379,9 +379,9 @@ def _output_columns(line: str) -> str:
         rest = re.sub(r"^ ", "", line[13:])
         count = re.fullmatch(r"(\d+)/(\d+)", inner)
         if count:
-            return f"{count.group(1).rjust(4)}/{count.group(2).ljust(4)}  {rest}"
-        return " " * 11 + (" " * 7 + inner.ljust(10) if inner else "") + rest
-    return " " * 28 + line
+            return f"{count.group(1).rjust(4)}/{count.group(2).ljust(4)} {rest}"
+        return " " * 10 + (" " * 7 + inner.ljust(10) if inner else "") + rest
+    return " " * 27 + line
 
 
 def _log(msg: str) -> None:
