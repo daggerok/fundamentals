@@ -351,11 +351,11 @@ def _now_iso() -> str:
     return _now().isoformat()
 
 
-# Console columns (owner 2026-12-14), the same as the ETF brands, Stocks and gex print them, so the workspace
-# scripts/update-data.sh shows every repo in one layout: the repo column padded to 14 (Northern-Trust, the longest hub
-# updater), a tag of 9 inside `[ ... ]`, then for a ticker line the ticker padded to 6 and the status padded to 9:
-# `[fundamentals  ] [    7/448  ] META  ok        META.json (722409 B) SIC 7370`. Presentation only.
-REPO_COLUMN = "[" + "fundamentals".ljust(14) + "] "
+# Console columns (owner 2026-12-14), without brackets (owner 2026-12-15), the same as the ETF brands, Stocks and gex print
+# them, so the workspace scripts/update-data.sh shows every repo in one layout: the repo column padded to 14
+# (Northern-Trust, the longest hub updater) and two spaces, the progress `n/N` and two spaces, the ticker (7), the status
+# (10), then the text: `fundamentals       7/448   META   ok        META.json (722409 B) SIC 7370`. Presentation only.
+REPO_COLUMN = "fundamentals".ljust(14) + "  "
 
 
 def _tag(word: str) -> str:
@@ -368,15 +368,20 @@ def _progress(i: int, n: int) -> str:
 
 
 def _output_columns(line: str) -> str:
-    """Every line has the same columns after the repo column: a 13-wide tag (blank when the line has none), TICKER (7),
-    status (10), then the text. A word tag (`[ done      ]`) is a status and moves into the status column; counter
-    lines and blank-tagged lines pass unchanged. Same rules as outputColumns of the ETF brands and repo_column of the hub."""
+    """Every line has the same columns after the repo column, printed without brackets (owner 2026-12-15): the progress
+    `n/N` (n right-aligned to 4, N left-aligned to 4, so the slash keeps its column; blank when the line has none) and two
+    spaces, TICKER (7), status (10), then the text. The 13-wide tags (`[    7/448  ]`, `[ done      ]`) lose their
+    brackets only here: a word tag is a status and moves into the status column, a line without a tag gets blank columns.
+    Same rules as outputColumns of the ETF brands (etf-std output-block.ts) and repo_column of the hub."""
     tag = re.match(r"\[[^\]]*\]", line)
     if tag and len(tag.group(0)) == 13:
-        if re.fullmatch(r"\[ *\d+/\d+ *\]", tag.group(0)) or re.fullmatch(r"\[ +\]", tag.group(0)):
-            return line
-        return "[" + " " * 11 + "] " + " " * 7 + tag.group(0)[1:-1].strip().ljust(10) + re.sub(r"^ ", "", line[13:])
-    return "[" + " " * 11 + "] " + " " * 17 + line
+        inner = tag.group(0)[1:-1].strip()
+        rest = re.sub(r"^ ", "", line[13:])
+        count = re.fullmatch(r"(\d+)/(\d+)", inner)
+        if count:
+            return f"{count.group(1).rjust(4)}/{count.group(2).ljust(4)}  {rest}"
+        return " " * 11 + (" " * 7 + inner.ljust(10) if inner else "") + rest
+    return " " * 28 + line
 
 
 def _log(msg: str) -> None:
