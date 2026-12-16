@@ -21,19 +21,19 @@ function py(body: string[]): string {
 }
 
 const sp = (n: number) => ' '.repeat(n);
-const C = `fundamentals${sp(4)}`;
+const C = `fundamentals${sp(3)}`;
 
-test('ticker lines: repo column 14 and two spaces, n/N with n right-aligned to 4 and N left-aligned to 4, ticker 7, status 10, no brackets', () => {
+test('ticker lines: repo column 14 and one space, n/N with n right-aligned to 4 and N left-aligned to 4, ticker 7, status 10, no brackets', () => {
   expect(py([
     'fd._item(7, 448, "META", "ok", "META.json (722409 B) SIC 7370")',
     'fd._item(8, 448, "GOOG", "fetch", "refresh CIK0001652044 (writes=7/500)")',
     'fd._item(3053, 7118, "HBNB", "no-facts", "404")',
     'fd._item(1, 2, "XYZ", "error")',
   ])).toBe([
-    `${C}   7/448   META   ok        META.json (722409 B) SIC 7370`,
-    `${C}   8/448   GOOG   fetch     refresh CIK0001652044 (writes=7/500)`,
-    `${C}3053/7118  HBNB   no-facts  404`,
-    `${C}   1/2     XYZ    error`,
+    `${C}   7/448  META   ok        META.json (722409 B) SIC 7370`,
+    `${C}   8/448  GOOG   fetch     refresh CIK0001652044 (writes=7/500)`,
+    `${C}3053/7118 HBNB   no-facts  404`,
+    `${C}   1/2    XYZ    error`,
     '',
   ].join('\n'));
 });
@@ -43,9 +43,9 @@ test('word tags move to the status column under blank progress; every line of a 
     'fd._note("done", "fetched=1 failed=0")',
     'fd._note("abort", "SEC 403\\n  hint line\\n")',
   ])).toBe([
-    `${C}${sp(18)}done      fetched=1 failed=0`,
-    `${C}${sp(18)}abort     SEC 403`,
-    `${C}${sp(28)}  hint line`,
+    `${C}${sp(17)}done      fetched=1 failed=0`,
+    `${C}${sp(17)}abort     SEC 403`,
+    `${C}${sp(27)}  hint line`,
     'fundamentals',
     '',
   ].join('\n'));
@@ -56,12 +56,12 @@ test('_output_columns: brackets go, counter keeps its slash column, word tags be
     'for s in ["[   25/51   ] TROW   updated   cap", "[ 3053/7118 ] X", "[           ]        x", "[ done      ] 10 funds", "hello", "[main 1a2b3c4] msg"]:',
     '    print(fd._output_columns(s))',
   ])).toBe([
-    '  25/51    TROW   updated   cap',
-    '3053/7118  X',
-    `${sp(18)}x`,
-    `${sp(18)}done      10 funds`,
-    `${sp(28)}hello`,
-    `${sp(28)}[main 1a2b3c4] msg`,
+    '  25/51   TROW   updated   cap',
+    '3053/7118 X',
+    `${sp(17)}x`,
+    `${sp(17)}done      10 funds`,
+    `${sp(27)}hello`,
+    `${sp(27)}[main 1a2b3c4] msg`,
     '',
   ].join('\n'));
 });
