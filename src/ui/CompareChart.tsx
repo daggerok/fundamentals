@@ -140,7 +140,7 @@ function Plot({ shown, width: W, height: H, big = false }: { shown: Shown; width
   return (
     <div className="relative">
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria} className="block max-w-full touch-pan-y select-none"
-        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
+        data-tip="chart" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
         {yLabels.map((tick) => (
           <g key={tick.v}>
             {tick.v !== 0 && <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />}
