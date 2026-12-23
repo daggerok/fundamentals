@@ -191,7 +191,7 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
       {/* a vertical swipe over the chart scrolls the page on a phone (touch-pan-y, accounts); a sideways finger moves
           the crosshair, and when the browser takes the swipe for the page it cancels the pointer */}
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={name} className="block max-w-full touch-pan-y select-none"
-        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
+        data-tip="chart" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
         {yLabels.map((tick) => (
           <g key={tick.v}>
             {tick.v !== 0 && (
