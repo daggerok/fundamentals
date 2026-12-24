@@ -176,7 +176,7 @@ export function metricAbout(key: string): string | undefined {
     equity: t('What belongs to the shareholders: total assets minus total liabilities, at the balance sheet date'),
     debtToEquity: t('Total debt divided by equity: how much the company borrowed for each dollar the owners put in'),
     currentRatio: t('Current assets divided by current liabilities: whether the cash due within a year covers the bills due within a year'),
-    sharesOut: t('The number of shares held by investors at the date of the report, as the company states it'),
+    sharesOut: t('The number of shares held by investors at the date of the report; a count filed in thousands or millions is brought to units'),
     revenuePerShare: t('Revenue divided by shares outstanding: the sales that fall on one share'),
     fcfPerShare: t('Free cash flow divided by shares outstanding: the free cash that falls on one share'),
   };

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
+import { CON, DEBT_PARTS, REVENUE_TOTALS, debtAt, depreciationAloneTags, extractExtras, extractParts, extractRows, perShareCounts } from './concepts';
 import {
   type DataMode,
   detectPrimaryCurrency,
@@ -291,16 +291,59 @@ describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART
   const cases: Array<[string, DataMode, string, string, number]> = [
     ['JNJ', 'Y', 'rnd', '2025-12-28', 14665000000], // acquired in-process R&D 109
     ['MCD', 'Y', 'depreciation', '2025-12-31', 2199000000], // a part 457
-    ['WFC', 'Y', 'depreciation', '2025-12-31', 1700000000], // with the accretion of securities 7,713 (ACCRETION_NOT_DEPRECIATION)
+    ['WFC', 'Y', 'depreciation', '2025-12-31', 1700000000], // with the accretion of securities 7,713 (NOT_DEPRECIATION)
     ['SPGI', 'Q', 'depreciation', '2025-12-31', 297000000], // the small Depreciation of the year is not dropped
+    ['AMGN', 'Q', 'depreciation', '2026-06-30', 1112000000], // DepreciationAndAmortization 222 for the quarter
+    ['AMGN', 'Q', 'depreciation', '2026-09-30', 1122000000], // 3,350 - 2,228, not 233
+    ['ETN', 'Q', 'depreciation', '2026-09-30', 464000000], // Depreciation 140
+    ['PAY', 'Q', 'depreciation', '2026-09-30', 9600000], // 0.3
+    ['CPRT', 'Q', 'depreciation', '2026-01-31', 55400000], // the quarter is tagged 8.6
+    ['RMBS', 'Q', 'depreciation', '2025-06-30', 10200000], // the newer 10-Q proves the 3.0 of the older one a part
+    ['CNS', 'Q', 'depreciation', '2021-12-31', 900000], // its total restated from 12.0 to 4.3, so 3.2 is no part
+    ['BLK', 'Y', 'depreciation', '2022-12-31', 418000000],
+    ['BLK', 'Y', 'depreciation', '2023-12-31', 427000000],
+    ['BLK', 'Y', 'depreciation', '2024-12-31', 529000000], // property and equipment 270
+    ['LPX', 'Y', 'depreciation', '2017-12-31', 123000000], // 3.2 tagged alone in the first 10-K
+    ['MSCI', 'Y', 'depreciation', '2025-12-31', 192900000], // 23.4 under two tags + amortization 169.5
+    ['CME', 'Y', 'depreciation', '2019-12-31', 473300000], // DepreciationAndAmortization 158.6 is depreciation alone
+    ['EME', 'Y', 'depreciation', '2017-12-31', 88500000], // 39.9 + 48.6
+    ['GE', 'Y', 'depreciation', '2025-12-31', 1220000000], // 863 + 357
+    ['GE', 'Q', 'depreciation', '2018-06-30', 1942000000],
+    ['SPGI', 'Q', 'depreciation', '2015-06-30', 32000000], // 43 - 22 = 21 is Depreciation 22 rounded, + 11
+    ['CAT', 'Q', 'costOfRevenue', '2008-09-30', 9704000000], // the six months are tagged -18,645
+    ['F', 'Q', 'depreciation', '2026-09-30', 1989000000], // stays: tagged as the full D&A
   ];
   for (const [ticker, mode, metric, periodKey, val] of cases) {
     test(`${ticker} ${metric} ${periodKey} (${mode}) is ${val / 1e6}M`, () => {
       const company = rows(ticker, mode);
       if (!company) return;
-      expect(at(company[metric], periodKey)?.val).toBe(val);
+      const got = at(company[metric], periodKey)?.val;
+      expect(Math.abs(got - val)).toBeLessThan(100000); // the values above are in tenths of a million
     });
   }
+
+  test('quarters that hold only depreciation are empty: GILD, MRK 2026; WFC tags none of its own', () => {
+    for (const ticker of ['GILD', 'MRK', 'WFC']) {
+      const company = rows(ticker, 'Q');
+      if (!company) continue;
+      const quarters = company.depreciation.filter((row) => !row._periodKey.endsWith('|FY') && row.end > '2026-01-01');
+      expect(quarters.map((row) => row._periodKey)).toEqual([]);
+    }
+  });
+
+  test('depreciationAloneTags: CME and MSCI, not the full tags of F, META or IESC', () => {
+    const cases: Array<[string, string[]]> = [
+      ['CME', ['DepreciationAndAmortization']],
+      ['MSCI', ['DepreciationDepletionAndAmortization', 'DepreciationAndAmortization']],
+      ['F', []],
+      ['META', []],
+      ['IESC', []],
+    ];
+    for (const [ticker, tags] of cases) {
+      const facts = load(ticker);
+      if (facts) expect(depreciationAloneTags(facts)).toEqual(tags);
+    }
+  });
 });
 
 /** Total debt, equity ratios and per-share counts of one company, as proc() in app/process.ts computes them. */
@@ -414,13 +457,14 @@ describe('negative equity makes ROE and Debt/Equity not meaningful (F11)', () =>
 });
 
 describe('share counts that do not match net income / EPS are not used for per-share values (F4)', () => {
-  test('MCD FY2021-FY2025: 716.4 shares typed for millions, Revenue/Share was 37.5 million', () => {
+  test('MCD FY2021-FY2025: 716.4 shares typed for millions are read in units, Revenue/Share was 37.5 million', () => {
     const mcd = balance('MCD');
     if (!mcd) return;
-    for (const year of [2021, 2022, 2023, 2024, 2025]) {
-      expect(mcd.shares(`${year}-12-31`)).toEqual({ count: null, issue: 'scale' });
-    }
-    expect(mcd.revenuePerShare('2025-12-31')).toBeNull();
+    const millions = [751.8, 741.3, 732.3, 721.9, 716.4];
+    millions.forEach((count, i) => expect(mcd.shares(`${2021 + i}-12-31`)?.count).toBeCloseTo(count * 1e6, 0));
+    const perShare = mcd.revenuePerShare('2025-12-31');
+    expect(perShare).toBeGreaterThan(30);
+    expect(perShare).toBeLessThan(45);
   });
 
   test('HEI FY2020: one class of two is replaced by the diluted weighted count, 32.97 -> 13.02', () => {
@@ -430,14 +474,29 @@ describe('share counts that do not match net income / EPS are not used for per-s
     expect(hei.revenuePerShare('2020-10-31')).toBeCloseTo(13.02, 2);
   });
 
-  test('EVER, COP and PAGS: counts in thousands or 1000 times too large are not used', () => {
+  test('EVER, COP, PAGS, ASM and OR: counts in thousands or 1000 times too large are read in units', () => {
     const ever = balance('EVER');
     const cop = balance('COP');
     const pags = balance('PAGS');
     if (!ever || !cop || !pags) return;
-    expect(ever.shares('2022-12-31')).toEqual({ count: null, issue: 'scale' });
-    expect(cop.shares('2019-12-31')).toEqual({ count: null, issue: 'scale' });
-    expect(pags.shares('2021-12-31')).toEqual({ count: null, issue: 'scale' });
+    const millions = (count: number | null | undefined) => Math.round((count ?? 0) / 1e5) / 10;
+    expect(millions(ever.shares('2022-12-31')?.count)).toBe(31.6);
+    expect(millions(cop.shares('2019-12-31')?.count)).toBe(1123.5);
+    expect(millions(pags.shares('2021-12-31')?.count)).toBe(330.3);
+    const asm = balance('ASM');
+    const or = balance('OR');
+    if (!asm || !or) return;
+    const expected: Record<number, number> = { 2019: 70, 2020: 83.2, 2021: 100.2, 2023: 121.3, 2024: 134.6 };
+    for (const [year, count] of Object.entries(expected)) expect(millions(asm.shares(`${year}-12-31`)?.count)).toBe(count);
+    expect(millions(or.shares('2017-12-31')?.count)).toBe(127.9); // no EPS check, read from both neighbours
+  });
+
+  test('OPXS FY2014: 0.3 million after the reverse split of 2015 stays next to the EPS of before', () => {
+    const years = rows('OPXS');
+    const quarters = rows('OPXS', 'Q');
+    if (!years || !quarters) return;
+    expect(at(years.sharesOut, '2014-09-28').val).toBeLessThan(400000);
+    for (const key of ['2014-09-28', '2014-09-28|FY']) expect(at(quarters.sharesOut, key).val).toBeLessThan(400000);
   });
 
   test('SIRI: FY2022 count on the old basis is not used, FY2023 tags 0, FY2024 is fine', () => {
@@ -466,10 +525,10 @@ describe('share counts that do not match net income / EPS are not used for per-s
     });
   }
 
-  test('AAPL 2014 Q2: a period-end count in thousands is replaced by the diluted weighted count', () => {
+  test('AAPL 2014 Q2: a period-end count in thousands is read in units', () => {
     const aapl = balance('AAPL', 'Q');
     if (!aapl) return;
-    expect(aapl.shares('2014-03-29')).toEqual({ count: 24626796000, concept: 'WeightedAverageNumberOfDilutedSharesOutstanding' });
+    expect(aapl.shares('2014-03-29')).toEqual({ count: 24128860000, concept: 'CommonStockSharesOutstanding' });
     const annual = balance('AAPL');
     if (!annual) return;
     for (const row of annual.company.sharesOut) expect(annual.shares(row._periodKey)?.count).toBe(row.val);

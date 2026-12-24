@@ -559,7 +559,7 @@ export const RU: Record<string, string> = {
   'What belongs to the shareholders: total assets minus total liabilities, at the balance sheet date': 'То, что принадлежит акционерам: активы минус обязательства, на дату баланса',
   'Total debt divided by equity: how much the company borrowed for each dollar the owners put in': 'Весь долг, делённый на капитал: сколько компания заняла на каждый доллар владельцев',
   'Current assets divided by current liabilities: whether the cash due within a year covers the bills due within a year': 'Оборотные активы, делённые на краткосрочные обязательства: хватает ли ожидаемых за год денег на платежи этого года',
-  'The number of shares held by investors at the date of the report, as the company states it': 'Число акций у инвесторов на дату отчёта, как его указывает компания',
+  'The number of shares held by investors at the date of the report; a count filed in thousands or millions is brought to units': 'Число акций у инвесторов на дату отчёта; число, поданное в тысячах или миллионах, приведено к штукам',
   'Revenue divided by shares outstanding: the sales that fall on one share': 'Выручка, делённая на акции в обращении: сколько продаж приходится на одну акцию',
   'Free cash flow divided by shares outstanding: the free cash that falls on one share': 'Свободный денежный поток, делённый на акции в обращении: сколько свободных денег приходится на одну акцию',
   '{name} in the Guide': '{name} в Гайде',

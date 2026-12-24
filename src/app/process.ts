@@ -113,7 +113,7 @@ export function proc(facts: any, mode: Mode, preferUsd: boolean, ticker?: string
   const shareCounts = perShareCounts(ex, extractParts(facts, CON.sharesOut, mode, preference));
   const allE = Object.values(ex).flat() as any[];
   // the core metric rows (F15) join after the columns are known: a period tagged only there adds no column
-  Object.assign(ex, extractExtras(facts, mode, preference));
+  Object.assign(ex, extractExtras(facts, mode, preference, ex));
   // the rows of the bank, insurer and REIT statements join the same way (F17)
   Object.assign(ex, extractIndustry(facts, mode, preference));
   // banks, brokers and insurers: the industrial ratios are n/m where they are shown (Compare, F17)

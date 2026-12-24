@@ -2,6 +2,7 @@
 // scripts/fundamentals-data.py KEEP_CONCEPTS keeps exactly these concepts and PART_CON in the
 // static cache (src/concepts-parity.test.ts checks it).
 import {
+  ALIAS_MIN_PERIODS,
   type CurrencyPreference,
   type DataMode,
   type ExtractedFact,
@@ -10,6 +11,7 @@ import {
   fillGaps,
   impliedShares,
   isQuarterLong,
+  normalizeFacts,
   type PerShareCount,
   perShareCount,
   provenAliases,
@@ -17,6 +19,8 @@ import {
   sharesAgree,
   totalDebt,
   withAmortization,
+  withoutDepreciationOnly,
+  withShareScale,
   withBankRevenue,
   withGrossProfitFallback,
   withParentNetIncome,
@@ -384,10 +388,60 @@ const CAPEX_FALLBACK = ['PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireO
 export const COST_PART_BELOW = 0.5;
 
 /**
- * Filers whose DepreciationAmortizationAndAccretionNet is not their D&A: the cash flow line of WFC also holds the
- * amortization and accretion of its securities and loans, 7,713 for FY2025 next to DepreciationAndAmortization 1,700.
+ * D&A tags a filer uses for another line, not read for it. WFC: its cash flow line also holds the amortization and
+ * accretion of securities and loans, 7,713 for FY2025 next to DepreciationAndAmortization 1,700, and its 10-Qs tag no
+ * other one, so its quarters stay empty. BLK: DepreciationAndAmortization is property and equipment only, 270 for
+ * FY2024 next to the 529 of the cash flow statement, and just over COST_PART_BELOW.
  */
-export const ACCRETION_NOT_DEPRECIATION = new Set(['WFC']);
+export const NOT_DEPRECIATION: Record<string, string[]> = {
+  WFC: ['DepreciationAmortizationAndAccretionNet'],
+  BLK: ['DepreciationAndAmortization'],
+};
+
+/** The D&A tags that may hold the amortization too, unlike Depreciation. */
+const FULL_DEPRECIATION = CON.depreciation.slice(0, CON.depreciation.indexOf('Depreciation'));
+/** Two facts within this share are the same amount rounded differently. */
+const SAME_AMOUNT = 0.01;
+/** Fewer period ends with two different values than this share of the equal ones are slips of the filer (MSCI 2 of 51). */
+const SLIPS_MAX = 0.1;
+
+/**
+ * The FULL_DEPRECIATION tags this company uses for depreciation alone, next to an amortization tagged apart: the tag
+ * repeats Depreciation in at least ALIAS_MIN_PERIODS period ends and next to never holds another value than it in one filing. CME
+ * tags 158.6 for 2019 as DepreciationAndAmortization, its quarters under both names, the amortization 314.7 apart.
+ */
+export function depreciationAloneTags(facts: any): string[] {
+  const taxonomy = normalizeFacts(facts)?.['us-gaap'];
+  const rowsOf = (concept: string): any[] =>
+    Object.entries(taxonomy?.[concept]?.units || {}).flatMap(([unit, rows]) => (rows as any[]).map((row) => ({ ...row, unit })));
+  if (!PART_CON.amortization.some((concept) => rowsOf(concept).length)) return [];
+  const slot = (row: any) => `${row.unit}|${row.start}|${row.end}`;
+  const plain = new Map<string, any[]>();
+  for (const row of rowsOf('Depreciation')) plain.set(slot(row), [...(plain.get(slot(row)) || []), row]);
+  return FULL_DEPRECIATION.filter((concept) => {
+    const same = new Set<string>();
+    const other = new Set<string>();
+    for (const row of rowsOf(concept)) {
+      const known = plain.get(slot(row)) || [];
+      const differs = (item: any) => item.accn === row.accn && Math.abs(item.val - row.val) > Math.abs(row.val) * SAME_AMOUNT;
+      if (known.some(differs)) other.add(row.end);
+      if (row.val && known.some((item) => item.val === row.val)) same.add(row.end);
+    }
+    return same.size >= ALIAS_MIN_PERIODS && other.size < same.size * SLIPS_MAX;
+  });
+}
+
+/** The facts with the rows of `alone` (depreciationAloneTags) under Depreciation, so the newest filing of either wins. */
+function asDepreciation(facts: any, alone: string[]): any {
+  const normalized = normalizeFacts(facts);
+  const taxonomy = { ...normalized['us-gaap'] };
+  const units: Record<string, any[]> = { ...taxonomy.Depreciation?.units };
+  for (const concept of alone) {
+    for (const [unit, rows] of Object.entries(taxonomy[concept].units)) units[unit] = [...(units[unit] || []), ...(rows as any[])];
+    delete taxonomy[concept];
+  }
+  return { ...normalized, 'us-gaap': { ...taxonomy, Depreciation: { ...taxonomy.Depreciation, units } } };
+}
 
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
@@ -395,8 +449,7 @@ export function metricOptions(key: string, ticker?: string | null): ExtractOptio
   // JNJ tags its acquired in-process R&D 109 next to the 14,665 of FY2025, MCD a part of its D&A 457 next to 2,199
   if (key === 'costOfRevenue' || key === 'rnd') return { partBelow: COST_PART_BELOW };
   if (key === 'depreciation') {
-    const accretion = ACCRETION_NOT_DEPRECIATION.has(String(ticker || '').toUpperCase());
-    return { partBelow: COST_PART_BELOW, notTotal: accretion ? ['DepreciationAmortizationAndAccretionNet'] : undefined };
+    return { partBelow: COST_PART_BELOW, derivedByConcept: true, exclude: NOT_DEPRECIATION[String(ticker || '').toUpperCase()] };
   }
   if (key !== 'revenue') return {};
   return {
@@ -483,8 +536,8 @@ export function withQ4Eps(eps: ExtractedFact[], netIncome: ExtractedFact[], weig
  * Every dashboard row of one company. Rules on top of the concept order, each a no-op when its
  * part is not tagged: net income attributable to the parent from ProfitLoss minus minority
  * interest, bank revenue from net interest and noninterest income, D&A from depreciation plus
- * amortization, gross profit as revenue minus cost, and in Q mode the Q4 EPS (withQ4Eps), and the gaps of every row
- * filled from listed and proven aliases (withAliases), after the bank revenue and before the gross profit fallback.
+ * amortization, gross profit as revenue minus cost, in Q mode the Q4 EPS (withQ4Eps), the share counts in units
+ * (withShareScale), and the gaps of every row filled from listed and proven aliases (withAliases), after the bank revenue and before the gross profit fallback.
  */
 export function extractRows(
   facts: any,
@@ -503,20 +556,49 @@ export function extractRows(
   }
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
   for (const key of Object.keys(CON)) rows[key] = withAliases(facts, key, rows[key], mode, preference, ticker);
-  rows.depreciation = withAmortization(rows.depreciation, part('amortization'));
+  const alone = depreciationAloneTags(facts);
+  const depreciationFacts = alone.length ? asDepreciation(facts, alone) : facts;
+  if (alone.length) {
+    const read = extractMetric(depreciationFacts, CON.depreciation, mode, preference, metricOptions('depreciation', ticker));
+    rows.depreciation = withAliases(depreciationFacts, 'depreciation', read, mode, preference, ticker);
+  }
+  const plain = extractMetric(depreciationFacts, ['Depreciation'], mode, preference);
+  rows.depreciation = withAmortization(rows.depreciation, part('amortization'), plain);
+  if (mode === 'Q') rows.depreciation = withoutDepreciationOnly(rows.depreciation, plain);
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
   if (mode === 'Q') {
     for (const key of ['epsDiluted', 'epsBasic'] as const) {
       rows[key] = withQ4Eps(rows[key], rows.netIncome, extractMetric(facts, Q4_EPS_SHARES[key], mode, preference));
     }
   }
+  rows.sharesOut = shareCountsInUnits(facts, rows.sharesOut, CON.sharesOut, rows, mode, preference);
   return rows;
 }
 
-/** The EXTRA_CON rows of one company (see there). */
-export function extractExtras(facts: any, mode: DataMode, preference: CurrencyPreference): Record<string, ExtractedFact[]> {
+/** withShareScale with the net income and EPS of `company` (extractRows) and the counts of `concepts`. */
+function shareCountsInUnits(
+  facts: any,
+  counts: ExtractedFact[],
+  concepts: string[],
+  company: Record<string, ExtractedFact[]>,
+  mode: DataMode,
+  preference: CurrencyPreference,
+): ExtractedFact[] {
+  let parts: ExtractedFact[] | undefined; // read only when a count is broken
+  const all = () => (parts ??= Object.values(extractParts(facts, concepts, mode, preference)).flat());
+  return withShareScale(counts, shareChecks(company), (periodKey) => all().filter((row) => row._periodKey === periodKey));
+}
+
+/** The EXTRA_CON rows of one company (see there); `company`: its extractRows, to check the diluted share count against. */
+export function extractExtras(
+  facts: any,
+  mode: DataMode,
+  preference: CurrencyPreference,
+  company: Record<string, ExtractedFact[]> = {},
+): Record<string, ExtractedFact[]> {
   const rows: Record<string, ExtractedFact[]> = {};
   for (const [key, concepts] of Object.entries(EXTRA_CON)) rows[key] = extractMetric(facts, concepts, mode, preference, EXTRA_OPTIONS[key]);
+  rows.dilutedShares = shareCountsInUnits(facts, rows.dilutedShares, EXTRA_CON.dilutedShares, company, mode, preference);
   return rows;
 }
 
@@ -550,6 +632,25 @@ export function debtAt(
   });
 }
 
+const byKey = (list: ExtractedFact[] | undefined) => new Map((list || []).map((row) => [row._periodKey, row]));
+
+/** Net income over diluted and basic EPS of each period, what a share count is checked against. */
+function shareChecks(rows: Record<string, ExtractedFact[]>): (periodKey: string) => ShareCheck[] {
+  const netIncome = byKey(rows.netIncome);
+  const diluted = byKey(rows.epsDiluted);
+  const basic = byKey(rows.epsBasic);
+  return (periodKey) => {
+    const ni = netIncome.get(periodKey);
+    return [diluted.get(periodKey), basic.get(periodKey)]
+      .filter((eps) => ni && eps && eps._currency === ni._currency)
+      .map((eps) => {
+        const check = impliedShares(ni!.val, eps!.val);
+        return check && { ...check, filed: eps!.filed };
+      })
+      .filter((check): check is ShareCheck & { filed: string } => check !== null);
+  };
+}
+
 /**
  * The share count each period's per-share values divide by (perShareCount): the shown
  * Shares Outstanding when net income / EPS agrees with it, another tagged count of the period
@@ -559,20 +660,10 @@ export function perShareCounts(
   rows: Record<string, ExtractedFact[]>,
   shareParts: Record<string, ExtractedFact[]>,
 ): Map<string, PerShareCount> {
-  const byKey = (list: ExtractedFact[] | undefined) => new Map((list || []).map((row) => [row._periodKey, row]));
-  const netIncome = byKey(rows.netIncome);
-  const diluted = byKey(rows.epsDiluted);
-  const basic = byKey(rows.epsBasic);
   const parts = CON.sharesOut.map((concept) => byKey(shareParts[concept]));
   const shares = [...(rows.sharesOut || [])].sort((a, b) => a._periodKey.localeCompare(b._periodKey));
 
-  const checksOf = (periodKey: string): ShareCheck[] => {
-    const ni = netIncome.get(periodKey);
-    return [diluted.get(periodKey), basic.get(periodKey)]
-      .filter((eps) => ni && eps && eps._currency === ni._currency)
-      .map((eps) => impliedShares(ni!.val, eps!.val))
-      .filter((check): check is ShareCheck => check !== null);
-  };
+  const checksOf = shareChecks(rows);
   const consistent = (row: ExtractedFact | undefined) =>
     row && typeof row.val === 'number' && sharesAgree(row.val, checksOf(row._periodKey)) ? row.val : undefined;
 

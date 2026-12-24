@@ -144,8 +144,8 @@ describe('n/m and empty cells', () => {
     expect(company('BKNG', 'Q')('roe', '2023 FY')).toEqual({ value: null, nm: 'negativeEquity' });
   });
 
-  test.skipIf(!cached('MRK'))('MRK FY2011: a share count tagged in thousands gives no dilution of 99,166,567%', () => {
-    expect(company('MRK', 'Y')('dilution', '2011')).toEqual({ value: null, nm: 'shareScale' });
+  test.skipIf(!cached('MRK'))('MRK FY2011: the count of FY2010 tagged in millions is read in units, no dilution of 99,166,567%', () => {
+    expect(value(company('MRK', 'Y')('dilution', '2011'))).toBeCloseTo(-0.83, 2);
   });
 
   test.skipIf(!cached('IDR'))('IDR (a miner with a negative NoninterestIncome in a few 10-Qs) is no bank', () => {
