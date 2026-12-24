@@ -533,16 +533,6 @@ function deriveQuarters(
   return derived;
 }
 
-/**
- * Q4 of an additive amount from one company's rows of one concept and unit: the fiscal year minus the
- * nine months to date with the same start, both as first filed, so the two totals are of one vintage
- * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q). The one
- * exception is a business sold in Q4, which the first 10-K already leaves out of the year (recastNineMonths).
- * extractMetric ranks it after a Q4 the annual filing reports itself. Per-share values and share
- * counts are not additive and get no Q4 here (withQ4Eps in concepts.ts). Checked on the whole cache against
- * the Q4 facts 10-Ks report themselves: 4,963 of 5,191 agree within 0.5% (first-filed both; newest-filed
- * agree less often); the rest are recast years (AAPL FY2009) or a mistagged reported Q4 (AMZN 2012)
- */
 /** A total restated by less than this share is a rounding or a small reclassification, not another set of businesses. */
 const RECAST_MIN = 0.01;
 /** A year restated by more than this share in a later 10-K: the nine months of the next 10-Q may already follow that one. */
@@ -586,6 +576,16 @@ function recastNineMonths(year: any, nine: any, rows: any[]): any | null {
   return later && Math.abs(later.val) * SCALE_ERROR > Math.abs(nine.val) ? later : null;
 }
 
+/**
+ * Q4 of an additive amount from one company's rows of one concept and unit: the fiscal year minus the
+ * nine months to date with the same start, both as first filed, so the two totals are of one vintage
+ * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q). The one
+ * exception is a business sold in Q4, which the first 10-K already leaves out of the year (recastNineMonths).
+ * extractMetric ranks it after a Q4 the annual filing reports itself. Per-share values and share
+ * counts are not additive and get no Q4 here (withQ4Eps in concepts.ts). Checked on the whole cache against
+ * the Q4 facts 10-Ks report themselves: 4,963 of 5,191 agree within 0.5% (first-filed both; newest-filed
+ * agree less often); the rest are recast years (AAPL FY2009) or a mistagged reported Q4 (AMZN 2012)
+ */
 export function deriveQ4(rows: any[], unit: string): any[] {
   if (unit.includes('/') || !currencyFromUnit(unit)) return [];
   const firstFiled = new Map<string, any>();
@@ -872,23 +872,43 @@ export function extractMetric(
   return Array.from(byPeriod.values());
 }
 
+/** Nine months of another line than the quarters shown next to it: under half or over twice their sum (KEY D&A 68 against 1,336). */
+const OTHER_LINE_RATIO = 2;
+
 /**
  * The one concept a derived Q4 may read, per Q4 key: the concept the year column shows, else the concept the last of the
- * nine months shows, so Q4 is of the same line as the year or as the quarters next to it. `entries` are sorted best first.
+ * nine months shows, so Q4 is of the same line as the year or as the quarters next to it, else the first concept in the
+ * order of the row whose nine months are of the size of the three quarters shown. `entries` are sorted best first.
  * GOLD FY2025: Revenues 10,979 - 8,467 = 2,512, not 177 - 36 = 141 of a contract tag that came a year later. PM 2021 and
- * 2022: net revenue, not the one with excise taxes. KEY 2024: the year and the quarters read two D&A tags with no Q4 of
- * their own, a third one gave 5 next to quarters of 430: no Q4 is better than one of another line.
+ * 2022: net revenue, not the one with excise taxes. F 2022: the year and the quarters read NetIncomeLoss, only ProfitLoss
+ * has both totals and gives the Q4. KEY 2024: the year and the quarters read two D&A tags with no Q4 of their own, a
+ * third one gave 5 next to quarters of 430: no Q4 is better than one of another line.
  */
 function derivedQ4Concepts(entries: Array<{ row: any; info: PeriodInfo; candidate: UnitCandidate; q4?: boolean }>): Map<string, string> {
-  const shown = new Map<string, string>();
-  const derivable = new Map<string, Array<{ concept: string; nineEnd: string }>>();
+  const shown = new Map<string, { concept: string; row: any }>();
+  const derivable = new Map<string, Array<{ concept: string; nine: any }>>();
   for (const { row, info, candidate, q4 } of entries) {
-    if (q4) derivable.set(info.key, [...(derivable.get(info.key) || []), { concept: candidate.concept, nineEnd: row._derivedFrom.minus.end }]);
-    else if (!shown.has(info.key)) shown.set(info.key, candidate.concept);
+    if (q4) {
+      const { start, end, accn } = row._derivedFrom.minus;
+      const nine = candidate.rows.find((item) => item.start === start && item.end === end && item.accn === accn);
+      derivable.set(info.key, [...(derivable.get(info.key) || []), { concept: candidate.concept, nine }]);
+    } else if (!shown.has(info.key)) shown.set(info.key, { concept: candidate.concept, row });
   }
+  const sameSize = (nine: any) => {
+    const quarters = [...shown.values()].filter(
+      ({ row }) => row.start >= nine.start && row.end <= nine.end && within(durationDays(row), QUARTER_DAYS),
+    );
+    if (quarters.length !== 3) return true;
+    const sum = Math.abs(quarters.reduce((total, { row }) => total + row.val, 0));
+    const val = Math.abs(nine.val);
+    return val * OTHER_LINE_RATIO >= sum && val <= sum * OTHER_LINE_RATIO;
+  };
   const chosen = new Map<string, string>();
   derivable.forEach((list, key) => {
-    const own = list.find(({ concept }) => concept === shown.get(`${key}|FY`)) || list.find(({ concept, nineEnd }) => concept === shown.get(nineEnd));
+    const own =
+      list.find(({ concept }) => concept === shown.get(`${key}|FY`)?.concept) ||
+      list.find(({ concept, nine }) => concept === shown.get(nine.end)?.concept) ||
+      list.find(({ nine }) => sameSize(nine));
     if (own) chosen.set(key, own.concept);
   });
   return chosen;
