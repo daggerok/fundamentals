@@ -2,7 +2,8 @@
 // One metric of a section drawn as a line (UI review U21 to U23), rebuilt on the accounts LineChart: drawn at the real
 // width of its box (one width observer per grid, ui/ChartGrid.tsx), a crosshair and a tip with the period and the value
 // under the pointer or a finger, `role="img"` with a name that says the periods and the latest value, and the latest
-// value with its change against a year before in the head (app/chart-head.ts). fundamentals' own on top: the points
+// value with its change against a year before in the head (app/chart-head.ts). Level lines mark the newest, lowest and
+// highest values, each said exactly on the value axis (ui/ValueMarks.tsx). fundamentals' own on top: the points
 // sit by their period on a time axis, so missing years stay a gap (JPM share buybacks), the value axis runs from zero
 // on 1, 2, 5 steps and a series that changes sign gets a zero line with the area filled toward it (app/chart-scale.ts)
 // adapted from accounts src/viewer/ui/LineChart.tsx, pattern charts (no morph between periods; the axis and the period
@@ -27,9 +28,11 @@ import type { MetricSource, Point } from '../app/process';
 import type { VerdictResult } from '../app/verdict';
 import type { Rule } from '../app/verdict-rules';
 import type { LineColor } from '../app/verdict-look';
+import { valueMarks } from '../app/value-marks';
 import { BigRoom } from './BigRoom';
 import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { compact, formatValue, rowUnit } from './format';
+import { placeMarks, ValueMarkLabels, ValueMarkLines } from './ValueMarks';
 import { VerdictMark } from './VerdictMark';
 import { basisNote } from './verdict-explain';
 import { verdictReason, verdictWord } from './verdict-words';
@@ -154,7 +157,8 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
   const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
   const yLabels = sc.ticks.map((v) => ({ v, text: compact(v, unit, currency, top) }));
   const labelW = Math.max(...valid.map((d) => String(d.label).length)) * CHAR_W;
-  const PAD = { t: 10, r: Math.ceil(labelW / 2) + 2, b: 24, l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length)) * CHAR_W) + 8 };
+  const marks = valueMarks([valid.map((d) => d.value)], (v) => compact(v, unit, currency));
+  const PAD = { t: 10, r: Math.ceil(labelW / 2) + 2, b: 24, l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length), ...marks.map((k) => k.text.length)) * CHAR_W) + 8 };
   const cw = W - PAD.l - PAD.r;
   const ch = H - PAD.t - PAD.b;
   // by period, not by index: a gap of years stays a gap
@@ -163,6 +167,7 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
   const ys = valid.map((d) => yp(d.value));
   // the area is filled toward zero, so a loss lies under the zero line instead of looking like a smaller profit
   const y0 = yp(0);
+  const { placed, covers } = placeMarks(marks, yp, PAD.t, PAD.t + ch);
   // a break where the company did not report a period: one line and one area per run, a lone point is only its dot
   const runs = lineRuns(valid.map((d) => d.periodKey)).map(([from, to]) => {
     const px = xs.slice(from, to + 1);
@@ -197,9 +202,11 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
             {tick.v !== 0 && (
               <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />
             )}
-            <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>
-              {tick.text}
-            </text>
+            {!covers(yp(tick.v)) && (
+              <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>
+                {tick.text}
+              </text>
+            )}
           </g>
         ))}
         {joined.map((r) => ttm
@@ -207,6 +214,8 @@ function Plot({ line, width: W, height: H }: { line: Line; width: number; height
           : <polygon key={`a-${r.from}`} points={r.area} style={{ fill: color.fill }} />)}
         {/* zero: the floor of an all-positive chart, a line across the middle when the values change sign */}
         <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} data-zero={sc.zero ? 'inside' : 'floor'} />
+        <ValueMarkLines marks={placed} x1={PAD.l} x2={W - PAD.r} colors={[color]} />
+        <ValueMarkLabels marks={placed} x={PAD.l - 6} size={FS} colors={[color]} />
         {joined.map((r) => ttm ? (
           <path key={`l-${r.from}`} d={r.curve} fill="none" style={{ stroke: color.line }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" data-ttm-line data-run={r.from} />
         ) : (

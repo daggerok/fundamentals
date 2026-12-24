@@ -3,7 +3,8 @@
 // (app/compare.ts compareColor), over the periods all of them have. The head names the metric and, as the legend, each
 // company with its latest value; a crosshair under the pointer or a finger shows the period and every company's value.
 // The axis, the period labels and the hover rules are the section charts' own (app/chart-scale.ts, ui/MetricChart.tsx):
-// zero always on the axis on 1, 2, 5 steps, labels counted back from the newest. The points sit evenly by period (the
+// zero always on the axis on 1, 2, 5 steps, labels counted back from the newest, each company's newest value and the
+// chart's lowest and highest marked on the axis (ui/ValueMarks.tsx). The points sit evenly by period (the
 // companies' fiscal calendars differ, the label is what they share). A missing value breaks the line
 // ⤢ at the far right of the name's line opens this one chart big in the full screen window (ui/Zoom.tsx, owner 2026-12-03:
 // "we must have it for each individual chart but not for the card"): its name as the title, the legend next to ✕, the
@@ -13,10 +14,12 @@ import { useRef, useState } from 'react';
 import { chartScale, nearestIndex, xLabelIndexes } from '../app/chart-scale';
 import { tileHeight, tipBeside } from '../app/chart-size';
 import { t } from '../app/i18n';
+import { valueMarks } from '../app/value-marks';
 import { BigRoom } from './BigRoom';
 import { ColumnHelp, metricAsk } from './ColumnHelp';
 import { compact, DASH, indexed } from './format';
 import { BOX, CHAR_W, FS, NAME } from './MetricChart';
+import { placeMarks, ValueMarkLabels, ValueMarkLines } from './ValueMarks';
 import { Zoom } from './Zoom';
 import { ZoomButton } from './ZoomButton';
 
@@ -119,12 +122,15 @@ function Plot({ shown, width: W, height: H, big = false }: { shown: Shown; width
   const top = Math.max(Math.abs(sc.min), Math.abs(sc.max));
   const yLabels = sc.ticks.map((v) => ({ v, text: compact(v, unit, currency, top) }));
   const labelW = Math.max(...labels.map((l) => l.length)) * CHAR_W;
-  const PAD = { t: 10, r: Math.ceil(labelW / 2) + 2, b: 24, l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length)) * CHAR_W) + 8 };
+  const marks = valueMarks(lines.map((l) => l.values), (v, i) => valueText(v, i === null ? { ...lines[0]!, currency } : lines[i]!, shown));
+  const colors = lines.map((l) => ({ line: l.color, ink: l.color }));
+  const PAD = { t: 10, r: Math.ceil(labelW / 2) + 2, b: 24, l: Math.ceil(Math.max(...yLabels.map((l) => l.text.length), ...marks.map((k) => k.text.length)) * CHAR_W) + 8 };
   const cw = W - PAD.l - PAD.r;
   const ch = H - PAD.t - PAD.b;
   const xs = labels.map((_, i) => PAD.l + (labels.length > 1 ? (i / (labels.length - 1)) * cw : cw / 2));
   const yp = (v: number) => PAD.t + ch - ((v - sc.min) / (sc.max - sc.min)) * ch;
   const y0 = yp(0);
+  const { placed, covers } = placeMarks(marks, yp, PAD.t, PAD.t + ch);
   const xLabels = xLabelIndexes(xs, labelW);
   const aria = t('{name}, {from} to {to}: {companies}', {
     name,
@@ -144,10 +150,12 @@ function Plot({ shown, width: W, height: H, big = false }: { shown: Shown; width
         {yLabels.map((tick) => (
           <g key={tick.v}>
             {tick.v !== 0 && <line x1={PAD.l} y1={yp(tick.v)} x2={W - PAD.r} y2={yp(tick.v)} stroke="currentColor" strokeOpacity="0.15" strokeDasharray="4 4" />}
-            <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>{tick.text}</text>
+            {!covers(yp(tick.v)) && <text x={PAD.l - 6} y={yp(tick.v) + 4} textAnchor="end" fill="currentColor" fillOpacity="0.6" fontSize={FS} data-tick>{tick.text}</text>}
           </g>
         ))}
         <line x1={PAD.l} y1={y0} x2={W - PAD.r} y2={y0} stroke="currentColor" strokeOpacity={sc.zero ? 0.6 : 0.3} />
+        <ValueMarkLines marks={placed} x1={PAD.l} x2={W - PAD.r} colors={colors} />
+        <ValueMarkLabels marks={placed} x={PAD.l - 6} size={FS} colors={colors} />
         {lines.map((l) => (
           <g key={l.sym} data-compare-line={l.sym}>
             {segments(l.values, (i) => xs[i]!, yp).map((pts, k) => (
