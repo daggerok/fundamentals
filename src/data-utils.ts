@@ -262,7 +262,7 @@ export function isQuarterLong(row: any): boolean {
 }
 
 /** One SEC filing: rows without an accession number (hand-made fixtures) group by form and filed date. */
-function filingId(row: any): string {
+export function filingId(row: any): string {
   return String(row?.accn || `${row?.form}|${row?.filed}`);
 }
 

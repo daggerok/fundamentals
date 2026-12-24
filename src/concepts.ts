@@ -27,6 +27,7 @@ import {
   withParentNetIncome,
   withSignConsensus,
 } from './data-utils';
+import { withOneRevenueLine } from './revenue-lines';
 
 export const CON: Record<string, string[]> = {
   revenue: [
@@ -547,8 +548,9 @@ export function extractRows(
   ticker?: string | null,
 ): Record<string, ExtractedFact[]> {
   const rows: Record<string, ExtractedFact[]> = {};
+  const revenueFacts = withOneRevenueLine(facts);
   for (const [key, concepts] of Object.entries(CON)) {
-    rows[key] = extractMetric(facts, concepts, mode, preference, metricOptions(key, ticker));
+    rows[key] = extractMetric(key === 'revenue' ? revenueFacts : facts, concepts, mode, preference, metricOptions(key, ticker));
   }
   const part = (key: string) => extractMetric(facts, PART_CON[key], mode, preference);
   const withheld = (key: string) => (mode === 'Q' ? new Set(PART_CON[key].flatMap((concept) => [...withheldQ4(facts, concept)])) : undefined);
@@ -557,7 +559,9 @@ export function extractRows(
     rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), minority, withheld('noncontrollingNetIncome'));
   }
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
-  for (const key of Object.keys(CON)) rows[key] = withAliases(facts, key, rows[key], mode, preference, ticker);
+  for (const key of Object.keys(CON)) rows[key] = withAliases(key === 'revenue' ? revenueFacts : facts, key, rows[key], mode, preference, ticker);
+  // the source of a cell names what its filing tags (withOneRevenueLine)
+  rows.revenue = rows.revenue.map((row) => (row._taggedAs ? { ...row, _concept: row._taggedAs } : row));
   const alone = depreciationAloneTags(facts);
   const depreciationFacts = alone.length ? asDepreciation(facts, alone) : facts;
   if (alone.length) {
