@@ -252,6 +252,56 @@ describe('cache: Q4 columns that held one metric or a wrong number before', () =
   });
 });
 
+describe('deriveQ4: a business sold in Q4 (recastNineMonths)', () => {
+  const row = (form: string, filed: string, start: string, end: string, val: number) => ({ form, filed, accn: `${form}-${filed}`, start, end, val });
+  // the year before, as first filed and as the 10-K of the year restates it without the sold business
+  const prior = [row('10-Q', '2024-11-01', '2024-01-01', '2024-09-30', 750), row('10-K', '2025-02-20', '2024-01-01', '2024-12-31', 1000), row('10-K', '2026-02-20', '2024-01-01', '2024-12-31', 800)];
+  const original = [row('10-Q', '2025-11-01', '2025-01-01', '2025-09-30', 780), row('10-K', '2026-02-20', '2025-01-01', '2025-12-31', 850)];
+  const recast = row('10-Q', '2026-11-01', '2025-01-01', '2025-09-30', 630);
+  const q4 = (rows: object[]) => deriveQ4(rows, 'USD').find((item) => item.end === '2025-12-31')?.val;
+
+  test('the nine months of the next 10-Q are used: 850 - 630, not 850 - 780', () => {
+    expect(q4([...prior, ...original, recast])).toBe(220);
+  });
+
+  test('without a restated year before, or before the next 10-Q, the first filed totals stay', () => {
+    expect(q4([...prior.slice(0, 2), ...original, recast])).toBe(70);
+    expect(q4([...prior, ...original])).toBe(70);
+  });
+
+  test('the original 10-Q restates the year before by the same share: it already is without the business', () => {
+    expect(q4([...prior, row('10-Q', '2025-11-01', '2024-01-01', '2024-09-30', 600), ...original, recast])).toBe(70);
+  });
+
+  test('a year restated again by a later 10-K, or a scale error, is not used', () => {
+    expect(q4([...prior, ...original, recast, row('10-K', '2027-02-20', '2025-01-01', '2025-12-31', 700)])).toBe(70);
+    expect(q4([...prior, ...original, { ...recast, val: 0.63 }])).toBe(70);
+  });
+});
+
+describe('cache: Q4 of one set of businesses and one tag', () => {
+  const cases: Array<[string, string, string, number | undefined]> = [
+    ['OXY', 'revenue', '2025-12-31', 5112], // 21,593 - 16,481 without OxyChem, not 1,752
+    ['GE', 'revenue', '2023-12-31', 9456], // the next 10-K restates the year again: its nine months are of another set
+    ['HL', 'revenue', '2025-12-31', 448], // restated only in 2026, after the 10-K
+    ['SPGI', 'revenue', '2025-12-31', 3916],
+    ['GOLD', 'revenue', '2025-06-30', 2512], // Revenues, not the contract tag (141)
+    ['PM', 'revenue', '2021-12-31', 8104], // 31,405 - 23,301 net of excise taxes
+    ['PM', 'revenue', '2022-12-31', 8152], // 31,762 - 23,610
+    ['KEY', 'depreciation', '2024-12-31', undefined], // was 5 of a third tag next to quarters of 430
+    ['KEY', 'depreciation', '2025-12-31', undefined],
+    ['F', 'netIncome', '2022-12-31', 1289], // only ProfitLoss has both totals
+  ];
+  for (const [ticker, metric, key, millions] of cases) {
+    test(`${ticker} ${metric} ${key}: ${millions ?? 'empty'}`, () => {
+      const q = table(ticker);
+      if (!q) return;
+      const val = q.at(metric, key)?.val;
+      expect(val === undefined ? undefined : Math.round(val / 1e6)).toBe(millions);
+    });
+  }
+});
+
 describe('cache: Y mode is untouched', () => {
   test('no Q4 and no derived year minus nine months in Y mode (AAPL, MSFT, JPM)', () => {
     for (const ticker of ['AAPL', 'MSFT', 'JPM']) {
