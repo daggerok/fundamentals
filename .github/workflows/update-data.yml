@@ -72,6 +72,8 @@ jobs:
       SKIP_FRESH_HOURS: "0"
       # UNIVERSE_SIZE: "0"   # 0 = all company_tickers; set e.g. 500 to limit
       # TICKERS: "AAPL MSFT" # optional explicit list
+      # the list of data/All.txt plus every company already published, so no published file goes stale
+      INCLUDE_PUBLISHED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

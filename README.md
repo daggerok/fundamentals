@@ -191,7 +191,7 @@ bun run build
 ## Что нужно знать разработчику
 
 - Данные: режим CACHE читает `data/fundamentals/{TICKER}.json` рядом с приложением (по умолчанию на Pages), режим LIVE берёт companyfacts SEC через прокси (по умолчанию на localhost)
-- Кэш: `scripts/fundamentals-data.py` (переменные `TICKERS`, `MAX_FETCHES`, `SKIP_FRESH_HOURS`, `SEC_USER_AGENT`); любой 403 от SEC останавливает запуск без коммита; `bun run data:fetch -- -l 3` берёт не больше 3 компаний (то же, что `MAX_FETCHES=3`), `-h` печатает справку
+- Кэш: `scripts/fundamentals-data.py` (переменные `TICKERS`, `MAX_FETCHES`, `SKIP_FRESH_HOURS`, `SEC_USER_AGENT`); ежедневный запуск берёт `data/All.txt` и все уже опубликованные компании (`INCLUDE_PUBLISHED=1`); файл, ставший меньше на 10% с лишним, не перезаписывается (`MIN_SIZE_RATIO=0` перезаписывает намеренно); запуск без коммита падает, если не получилось больше 10% компаний; любой 403 от SEC останавливает запуск без коммита; `bun run data:fetch -- -l 3` берёт не больше 3 компаний (то же, что `MAX_FETCHES=3`), `-h` печатает справку
 - Обновление: workflow Update SEC data по рабочим дням в 22:37 по Нью-Йорку и вручную; коммит называется `chore(data): update data`, Pages публикуется заново только если данные изменились
 - Оценка: правила в `src/app/verdict-rules.ts`, `verdict.ts` и `scorecard.ts`; это качество бизнеса по отчётам, не цена акции и не совет
 - Прокси: `scripts/fundamentals-local-proxy.ts` слушает 127.0.0.1 (8011 для www.sec.gov, 8012 для data.sec.gov) и ставит нужный User-Agent; `scripts/fundamentals-cloudflare-proxy.js` для Pages вставляется в панель Cloudflare вручную, адрес вводится в Настройки -> Данные
