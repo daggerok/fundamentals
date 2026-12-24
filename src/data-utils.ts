@@ -270,8 +270,129 @@ function withoutPartQuarters(entries: Entry[], keys: string[], share: number): E
  */
 export function normalizeFacts(raw: any): any {
   if (!raw) return null;
-  if (raw.facts && typeof raw.facts === 'object') return raw.facts;
-  return raw;
+  return withOneEndPerPeriod(raw.facts && typeof raw.facts === 'object' ? raw.facts : raw);
+}
+
+/** Two ends this close are one period dated in two ways: the next period end is a quarter away. */
+const SAME_END_DAYS = 2;
+
+const oneEndCache = new WeakMap<object, any>();
+
+/**
+ * The facts with one end date per period. A later filing can date the same period a day or two apart: DPZ closed fiscal
+ * 2022 on 2023-01-01, its 10-K for 2024 says 2022-12-31, which made two columns of one year and left the growth of 2023
+ * empty; EXEL moved every period from calendar to 52/53-week dates in its 10-K for 2017. The date with more rows stays
+ * (the later one when equal), so it can differ from the date of a single filing by a day or two.
+ *
+ * Starts follow, because deriveQuarters and q4Rows match them exactly: the day after a replaced end, and the start of
+ * the same period when the filings differ on it too (DPZ: 2022-01-01 and 2022-01-03). The rows given are not changed;
+ * without such a pair the same object comes back.
+ */
+function withOneEndPerPeriod(facts: any): any {
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return facts;
+  const cached = oneEndCache.get(facts);
+  if (cached) return cached;
+  const ends = replacedEnds(facts);
+  const result = ends.size ? withDates(facts, ends, replacedStarts(facts, ends)) : facts;
+  oneEndCache.set(facts, result);
+  oneEndCache.set(result, result);
+  return result;
+}
+
+/** Call `visit` for each row; `structure` limits it to the concepts that define periods (isStructureConcept). */
+function eachRow(facts: any, structure: boolean, visit: (row: any) => void): void {
+  for (const taxonomy of Object.values(facts) as any[]) {
+    if (!taxonomy || typeof taxonomy !== 'object') continue;
+    for (const [concept, fact] of Object.entries(taxonomy) as Array<[string, any]>) {
+      if (structure && !isStructureConcept(concept)) continue;
+      for (const rows of Object.values(fact?.units || {})) {
+        if (Array.isArray(rows)) for (const row of rows) if (row?.end) visit(row);
+      }
+    }
+  }
+}
+
+/** Which of the reported lengths a duration has: a quarter, half a year, nine months or a year. */
+function lengthOf(row: any): number {
+  const days = durationDays(row);
+  return [QUARTER_DAYS, HALF_YEAR_DAYS, NINE_MONTH_DAYS, ANNUAL_DAYS].findIndex((range) => within(days, range));
+}
+
+/** Of two dates for one thing: the one with more rows, the later one when equal. */
+const preferred = (a: string, b: string, count: (date: string) => number) =>
+  count(a) === count(b) ? (a > b ? a : b) : count(a) > count(b) ? a : b;
+
+/** Replaced end -> the end that stays: at most SAME_END_DAYS apart, and both close a period of the same length. */
+function replacedEnds(facts: any): Map<string, string> {
+  const seen = new Map<string, { rows: number; lengths: Set<number> }>();
+  eachRow(facts, true, (row) => {
+    const end = String(row.end);
+    if (!seen.has(end)) seen.set(end, { rows: 0, lengths: new Set() });
+    const entry = seen.get(end)!;
+    entry.rows++;
+    const length = lengthOf(row);
+    if (length >= 0) entry.lengths.add(length);
+  });
+  const replaced = new Map<string, string>();
+  const closing = [...seen.keys()].filter((end) => seen.get(end)!.lengths.size).sort();
+  let kept = closing[0];
+  for (const end of closing.slice(1)) {
+    const shared = [...seen.get(end)!.lengths].some((length) => seen.get(kept)!.lengths.has(length));
+    if (!shared || daysBetween(kept, end) > SAME_END_DAYS) {
+      kept = end;
+      continue;
+    }
+    const stays = preferred(kept, end, (date) => seen.get(date)!.rows);
+    const goes = stays === end ? kept : end;
+    for (const [from, to] of replaced) if (to === goes) replaced.set(from, stays);
+    replaced.set(goes, stays);
+    kept = stays;
+  }
+  return replaced;
+}
+
+/** Replaced start -> the start that stays, for the ends of replacedEnds. */
+function replacedStarts(facts: any, ends: Map<string, string>): Map<string, string> {
+  const next = new Map([...ends].map(([from, to]) => [addDays(from, 1), addDays(to, 1)]));
+  const merged = new Set(ends.values());
+  const periods = new Map<string, Map<string, number>>();
+  eachRow(facts, true, (row) => {
+    const end = ends.get(row.end) ?? row.end;
+    const length = lengthOf(row);
+    if (length < 0 || !merged.has(end)) return;
+    const key = `${end}|${length}`;
+    if (!periods.has(key)) periods.set(key, new Map());
+    const start = next.get(row.start) ?? row.start;
+    periods.get(key)!.set(start, (periods.get(key)!.get(start) || 0) + 1);
+  });
+  const replaced = new Map(next);
+  for (const starts of periods.values()) {
+    const stays = [...starts.keys()].reduce((a, b) => preferred(a, b, (date) => starts.get(date)!));
+    for (const start of starts.keys()) {
+      if (start === stays || Math.abs(daysBetween(start, stays)) > SAME_END_DAYS) continue;
+      for (const [from, to] of replaced) if (to === start) replaced.set(from, stays);
+      replaced.set(start, stays);
+    }
+  }
+  return replaced;
+}
+
+/** A copy of the facts with the dates replaced; whatever has no such date is shared with the original. */
+function withDates(facts: any, ends: Map<string, string>, starts: Map<string, string>): any {
+  const mapValues = (object: any, change: (value: any) => any) =>
+    object && typeof object === 'object' && !Array.isArray(object)
+      ? Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]))
+      : object;
+  const dated = (row: any) => {
+    const end = ends.get(row?.end) ?? row?.end;
+    const start = starts.get(row?.start) ?? row?.start;
+    return end === row?.end && start === row?.start ? row : { ...row, end, ...(start ? { start } : {}) };
+  };
+  return mapValues(facts, (taxonomy) =>
+    mapValues(taxonomy, (fact) =>
+      fact?.units ? { ...fact, units: mapValues(fact.units, (rows) => (Array.isArray(rows) ? rows.map(dated) : rows)) } : fact,
+    ),
+  );
 }
 
 function taxonomyEntries(facts: any): Array<[string, any]> {
