@@ -377,16 +377,27 @@ export const DEBT_CURRENT_BY_TICKER: Record<string, string> = {
 const CAPEX_FALLBACK = ['PaymentsToAcquireProductiveAssets', 'PaymentsToAcquireOtherPropertyPlantAndEquipment'];
 
 /**
- * A cost of revenue alias below this share of another alias of the same filing and period is a sub-line, not the total
+ * A cost of revenue, R&D or D&A alias below this share of another alias of the same filing and period is a sub-line, not the total
  * (ExtractOptions.partBelow): CAT tags CostOfGoodsAndServicesSold 33 next to CostOfRevenue 40,199 for FY2024, BE 21
  * next to 1,069, HEI and XYZ the same way. Half, like the revenue rule (TOTAL_FIRST_MIN_SHARE).
  */
 export const COST_PART_BELOW = 0.5;
 
+/**
+ * Filers whose DepreciationAmortizationAndAccretionNet is not their D&A: the cash flow line of WFC also holds the
+ * amortization and accretion of its securities and loans, 7,713 for FY2025 next to DepreciationAndAmortization 1,700.
+ */
+export const ACCRETION_NOT_DEPRECIATION = new Set(['WFC']);
+
 /** How extractMetric chooses between the concepts of one row. */
 export function metricOptions(key: string, ticker?: string | null): ExtractOptions {
   if (key === 'capex') return { absolute: true, fallbackOnly: CAPEX_FALLBACK };
-  if (key === 'costOfRevenue') return { partBelow: COST_PART_BELOW };
+  // JNJ tags its acquired in-process R&D 109 next to the 14,665 of FY2025, MCD a part of its D&A 457 next to 2,199
+  if (key === 'costOfRevenue' || key === 'rnd') return { partBelow: COST_PART_BELOW };
+  if (key === 'depreciation') {
+    const accretion = ACCRETION_NOT_DEPRECIATION.has(String(ticker || '').toUpperCase());
+    return { partBelow: COST_PART_BELOW, notTotal: accretion ? ['DepreciationAmortizationAndAccretionNet'] : undefined };
+  }
   if (key !== 'revenue') return {};
   return {
     maxOf: REVENUE_TOTALS,
