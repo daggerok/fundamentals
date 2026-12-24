@@ -121,6 +121,11 @@ REQUEST_SLEEP = float(os.environ.get("REQUEST_SLEEP", os.environ.get("REQUEST_SL
 SKIP_FRESH_HOURS = float(os.environ.get("SKIP_FRESH_HOURS", "24"))
 UNIVERSE_SIZE = int(os.environ.get("UNIVERSE_SIZE", "0"))  # 0 = entire company_tickers map
 MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
+# A cut down SEC answer passes MIN_FACTS_BYTES: over the whole history no refetched file shrank by even 1%.
+# MIN_SIZE_RATIO: keep the cached file when the new one is smaller than this share of it (0 writes it, for a
+# deliberate trim). MAX_FAILED_SHARE: fail the run when more than this share of the requested companies failed
+MIN_SIZE_RATIO = float(os.environ.get("MIN_SIZE_RATIO", "0.9"))
+MAX_FAILED_SHARE = float(os.environ.get("MAX_FAILED_SHARE", "0.1"))
 # Concepts the dashboard reads (src/concepts.ts `CON`, `PART_CON`, `FILL_CON` and `REVENUE_FILL_BY_TICKER`) plus the alias
 # candidates (alias_candidates): everything else is dropped from the static files.
 # Keep in sync: src/concepts-parity.test.ts fails when the two lists differ.
@@ -517,6 +522,12 @@ def file_mtime(path: Path) -> float:
         return 0.0
 
 
+def with_published(queue: list[str]) -> list[str]:
+    """queue plus every published company it does not name (BRK.B and BRK-B are one company)."""
+    named = {s.replace(".", "-") for s in queue}
+    return queue + sorted(s for s in cached_symbols() if s.replace(".", "-") not in named)
+
+
 def build_work_queue(tmap: dict[str, dict]) -> tuple[list[str], int, int, int]:
     """
     Coverage-first queue (options-desk style):
@@ -638,6 +649,12 @@ def write_ticker_cache(symbol: str, meta: dict, raw: dict, industry: dict | None
     # Write only on a real change: a refetch of unchanged SEC data keeps the file (and its `updated`),
     # so a daily refresh commits only the tickers that got new filings.
     if path.exists():
+        size, old_size = len(text.encode("utf-8")), path.stat().st_size
+        if size < old_size * MIN_SIZE_RATIO:
+            raise ValueError(
+                f"payload shrank from {old_size} B to {size} B (< MIN_SIZE_RATIO={MIN_SIZE_RATIO}); "
+                "kept the cached file"
+            )
         try:
             old = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -747,11 +764,15 @@ def main() -> int:
         queue = override
         n_missing = n_stale = n_fresh = 0
         _note("queue", f"{len(queue)} from TICKERS env (explicit; ignores coverage queue)")
+        if os.environ.get("INCLUDE_PUBLISHED") == "1":
+            queue = with_published(queue)
+            _note("queue", f"{len(queue) - len(override)} published companies added")
     else:
         queue, n_missing, n_stale, n_fresh = build_work_queue(tmap)
 
     names: dict[str, str] = {}
-    fetched = skipped = failed = with_sic = 0
+    # errors: a request or a write that should have worked; `failed` also counts symbols SEC never had (ETFs)
+    fetched = skipped = failed = errors = with_sic = 0
     aborted = False
 
     for i, sym in enumerate(queue, start=1):
@@ -805,6 +826,7 @@ def main() -> int:
         except FileNotFoundError:
             _item(i, len(queue), sym, "no-facts", "404")
             failed += 1
+            errors += 1 if path.exists() else 0
         except SecForbidden as e:
             _item(i, len(queue), sym, "abort", str(e))
             failed += 1
@@ -813,6 +835,7 @@ def main() -> int:
         except Exception as e:
             _item(i, len(queue), sym, "error", str(e))
             failed += 1
+            errors += 1
 
     # Keep names for fresh-skipped files too
     for s in cached_symbols():
@@ -844,6 +867,9 @@ def main() -> int:
         return 1
     if fetched == 0 and failed:
         _note("failed", "nothing fetched")
+        return 1
+    if errors > MAX_FAILED_SHARE * (fetched + errors):
+        _note("failed", f"{errors} of {fetched + errors} companies failed; exit 1 so the workflow commits nothing")
         return 1
     return 0
 
