@@ -1082,3 +1082,56 @@ describe('sign consensus of one fact across filings', () => {
     expect(withSignConsensus([{ ...row(-523), _derived: true }], units([523, 523, -523]))[0].val).toBe(-523);
   });
 });
+
+describe('a later filing that tags a quarter with the amount of another one', () => {
+  const row = (start: string, end: string, val: number, filed: string, form = '10-Q') => ({ start, end, val, form, filed, accn: `a-${filed}`, fy: 2022, fp: 'Q3' });
+  const quarters = (rows: object[]) => byKey(extractMetric(usGaap('NetIncomeLoss', rows), ['NetIncomeLoss'], 'Q'));
+  // LPX NetIncomeLoss, $M
+  const lpx = [
+    row('2022-01-01', '2022-06-30', 868, '2022-08-09'),
+    row('2022-07-01', '2022-09-30', 226, '2022-11-03'),
+    row('2022-01-01', '2022-09-30', 1094, '2022-11-03'),
+    row('2023-01-01', '2023-03-31', 21, '2023-05-03'),
+    row('2022-07-01', '2022-09-30', 226, '2023-11-01'),
+  ];
+
+  test('LPX 2022 Q3 keeps 226, not the 21 of 2023 Q1 in the 10-Q of May 2024', () => {
+    const wrong = [row('2022-07-01', '2022-09-30', 21, '2024-05-08'), row('2023-01-01', '2023-03-31', 21, '2024-05-08')];
+    expect(quarters([...lpx, ...wrong])).toMatchObject({ '2022-09-30': 226, '2023-03-31': 21 });
+  });
+
+  test('the amount of the same quarter a year later in another filing is dropped too', () => {
+    const next = row('2023-07-01', '2023-09-30', 118, '2023-11-01');
+    expect(quarters([...lpx, next, row('2022-07-01', '2022-09-30', 118, '2025-02-20', '10-K')])['2022-09-30']).toBe(226);
+  });
+
+  test('a real restatement stays: the amount is of no other quarter', () => {
+    expect(quarters([...lpx, row('2022-07-01', '2022-09-30', 200, '2024-05-08')])['2022-09-30']).toBe(200);
+  });
+
+  test('a real restatement that equals another quarter by chance stays: the totals follow it', () => {
+    const restated = [
+      row('2022-07-01', '2022-09-30', 21, '2024-05-08'),
+      row('2023-01-01', '2023-03-31', 21, '2024-05-08'),
+      row('2022-01-01', '2022-09-30', 889, '2024-05-08'),
+    ];
+    expect(quarters([...lpx, ...restated])['2022-09-30']).toBe(21);
+  });
+
+  test('AWI 2015 Q2: a filing that restates the half year too keeps its quarter, equal to the next year or not', () => {
+    const awi = [
+      row('2015-01-01', '2015-03-31', 129.5, '2015-04-30'),
+      row('2015-01-01', '2015-06-30', 287.4, '2015-07-30'),
+      row('2015-04-01', '2015-06-30', 157.9, '2015-07-30'),
+      row('2015-01-01', '2015-06-30', 180.6, '2016-07-29'),
+      row('2015-04-01', '2015-06-30', 91.5, '2016-07-29'),
+      row('2016-04-01', '2016-06-30', 91.5, '2016-07-29'),
+    ];
+    expect(quarters(awi)['2015-06-30']).toBe(91.5);
+  });
+
+  test('without year-to-date totals nothing proves the first amount, so the newest filing wins', () => {
+    const wrong = [row('2022-07-01', '2022-09-30', 21, '2024-05-08'), row('2023-01-01', '2023-03-31', 21, '2024-05-08')];
+    expect(quarters([...lpx.filter((r) => r.start !== '2022-01-01'), ...wrong])['2022-09-30']).toBe(21);
+  });
+});

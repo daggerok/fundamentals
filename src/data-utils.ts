@@ -88,6 +88,90 @@ const OTHER_TAG_SPREAD = 0.05;
 /** A `totalFirst` value below this share of the filing's largest alias is not the total. */
 const TOTAL_FIRST_MIN_SHARE = 0.5;
 
+/** A quarter restated by less than this share is a rounding, not the amount of another quarter. */
+const OTHER_QUARTER_MIN = 0.05;
+/** A year-to-date difference proves a quarter when it is this close: totals are rounded to thousands or millions. */
+const YTD_MATCH = 0.005;
+/** The same quarter a year apart: 52 or 53 weeks between the ends, give or take the days of a month end. */
+const YEAR_APART_DAYS = { min: 354, max: 375 };
+
+/**
+ * Rows without the quarters a later filing gives the amount of another quarter: the 10-Q LPX filed on 2024-05-08 tags
+ * its NetIncomeLoss of 2022 Q3 with 21M, the amount of 2023 Q1, two filings before it have 226M. The newest filing wins
+ * a period, so the wrong amount was shown. A row goes only when all three signs are there:
+ * - its amount is the one of another quarter in the same filing, or of the same quarter a year away in any filing
+ *   (T: the 10-K of 2020 tags the quarters of 2017 with the amounts of 2018)
+ * - the year-to-date totals around the quarter give the first filed amount and never the new one (1,094 - 868 = 226)
+ * - the filing does not restate the total to date that ends with the quarter: AWI sold its flooring business, its 10-Q of
+ *   2016 gives 91.5 for both second quarters, and 180.6 instead of 287.4 for the first half, a real restatement
+ * The first sign alone is not enough: small round amounts repeat by chance, and GE restated its Depreciation of 2015 Q1
+ * for real, there the totals follow the new amount.
+ */
+function withoutOtherQuarters(rows: any[], unit: string): any[] {
+  if (unit.includes('/') || !currencyFromUnit(unit)) return rows;
+  const amounts = rows.filter((row) => typeof row.val === 'number' && row.start && row.end);
+  const quarters = new Map<string, any[]>();
+  for (const row of amounts) if (isQuarterLong(row)) quarters.set(row.end, [...(quarters.get(row.end) || []), row]);
+
+  const wrong = new Set<any>();
+  for (const [end, reports] of quarters) {
+    const first = reports.reduce((best, row) => (String(row.filed || '') < String(best.filed || '') ? row : best));
+    const later = reports.filter(
+      (row) => row.val !== 0 && String(row.filed || '') > String(first.filed || '') && Math.abs(change(first, row)) >= OTHER_QUARTER_MIN,
+    );
+    if (!later.length) continue;
+    const proven = quarterFromTotals(first, amounts);
+    const agrees = (val: number) => proven.some((amount) => Math.abs(amount - val) <= Math.abs(val) * YTD_MATCH);
+    if (!agrees(first.val)) continue;
+    for (const row of later) {
+      const ofOtherQuarter = [...quarters].some(
+        ([otherEnd, others]) =>
+          otherEnd !== end &&
+          others.some(
+            (other) =>
+              other.val === row.val &&
+              (filingId(other) === filingId(row) || within(Math.abs(daysBetween(end, otherEnd)), YEAR_APART_DAYS)),
+          ),
+      );
+      if (ofOtherQuarter && !agrees(row.val) && !restatesTotal(row, amounts)) wrong.add(row);
+    }
+  }
+  return wrong.size ? rows.filter((row) => !wrong.has(row)) : rows;
+}
+
+/** The filing of `quarter` gives a longer total to the same end another amount than an earlier filing did. */
+function restatesTotal(quarter: any, rows: any[]): boolean {
+  const totals = rows.filter((row) => row.end === quarter.end && !isQuarterLong(row));
+  return totals.some(
+    (total) =>
+      filingId(total) === filingId(quarter) &&
+      totals.some(
+        (earlier) =>
+          earlier.start === total.start &&
+          String(earlier.filed || '') < String(total.filed || '') &&
+          Math.abs(earlier.val - total.val) > Math.abs(earlier.val) * YTD_MATCH,
+      ),
+  );
+}
+
+/** Every amount the year-to-date totals of any filing give for `quarter`: nine months less the half year, or the half year less its other quarter. */
+function quarterFromTotals(quarter: any, rows: any[]): number[] {
+  const found: number[] = [];
+  const less = (total: any, part: any) => found.push(total.val - part.val);
+  for (const total of rows) {
+    const days = durationDays(total)!;
+    if (days <= QUARTER_DAYS.max || days > NINE_MONTH_DAYS.max) continue;
+    if (total.end === quarter.end) {
+      for (const part of rows) {
+        if (part.start === total.start && durationDays(part)! >= QUARTER_DAYS.min && within(daysBetween(part.end, total.end), QUARTER_DAYS)) less(total, part);
+      }
+    } else if (total.start === quarter.start && days <= HALF_YEAR_DAYS.max) {
+      for (const part of rows) if (part.end === total.end && isQuarterLong(part)) less(total, part);
+    }
+  }
+  return found;
+}
+
 /** The same period of the same filing in the same unit. */
 const filingSlot = (unit: string, row: any) => `${unit}|${filingId(row)}|${row.start || ''}|${row.end}`;
 
@@ -853,7 +937,7 @@ export function extractMetric(
           .filter((row) => rowIsSupported(row, mode))
           .map((row) => (options.absolute && typeof row.val === 'number' && row.val < 0 ? { ...row, val: -row.val } : row));
         if (supportedRows.length) {
-          candidates.push({ taxonomy: taxonomyName, concept, unit, rows: supportedRows });
+          candidates.push({ taxonomy: taxonomyName, concept, unit, rows: mode === 'Q' ? withoutOtherQuarters(supportedRows, unit) : supportedRows });
         }
       }
     }
