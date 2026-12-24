@@ -69,8 +69,12 @@ export type ExtractOptions = {
    * A value below this share of another concept of `keys` that the same filing tags for the same period and unit is a
    * part of that total, not the total, and is left out: CAT FY2024 CostOfGoodsAndServicesSold 33 next to CostOfRevenue
    * 40,199 in the same 10-K, BE 21 next to 1,069. Like `totalFirst` for revenue (TOTAL_FIRST_MIN_SHARE).
+   * Only a concept later in `keys` counts as that total: an earlier one wins the period anyway, and the part is still
+   * needed for the Q4 of its own quarters (SPGI: Depreciation 110 next to 1,179 of the year, the 10-Qs tag only Depreciation).
    */
   partBelow?: number;
+  /** Concepts of `keys` that `partBelow` never takes for the total, because they hold more than the row. */
+  notTotal?: string[];
 };
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
@@ -82,12 +86,13 @@ const TOTAL_FIRST_MIN_SHARE = 0.5;
 const filingSlot = (unit: string, row: any) => `${unit}|${filingId(row)}|${row.start || ''}|${row.end}`;
 
 /**
- * ExtractOptions.partBelow: drops each row whose value is below `share` of the largest positive value another concept of
- * the candidates tags for the same filing, period and unit. Candidates left with no rows are removed.
+ * ExtractOptions.partBelow: drops each row whose value is below `share` of the largest positive value a concept later in
+ * `keys` (and not in `notTotal`) tags for the same filing, period and unit. Candidates left with no rows are removed.
  */
-function dropParts(candidates: UnitCandidate[], share: number): void {
+function dropParts(candidates: UnitCandidate[], keys: string[], share: number, notTotal: string[] = []): void {
   const largest = new Map<string, Map<string, number>>();
   for (const { concept, unit, rows } of candidates) {
+    if (notTotal.includes(concept)) continue;
     for (const row of rows) {
       if (typeof row.val !== 'number' || row.val <= 0) continue;
       const slot = filingSlot(unit, row);
@@ -103,7 +108,7 @@ function dropParts(candidates: UnitCandidate[], share: number): void {
       if (!others) return true;
       let max = 0;
       others.forEach((val, other) => {
-        if (other !== concept && val > max) max = val;
+        if (keys.indexOf(other) > keys.indexOf(concept) && val > max) max = val;
       });
       return !(max > 0 && Number(row.val) < max * share);
     });
@@ -485,7 +490,9 @@ function deriveQuarters(
 ): Array<{ row: any; info: PeriodInfo }> {
   if (unit.includes('/') || !currencyFromUnit(unit)) return [];
   const byStart = new Map<string, Map<string, any[]>>();
+  const annualEnds = new Set<string>();
   for (const row of rows) {
+    if (isAnnualFiling(row) && within(durationDays(row), ANNUAL_DAYS)) annualEnds.add(row.end);
     if (!isQuarterlyFiling(row) || typeof row.val !== 'number') continue;
     const days = durationDays(row);
     if (days == null || days < QUARTER_DAYS.min) continue;
@@ -505,6 +512,10 @@ function deriveQuarters(
       const ytd = newest(ytdRows);
       const gap = (Date.parse(ytd.end) - Date.parse(previous.end)) / DAY_MS;
       if (durationDays(ytd)! <= QUARTER_DAYS.max || !within(gap, QUARTER_DAYS)) continue;
+      // A whole year in a 10-Q never replaces the year of the annual report, Q4 comes from that one (deriveQ4): FIX tags
+      // its 2026 first quarter with the whole of 2025 (Revenues 1,831 instead of 9,102), Q4 2025 was -4,624. A concept no
+      // 10-K tags for that year keeps the difference (CAT ProvisionForLoanLeaseAndOtherLosses 2012: 160 - 91 = 69)
+      if (durationDays(ytd)! > NINE_MONTH_DAYS.max && annualEnds.has(ytd.end)) continue;
       const fiscal = ytdRows.map((row) => ownFiscal(row, index, /^Q[1-4]$/)).find(Boolean);
       derived.push({
         row: {
@@ -688,7 +699,7 @@ export function extractMetric(
     }
   }
   if (!candidates.length) return [];
-  if (options.partBelow) dropParts(candidates, options.partBelow);
+  if (options.partBelow) dropParts(candidates, keys, options.partBelow, options.notTotal);
 
   const selectedUnit = selectUnit(candidates, preference);
   if (!selectedUnit) return [];

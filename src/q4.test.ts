@@ -54,6 +54,18 @@ describe('the Q4 column in Q mode', () => {
     expect(periodLabels(rows, 'Q').get('2026-09-26')).toBe('2026 Q4');
   });
 
+  test('a whole year in a newer 10-Q does not replace the year of the 10-K (FIX 2025)', () => {
+    const wrongYear = { ...YEAR, val: 143756, accn: 'q1-2027', form: '10-Q', fy: 2027, fp: 'Q1', filed: '2027-01-29' };
+    const rows = extractMetric(usGaap('Revenues', [NINE, YEAR, Q1, wrongYear]), ['Revenues'], 'Q');
+    expect(byKey(rows)).toEqual({ '2025-12-27': 143756, '2026-09-26': 114477, '2026-09-26|FY': 478834 });
+  });
+
+  test('a year only 10-Qs tag still gives its Q4 (CAT provision for credit losses 2012)', () => {
+    const yearInTenQ = { ...YEAR, accn: 'q1-2027', form: '10-Q', fy: 2027, fp: 'Q1', filed: '2027-01-29' };
+    const rows = extractMetric(usGaap('Revenues', [NINE, Q1, yearInTenQ]), ['Revenues'], 'Q');
+    expect(rows.find((row) => row._periodKey === '2026-09-26')?.val).toBe(114477);
+  });
+
   test('a Q4 the 10-K reports itself (its quarterly data) beats the difference', () => {
     const reported = { start: '2026-06-28', end: '2026-09-26', val: 114500, accn: 'k-2026', form: '10-K', fy: 2026, fp: 'FY', filed: '2026-10-30' };
     const rows = extractMetric(usGaap('Revenues', [NINE, YEAR, Q1, reported]), ['Revenues'], 'Q');
@@ -206,6 +218,20 @@ describe('cache: Q4 columns that held one metric or a wrong number before', () =
     if (!q) return;
     expect(q.at('costOfRevenue', '2025-12-31')?.val).toBe(1971352000);
     expect(q.at('grossProfit', '2025-12-31')?.val).toBe(674715000);
+  });
+
+  test('FIX 2025 Q4 revenue 2,646.1 and TTM 12,543.4 at 2026-09-30, not -4,624.3 and 5,273.0', () => {
+    const q = table('FIX');
+    if (!q) return;
+    expect(q.at('revenue', '2025-12-31')?.val).toBe(2646067000);
+    expect(q.ttm('revenue', '2026-09-30')).toBe(12543357000);
+  });
+
+  test('CAT 2012 to 2014 Q4 provision for credit losses 69, 6, 31: only its 10-Qs tag the year', () => {
+    const facts = load('CAT');
+    if (!facts) return;
+    const provision = byKey(extractMetric(facts, ['ProvisionForLoanLeaseAndOtherLosses'], 'Q'));
+    expect(['2012-12-31', '2013-12-31', '2014-12-31'].map((key) => provision[key])).toEqual([69e6, 6e6, 31e6]);
   });
 
   test('CHTR 2017 Q4 is the quarter its 10-K reports: revenue 10,602', () => {

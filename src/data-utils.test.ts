@@ -620,6 +620,31 @@ describe('a sub-line of the same filing is not the total (partBelow, cost of rev
     const alone = { 'us-gaap': { CostOfGoodsAndServicesSold: apart['us-gaap'].CostOfGoodsAndServicesSold } };
     expect(extractMetric(alone, keys, 'Y', {}, { partBelow: 0.5 })[0].val).toBe(30);
   });
+
+  test('only a later concept is the total: the Q4 of a part listed last keeps its year (SPGI Depreciation)', () => {
+    const year = tenK('k-1', '2025-02-01');
+    const nine = { accn: 'q-3', filed: '2024-11-01', fy: 2024, fp: 'Q3', form: '10-Q', start: '2024-01-01', end: '2024-09-30' };
+    const facts = {
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [{ ...year, val: 1000 }] } },
+        CostOfRevenue: { units: { USD: [{ ...year, val: 110 }, { ...nine, val: 80 }] } },
+      },
+    };
+    const q = extractMetric(facts, keys, 'Q', {}, { partBelow: 0.5 });
+    expect(q.find((row) => row._periodKey === '2024-12-31')).toMatchObject({ _concept: 'CostOfRevenue', val: 30 });
+  });
+
+  test('a concept of notTotal never makes another one a part (WFC D&A with accretion)', () => {
+    const year = tenK('k-1', '2025-02-01');
+    const facts = {
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [{ ...year, val: 1700 }] } },
+        CostOfRevenue: { units: { USD: [{ ...year, val: 7713 }] } },
+      },
+    };
+    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5 })[0].val).toBe(7713);
+    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5, notTotal: ['CostOfRevenue'] })[0].val).toBe(1700);
+  });
 });
 
 describe('total debt (values in $M from the cache)', () => {

@@ -287,6 +287,22 @@ describe('D&A takes the widest tag first (F13)', () => {
   });
 });
 
+describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART_BELOW)', () => {
+  const cases: Array<[string, DataMode, string, string, number]> = [
+    ['JNJ', 'Y', 'rnd', '2025-12-28', 14665000000], // acquired in-process R&D 109
+    ['MCD', 'Y', 'depreciation', '2025-12-31', 2199000000], // a part 457
+    ['WFC', 'Y', 'depreciation', '2025-12-31', 1700000000], // with the accretion of securities 7,713 (ACCRETION_NOT_DEPRECIATION)
+    ['SPGI', 'Q', 'depreciation', '2025-12-31', 297000000], // the small Depreciation of the year is not dropped
+  ];
+  for (const [ticker, mode, metric, periodKey, val] of cases) {
+    test(`${ticker} ${metric} ${periodKey} (${mode}) is ${val / 1e6}M`, () => {
+      const company = rows(ticker, mode);
+      if (!company) return;
+      expect(at(company[metric], periodKey)?.val).toBe(val);
+    });
+  }
+});
+
 /** Total debt, equity ratios and per-share counts of one company, as proc() in app/process.ts computes them. */
 function balance(ticker: string, mode: DataMode = 'Y') {
   const facts = load(ticker);
