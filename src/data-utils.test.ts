@@ -1135,3 +1135,66 @@ describe('a later filing that tags a quarter with the amount of another one', ()
     expect(quarters([...lpx.filter((r) => r.start !== '2022-01-01'), ...wrong])['2022-09-30']).toBe(21);
   });
 });
+
+describe('one period dated a day or two apart by two filings', () => {
+  const row = (start: string, end: string, val: number, filed: string, form = '10-K') => ({ start, end, val, form, filed, accn: `a-${filed}`, fy: Number(filed.slice(0, 4)) - 1, fp: form === '10-K' ? 'FY' : 'Q2' });
+  // DPZ Revenues, $M: the 10-K for 2024 dates fiscal 2022 from 2022-01-01 to 2022-12-31
+  const dpz = [
+    row('2022-01-03', '2023-01-01', 4537, '2023-02-23'),
+    row('2022-01-03', '2023-01-01', 4537, '2024-02-26'),
+    row('2022-01-01', '2022-12-31', 4537, '2025-02-24'),
+    row('2023-01-02', '2023-12-31', 4479, '2024-02-26'),
+    row('2023-01-01', '2023-12-31', 4479, '2025-02-24'),
+  ];
+
+  test('DPZ fiscal 2022 is one year next to 2023, with one start', () => {
+    const facts = normalizeFacts(usGaap('Revenues', dpz));
+    expect(byKey(extractMetric(facts, ['Revenues'], 'Y'))).toEqual({ '2023-01-01': 4537, '2023-12-31': 4479 });
+    expect(facts['us-gaap'].Revenues.units.USD.map((r: any) => `${r.start} ${r.end}`)).toEqual([
+      ...Array(3).fill('2022-01-03 2023-01-01'),
+      ...Array(2).fill('2023-01-02 2023-12-31'),
+    ]);
+  });
+
+  test('the rows given stay as they were, and a second call returns the same object', () => {
+    const facts = usGaap('Revenues', dpz);
+    const once = normalizeFacts(facts);
+    expect(once).not.toBe(facts);
+    expect((facts['us-gaap'].Revenues.units.USD[2] as any).end).toBe('2022-12-31');
+    expect(normalizeFacts(facts)).toBe(once);
+    expect(normalizeFacts(once)).toBe(once);
+  });
+
+  test('EXEL: year-to-date totals that start the day after a replaced end still give their quarter', () => {
+    const facts = usGaap('Revenues', [
+      row('2016-01-01', '2016-12-31', 191, '2017-02-27'),
+      row('2016-01-01', '2016-12-31', 191, '2017-02-28'),
+      row('2016-01-02', '2016-12-30', 191, '2018-02-26'),
+      row('2017-01-01', '2017-06-30', 180, '2017-08-02', '10-Q'),
+      row('2016-12-31', '2017-09-29', 332, '2018-11-01', '10-Q'),
+    ]);
+    expect(byKey(extractMetric(facts, ['Revenues'], 'Q'))['2017-09-29']).toBe(152);
+  });
+
+  test('close dates without a period of the same length on both stay apart', () => {
+    const facts = usGaap('Revenues', [row('2022-01-01', '2022-12-31', 100, '2023-02-01'), row('2022-10-03', '2023-01-01', 25, '2023-05-01', '10-Q')]);
+    expect(normalizeFacts(facts)).toBe(facts);
+  });
+
+  test('a company without close dates gets the same object back', () => {
+    const facts = usGaap('Revenues', [row('2022-01-01', '2022-12-31', 100, '2023-02-01'), row('2023-01-01', '2023-12-31', 110, '2024-02-01')]);
+    expect(normalizeFacts(facts)).toBe(facts);
+    const aapl = loadFixture('AAPL');
+    if (aapl) expect(normalizeFacts(aapl)).toBe(aapl.facts);
+  });
+
+  test('DPZ and EXEL cache: every fiscal year is one column', () => {
+    for (const ticker of ['DPZ', 'EXEL']) {
+      const doc = loadFixture(ticker);
+      if (!doc) continue;
+      const rows = extractMetric(doc, ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'NetIncomeLoss'], 'Y');
+      const labels = rows.map((r) => r._periodLabel);
+      expect(new Set(labels).size).toBe(labels.length);
+    }
+  });
+});
