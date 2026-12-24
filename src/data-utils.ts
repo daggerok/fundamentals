@@ -73,8 +73,14 @@ export type ExtractOptions = {
    * needed for the Q4 of its own quarters (SPGI: Depreciation 110 next to 1,179 of the year, the 10-Qs tag only Depreciation).
    */
   partBelow?: number;
-  /** Concepts of `keys` that `partBelow` never takes for the total, because they hold more than the row. */
-  notTotal?: string[];
+  /** Concepts of `keys` this company tags for another line, not read at all (NOT_DEPRECIATION in concepts.ts). */
+  exclude?: string[];
+  /**
+   * The order of `keys` decides before reported or derived: a quarter derived from the year-to-date totals of the full
+   * tag beats a reported quarter of a narrow one. AMGN 2026 Q3: DepreciationDepletionAndAmortization 3,350 - 2,228 =
+   * 1,122, not DepreciationAndAmortization 233.
+   */
+  derivedByConcept?: boolean;
 };
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
@@ -85,35 +91,92 @@ const TOTAL_FIRST_MIN_SHARE = 0.5;
 /** The same period of the same filing in the same unit. */
 const filingSlot = (unit: string, row: any) => `${unit}|${filingId(row)}|${row.start || ''}|${row.end}`;
 
+/** What a filing that tags a concept next to its total says about a period: below `floor` the value is a part. */
+type PartVerdict = { filed: string; floor: number };
+
+/** Keeps the verdict of the newest filing. */
+function keepNewest(verdicts: Map<string, PartVerdict>, slot: string, filed: string, floor: number): void {
+  const seen = verdicts.get(slot);
+  if (!seen || filed > seen.filed || (filed === seen.filed && floor > seen.floor)) verdicts.set(slot, { filed, floor });
+}
+
 /**
- * ExtractOptions.partBelow: drops each row whose value is below `share` of the largest positive value a concept later in
- * `keys` (and not in `notTotal`) tags for the same filing, period and unit. Candidates left with no rows are removed.
+ * ExtractOptions.partBelow: drops each row whose value is below `share` of a positive value a concept later in
+ * `keys` tags for the same filing, period and unit. What the newest filing with both proves holds for the same concept
+ * and period in every other filing: LPX tags DepreciationAndAmortization 3.2 for 2017 alone, the next 10-Ks 3.0 next to
+ * the full 123. The newest, because a total can be restated: CNS tagged 12.0 for the nine months of 2021 next to 3.2, a
+ * year later 4.3. Candidates left with no rows are removed.
  */
-function dropParts(candidates: UnitCandidate[], keys: string[], share: number, notTotal: string[] = []): void {
-  const largest = new Map<string, Map<string, number>>();
+function dropParts(candidates: UnitCandidate[], keys: string[], share: number): void {
+  const tagged = new Map<string, Map<string, number>>();
   for (const { concept, unit, rows } of candidates) {
-    if (notTotal.includes(concept)) continue;
     for (const row of rows) {
       if (typeof row.val !== 'number' || row.val <= 0) continue;
       const slot = filingSlot(unit, row);
-      const byConcept = largest.get(slot) || new Map<string, number>();
+      const byConcept = tagged.get(slot) || new Map<string, number>();
       byConcept.set(concept, Math.max(byConcept.get(concept) ?? 0, row.val));
-      largest.set(slot, byConcept);
+      tagged.set(slot, byConcept);
     }
   }
-  for (let i = candidates.length - 1; i >= 0; i--) {
-    const { concept, unit } = candidates[i];
-    candidates[i].rows = candidates[i].rows.filter((row) => {
-      const others = largest.get(filingSlot(unit, row));
-      if (!others) return true;
-      let max = 0;
-      others.forEach((val, other) => {
-        if (keys.indexOf(other) > keys.indexOf(concept) && val > max) max = val;
-      });
-      return !(max > 0 && Number(row.val) < max * share);
+  const verdicts = new Map<string, PartVerdict>();
+  const partSlot = ({ concept, unit }: UnitCandidate, row: any) => `${concept}|${unit}|${row.start || ''}|${row.end}`;
+  const ownFloor = ({ concept, unit }: UnitCandidate, row: any) => {
+    let floor = 0;
+    tagged.get(filingSlot(unit, row))?.forEach((val, other) => {
+      if (keys.indexOf(other) > keys.indexOf(concept)) floor = Math.max(floor, val * share);
     });
-    if (!candidates[i].rows.length) candidates.splice(i, 1);
+    return floor;
+  };
+  for (const candidate of candidates) {
+    for (const row of candidate.rows) {
+      const floor = ownFloor(candidate, row);
+      if (floor > 0) keepNewest(verdicts, partSlot(candidate, row), String(row.filed || ''), floor);
+    }
   }
+  const isPart = (candidate: UnitCandidate, row: any) =>
+    [ownFloor(candidate, row), verdicts.get(partSlot(candidate, row))?.floor ?? 0].some((floor) => floor > 0 && Number(row.val) < floor);
+  // decided for all before any row goes: the total of one row can itself be a part
+  const kept = candidates.map((candidate) => candidate.rows.filter((row) => !isPart(candidate, row)));
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    candidates[i].rows = kept[i];
+    if (!kept[i].length) candidates.splice(i, 1);
+  }
+}
+
+/** `total`: the year-to-date total a derived quarter is a part of. */
+type Entry = { row: any; info: PeriodInfo; candidate: UnitCandidate; derived: boolean; q4?: boolean; total?: number };
+
+/**
+ * ExtractOptions.partBelow for the quarters: a quarter below `share` of what the same filing gives for it under the
+ * same or a later concept, reported or as the difference of its year-to-date totals, is a part or a wrong fact. CPRT
+ * 2026 Q2 tags 8.6 for the quarter, its six months less the first quarter are 55.4. Like dropParts the newest filing
+ * with both decides for the others. A difference above its own total is no proof (CAT 2008 Q3: 28,349 less a six months
+ * total tagged -18,645). A derived Q4 is left alone.
+ */
+function withoutPartQuarters(entries: Entry[], keys: string[], share: number): Entry[] {
+  const filingSlotOf = ({ row, info }: Entry) => `${filingId(row)}|${info.key}`;
+  const conceptSlotOf = ({ candidate, info }: Entry) => `${candidate.concept}|${info.key}`;
+  const bySlot = new Map<string, Entry[]>();
+  const quarters = entries.filter((entry) => !entry.q4 && isQuarterLong(entry.row));
+  for (const entry of quarters) bySlot.set(filingSlotOf(entry), [...(bySlot.get(filingSlotOf(entry)) || []), entry]);
+  const ownFloor = (entry: Entry) =>
+    bySlot.get(filingSlotOf(entry))!.reduce((floor, other) => {
+      const { concept } = other.candidate;
+      const proof =
+        other !== entry &&
+        keys.indexOf(concept) >= keys.indexOf(entry.candidate.concept) &&
+        other.row.val > 0 &&
+        (other.total === undefined || other.row.val <= other.total);
+      return proof ? Math.max(floor, other.row.val * share) : floor;
+    }, 0);
+  const floors = new Map(quarters.map((entry) => [entry, ownFloor(entry)]));
+  const verdicts = new Map<string, PartVerdict>();
+  floors.forEach((floor, entry) => {
+    if (floor > 0) keepNewest(verdicts, conceptSlotOf(entry), String(entry.row.filed || ''), floor);
+  });
+  const isPart = (entry: Entry) =>
+    [floors.get(entry) ?? 0, verdicts.get(conceptSlotOf(entry))?.floor ?? 0].some((floor) => floor > 0 && Number(entry.row.val) < floor);
+  return entries.filter((entry) => !floors.has(entry) || !isPart(entry));
 }
 
 /**
@@ -487,7 +550,7 @@ function deriveQuarters(
   rows: any[],
   unit: string,
   index: FilingIndex,
-): Array<{ row: any; info: PeriodInfo }> {
+): Array<{ row: any; info: PeriodInfo; total: number }> {
   if (unit.includes('/') || !currencyFromUnit(unit)) return [];
   const byStart = new Map<string, Map<string, any[]>>();
   const annualEnds = new Set<string>();
@@ -503,7 +566,7 @@ function deriveQuarters(
 
   const newest = (list: any[]) =>
     list.reduce((best, row) => (String(row.filed || '') > String(best.filed || '') ? row : best));
-  const derived: Array<{ row: any; info: PeriodInfo }> = [];
+  const derived: Array<{ row: any; info: PeriodInfo; total: number }> = [];
   for (const ends of byStart.values()) {
     const sortedEnds = [...ends.keys()].sort();
     for (let i = 1; i < sortedEnds.length; i++) {
@@ -527,6 +590,7 @@ function deriveQuarters(
           _derivedFrom: { ytd: { start: ytd.start, end: ytd.end }, minus: { start: previous.start, end: previous.end } },
         },
         info: { key: ytd.end, label: ytd.end, fiscal },
+        total: ytd.val,
       });
     }
   }
@@ -720,6 +784,10 @@ export function extractMetric(
   preference: CurrencyPreference = {},
   options: ExtractOptions = {},
 ): ExtractedFact[] {
+  if (options.exclude?.length) {
+    const own = keys.filter((concept) => !options.exclude!.includes(concept));
+    return extractMetric(facts, own, mode, preference, { ...options, exclude: undefined });
+  }
   const fallbackOnly = (options.fallbackOnly || []).filter((concept) => keys.includes(concept));
   if (fallbackOnly.length) {
     const main = keys.filter((concept) => !fallbackOnly.includes(concept));
@@ -745,14 +813,14 @@ export function extractMetric(
     }
   }
   if (!candidates.length) return [];
-  if (options.partBelow) dropParts(candidates, keys, options.partBelow, options.notTotal);
+  if (options.partBelow) dropParts(candidates, keys, options.partBelow);
 
   const selectedUnit = selectUnit(candidates, preference);
   if (!selectedUnit) return [];
 
   const currency = currencyFromUnit(selectedUnit);
   const index = filingIndex(facts);
-  const entries: Array<{ row: any; info: PeriodInfo; candidate: UnitCandidate; derived: boolean; q4?: boolean }> = [];
+  let entries: Entry[] = [];
   for (const candidate of candidates.filter((item) => item.unit === selectedUnit)) {
     for (const row of candidate.rows) {
       for (const info of periodInfos(row, mode, index)) {
@@ -760,8 +828,8 @@ export function extractMetric(
       }
     }
     if (mode === 'Q') {
-      for (const { row, info } of deriveQuarters(candidate.rows, candidate.unit, index)) {
-        entries.push({ row, info, candidate, derived: true });
+      for (const { row, info, total } of deriveQuarters(candidate.rows, candidate.unit, index)) {
+        entries.push({ row, info, candidate, derived: true, total });
       }
       if (index.quarterly) {
         for (const row of deriveQ4(candidate.rows, candidate.unit)) {
@@ -772,6 +840,8 @@ export function extractMetric(
     }
   }
 
+  if (options.partBelow && mode === 'Q') entries = withoutPartQuarters(entries, keys, options.partBelow);
+
   // The fiscal fy/fp of a period come from the filing that reports it as its own period,
   // even when a newer filing (a restated comparative) supplies the value.
   const fiscal = new Map<string, Fiscal>();
@@ -779,7 +849,7 @@ export function extractMetric(
     if (info.fiscal && !fiscal.has(info.key)) fiscal.set(info.key, info.fiscal);
   }
 
-  // Reported values beat derived ones. Then the first concept of `keys` that reports the
+  // Reported values beat derived ones (unless `derivedByConcept`). Then the first concept of `keys` that reports the
   // period wins (aliases are ordered by meaning: NetIncomeLoss before ProfitLoss), and within
   // it the newest filing (restated values). A derived Q4 is ranked by its concept like a
   // reported one and only after a reported Q4 of the same concept, so the Q4 column reads the
@@ -808,7 +878,7 @@ export function extractMetric(
   };
   const priority = (concept: string) => keys.indexOf(concept);
   const late = (entry: { derived: boolean; q4?: boolean; candidate: UnitCandidate }) =>
-    entry.derived && !(entry.q4 && !maxOf.has(entry.candidate.concept));
+    entry.derived && !options.derivedByConcept && !(entry.q4 && !maxOf.has(entry.candidate.concept));
   entries.sort((a, b) => {
     if (late(a) !== late(b)) return Number(late(a)) - Number(late(b));
     const aMax = maxOf.has(a.candidate.concept);
@@ -1253,18 +1323,55 @@ export function withBankRevenue(
   return [...out.values()];
 }
 
+const DEPRECIATION = 'Depreciation';
+const DEPRECIATION_PLUS_AMORTIZATION = 'Depreciation + AmortizationOfIntangibleAssets';
+
+const MILLION = 1e6;
+
+/** True when a D&A row is the depreciation `plain` of its period, a derived one in whole millions within one million. */
+function repeats(row: ExtractedFact, plain: number | undefined): boolean {
+  if (plain === undefined) return false;
+  const rounded = row._derived && row.val % MILLION === 0 && plain % MILLION === 0;
+  return Math.abs(row.val - plain) <= (rounded ? MILLION : 0);
+}
+
 /**
- * D&A from its parts where only Depreciation is tagged among the D&A concepts: Depreciation plus
- * AmortizationOfIntangibleAssets of the same period and currency, marked derived (AMD tags the
- * amortization of acquired intangibles apart). Without the amortization tag the row stays as is.
+ * D&A from its parts where the row holds only depreciation: Depreciation plus AmortizationOfIntangibleAssets of the
+ * same period and currency, marked derived (AMD tags the amortization of acquired intangibles apart). A D&A tag that
+ * repeats the Depreciation of the period (`plain`) is depreciation too: MSCI 2025 tags 23.4 under both, the
+ * amortization 169.5 apart. The difference of two totals in whole millions may miss it by one: SPGI 2015 Q2 is 43 - 22 = 21
+ * next to Depreciation 22. Without the amortization tag the row stays as is.
  */
-export function withAmortization(depreciation: ExtractedFact[], amortization: ExtractedFact[]): ExtractedFact[] {
+export function withAmortization(depreciation: ExtractedFact[], amortization: ExtractedFact[], plain: ExtractedFact[] = []): ExtractedFact[] {
   const extra = byPeriodKey(amortization);
+  const alone = byPeriodKey(plain);
   return depreciation.map((row) => {
-    if (row._concept !== 'Depreciation' || typeof row.val !== 'number') return row;
+    if (typeof row.val !== 'number') return row;
+    if (row._concept !== DEPRECIATION && !repeats(row, amountIn(alone.get(row._periodKey), row._currency))) return row;
     const amount = amountIn(extra.get(row._periodKey), row._currency);
     if (amount === undefined) return row;
-    return { ...row, val: row.val + amount, _concept: 'Depreciation + AmortizationOfIntangibleAssets', _derived: true };
+    return { ...row, val: row.val + amount, _concept: DEPRECIATION_PLUS_AMORTIZATION, _derived: true };
+  });
+}
+
+/** Depreciation below this share of the year's D&A: a quarter with depreciation alone is not the D&A of the quarter. */
+const DEPRECIATION_MIN_SHARE = 2 / 3;
+
+/**
+ * Q mode: D&A without the quarters that hold only depreciation while over a third of the year they belong to (or of
+ * the newest year before them) is amortization the 10-Qs do not tag: GILD 2026 quarters of 93, 98 and 132 next to
+ * 2,770 of 2025, of which 370 is depreciation. No quarter is better than one of another line. `plain` as above.
+ */
+export function withoutDepreciationOnly(rows: ExtractedFact[], plain: ExtractedFact[]): ExtractedFact[] {
+  const years = rows
+    .filter((row) => row._periodKey.endsWith('|FY'))
+    .sort((a, b) => b.end.localeCompare(a.end));
+  const alone = byPeriodKey(plain);
+  return rows.filter((row) => {
+    if (row._periodKey.endsWith('|FY') || row._concept !== DEPRECIATION) return true;
+    const year = years.find((item) => String(item.start) <= String(row.start));
+    const part = year && amountIn(alone.get(year._periodKey), year._currency);
+    return !year || part === undefined || part >= year.val * DEPRECIATION_MIN_SHARE;
   });
 }
 
@@ -1367,7 +1474,7 @@ export type ShareCountIssue = 'scale' | 'basis';
 export type PerShareCount = { count: number | null; concept?: string; issue?: ShareCountIssue };
 
 /** Net income divided by one EPS of the same period: the share count that EPS was computed on. */
-export type ShareCheck = { implied: number; eps: number };
+export type ShareCheck = { implied: number; eps: number; filed?: string };
 
 /** The share count implied by net income and EPS of one period (null when they cannot tell). */
 export function impliedShares(netIncome: unknown, eps: unknown): ShareCheck | null {
@@ -1433,6 +1540,65 @@ export function perShareCount(
   const otherBasis = ratios.every((ratio) => !inBand(ratio, SHARES_OTHER_BASIS));
   if (reliable && otherBasis && others.some((other) => sharesAgree(other.val, checks))) return { count: null, issue: 'basis' };
   return unchanged;
+}
+
+/** Beyond this factor from the implied shares a count is no count of the company at all (0, one class of 8,000 shares). */
+const SHARES_ABSURD = 500;
+const POWERS = [1e3, 1e6, 1e-3, 1e-6];
+
+/**
+ * Share counts filed in another scale, in units (`_scaleFactor`): MCD tags 716.4 for 716.4 million, ASM and PAGS a
+ * thousand times too many. `checksOf`: net income / EPS of a period; `othersOf`: the other counts tagged for it.
+ * - a neighbour that agrees with its own checks and is of the same size: unchanged, the EPS is the error (WIX FY2020)
+ * - the power of 1000 that brings the count within 10% of the implied shares
+ * - else, when the count is not positive or 500 times off, another tagged count within 10% of them (SPG tags the 8,000
+ *   shares of its class B, SIRI 0), then the power that brings it within 0.5 to 2 (RTX 2008 counts issued shares)
+ * - nothing to check against: the power that brings it within 0.5 to 2 of the nearest counts of another size on both
+ *   sides (OR 2017: 127,939 between 104.7 and 156.6 million; HSY 2010 Q2 and Q3 in thousands)
+ * A count restated after a reverse split is left alone: filed after the EPS it does not agree with, of the size of the
+ * next period, which agrees with its own EPS or has no later period a power of 1000 away (OPXS 2014: 0.3 million restated
+ * in 2015, EPS on 168 million).
+ */
+export function withShareScale(
+  rows: ExtractedFact[],
+  checksOf: (periodKey: string) => ShareCheck[],
+  othersOf: (periodKey: string) => ExtractedFact[],
+): ExtractedFact[] {
+  const scaled = (row: ExtractedFact, factor: number | undefined) =>
+    factor ? { ...row, val: row.val * factor, _scaleFactor: factor } : undefined;
+  const sameSize = (a: number, b: number) => inBand(a / b, SHARES_CONSISTENT);
+  const input = [...rows].sort((a, b) => a._periodKey.localeCompare(b._periodKey));
+  const checks = input.map((row) => checksOf(row._periodKey));
+  const agrees = input.map((row, i) => typeof row.val === 'number' && sharesAgree(row.val, checks[i]));
+  const checked = [...input];
+  /** The nearest count of another size than `row` in `list`, over a run of equally broken ones. */
+  const otherSize = (row: ExtractedFact, list: ExtractedFact[]) => list.find((item) => !sameSize(row.val, item.val))?.val;
+  const inUnits = (row: ExtractedFact, i: number): ExtractedFact => {
+    if (typeof row.val !== 'number' || agrees[i] || !checks[i].length) return row;
+    if ([i - 1, i + 1].some((n) => agrees[n] && sameSize(row.val, input[n].val))) return row;
+    const restated = checks[i].every(({ filed }) => filed && row.filed && filed < row.filed);
+    const later = otherSize(row, checked.slice(i + 1));
+    const powerOff = later > 0 && POWERS.some((factor) => sameSize(row.val * factor, later));
+    const next = checked[i + 1];
+    if (restated && next && sameSize(row.val, next.val) && (!powerOff || sharesAgree(next.val, checks[i + 1]))) return row;
+    const power = (band: [number, number]) => POWERS.find((factor) => sharesAgree(row.val * factor, checks[i], band));
+    const near = scaled(row, power(SHARES_AGREE));
+    if (near) return near;
+    const absurd = checks[i].every(({ implied }) => !inBand(row.val / implied, [1 / SHARES_ABSURD, SHARES_ABSURD]));
+    if (!absurd) return row;
+    const other = othersOf(row._periodKey).find((item) => typeof item.val === 'number' && sharesAgree(item.val, checks[i], SHARES_AGREE));
+    return other || scaled(row, power(SHARES_CONSISTENT)) || row;
+  };
+  for (let i = input.length - 1; i >= 0; i--) checked[i] = inUnits(input[i], i);
+  // newest first: a count before a reverse split must not be measured against a later one still in the old basis
+  for (let i = checked.length - 1; i >= 0; i--) {
+    const row = checked[i];
+    if (checks[i].length || !(row.val > 0)) continue;
+    const near = [otherSize(row, checked.slice(0, i).reverse()), otherSize(row, checked.slice(i + 1))];
+    if (!near.every((val) => val > 0)) continue;
+    checked[i] = scaled(row, POWERS.find((factor) => near.every((val) => sameSize(row.val * factor, val)))) || row;
+  }
+  return checked;
 }
 
 function sorted(values: Set<string>): string[] {

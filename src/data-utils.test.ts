@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   detectPrimaryCurrency,
   equityRatio,
+  type ExtractedFact,
   extractMetric,
   hasUsableFacts,
   inspectReporting,
@@ -15,7 +16,9 @@ import {
   withAmortization,
   withBankRevenue,
   withGrossProfitFallback,
+  withoutDepreciationOnly,
   withParentNetIncome,
+  withShareScale,
   withSignConsensus,
 } from './data-utils';
 
@@ -634,7 +637,7 @@ describe('a sub-line of the same filing is not the total (partBelow, cost of rev
     expect(q.find((row) => row._periodKey === '2024-12-31')).toMatchObject({ _concept: 'CostOfRevenue', val: 30 });
   });
 
-  test('a concept of notTotal never makes another one a part (WFC D&A with accretion)', () => {
+  test('an excluded concept is not read and makes no other one a part (WFC D&A with accretion)', () => {
     const year = tenK('k-1', '2025-02-01');
     const facts = {
       'us-gaap': {
@@ -643,7 +646,99 @@ describe('a sub-line of the same filing is not the total (partBelow, cost of rev
       },
     };
     expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5 })[0].val).toBe(7713);
-    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5, notTotal: ['CostOfRevenue'] })[0].val).toBe(1700);
+    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5, exclude: ['CostOfRevenue'] })[0].val).toBe(1700);
+    expect(extractMetric(facts, ['CostOfRevenue'], 'Y', {}, { exclude: ['CostOfRevenue'] })).toEqual([]);
+  });
+
+  test('the newest filing with both concepts decides for the others (LPX 2017, CNS 2021)', () => {
+    const first = { ...tenK('k-1', '2025-02-01'), val: 3 };
+    const later = tenK('k-2', '2026-02-01');
+    const facts = (part: number, whole: number, firstWhole?: number) => ({
+      'us-gaap': {
+        CostOfGoodsAndServicesSold: { units: { USD: [first, { ...later, val: part }] } },
+        CostOfRevenue: { units: { USD: [...(firstWhole ? [{ ...first, val: firstWhole }] : []), { ...later, val: whole }] } },
+      },
+    });
+    expect(extractMetric(facts(3, 123), keys, 'Y', {}, { partBelow: 0.5 }).map((row) => row.val)).toEqual([123]);
+    expect(extractMetric(facts(3, 4, 12), keys, 'Y', {}, { partBelow: 0.5 }).map((row) => row.val)).toEqual([3]);
+  });
+});
+
+describe('quarters of the full tag (derivedByConcept, partBelow)', () => {
+  const tenQ = (start: string, end: string, val: number, accn = 'q-2') => ({ accn, filed: '2026-08-01', fy: 2026, fp: 'Q2', form: '10-Q', start, end, val });
+  const keys = ['DepreciationDepletionAndAmortization', 'Depreciation'];
+  const quarter = (facts: any, options: any) => extractMetric(facts, keys, 'Q', {}, options).find((row) => row._periodKey === '2026-06-30');
+
+  test('the order of the concepts decides before reported or derived', () => {
+    const facts = {
+      'us-gaap': {
+        DepreciationDepletionAndAmortization: { units: { USD: [tenQ('2026-01-01', '2026-03-31', 1100, 'q-1'), tenQ('2026-01-01', '2026-06-30', 2200)] } },
+        Depreciation: { units: { USD: [tenQ('2026-04-01', '2026-06-30', 200)] } },
+      },
+    };
+    expect(quarter(facts, {})).toMatchObject({ val: 200, _concept: 'Depreciation' });
+    expect(quarter(facts, { derivedByConcept: true })).toMatchObject({ val: 1100, _derived: true });
+  });
+
+  test('a reported quarter far below the difference of its totals is dropped, a difference above its total proves nothing', () => {
+    const facts = (first: number) => ({
+      'us-gaap': {
+        DepreciationDepletionAndAmortization: {
+          units: { USD: [tenQ('2026-01-01', '2026-03-31', first, 'q-1'), tenQ('2026-01-01', '2026-06-30', 110), tenQ('2026-04-01', '2026-06-30', 9)] },
+        },
+      },
+    });
+    expect(quarter(facts(55), { partBelow: 0.5 })?.val).toBe(55);
+    expect(quarter(facts(-55), { partBelow: 0.5 })?.val).toBe(9);
+  });
+});
+
+describe('quarters with depreciation alone (withoutDepreciationOnly)', () => {
+  const fact = (key: string, start: string, val: number, concept: string) =>
+    ({ _periodKey: key, start, end: key.split('|')[0], val, _concept: concept, _currency: 'USD' }) as unknown as ExtractedFact;
+  const run = (yearDepreciation: number) => {
+    const year = fact('2025-12-31|FY', '2025-01-01', 300, 'Depreciation + AmortizationOfIntangibleAssets');
+    const quarter = fact('2026-03-31', '2026-01-01', 30, 'Depreciation');
+    const plain = [fact('2025-12-31|FY', '2025-01-01', yearDepreciation, 'Depreciation'), quarter];
+    return withoutDepreciationOnly([year, quarter], plain).map((row) => row._periodKey);
+  };
+
+  test('empty when over a third of the newest year is amortization, kept otherwise', () => {
+    expect(run(120)).toEqual(['2025-12-31|FY']);
+    expect(run(250)).toEqual(['2025-12-31|FY', '2026-03-31']);
+  });
+});
+
+describe('share counts in units (withShareScale)', () => {
+  const count = (key: string, val: number, filed = '2025-02-01') =>
+    ({ _periodKey: key, val, filed, _concept: 'CommonStockSharesOutstanding' }) as unknown as ExtractedFact;
+  const run = (rows: ExtractedFact[], implied: Record<string, number>, others: ExtractedFact[] = [], filed = '2025-02-01') =>
+    withShareScale(rows, (key) => (implied[key] ? [{ implied: implied[key], eps: 1, filed }] : []), () => others).map((row) => row.val);
+
+  test('millions and thousands typed as units, and 1000 times too many', () => {
+    expect(run([count('2024', 700)], { 2024: 7e8 })).toEqual([7e8]);
+    expect(run([count('2024', 3e4)], { 2024: 3e7 })).toEqual([3e7]);
+    expect(run([count('2024', 7e10)], { 2024: 7e7 })).toEqual([7e7]);
+  });
+
+  test('a neighbour that agrees with its own EPS makes the EPS the error', () => {
+    expect(run([count('2023', 5e7), count('2024', 5.1e7)], { 2023: 5e7, 2024: 5e4 })).toEqual([5e7, 5.1e7]);
+  });
+
+  test('0 or a small class is replaced by another count of the period', () => {
+    expect(run([count('2024', 0)], { 2024: 3e8 }, [count('2024', 3.1e8)])).toEqual([3.1e8]);
+    expect(run([count('2024', 8000)], { 2024: 2.93e8 }, [count('2024', 2.9e8)])).toEqual([2.9e8]);
+  });
+
+  test('without EPS both neighbours decide, over a run of broken counts too', () => {
+    expect(run([count('2016', 1e8), count('2017', 1.2e5), count('2018', 1.5e8)], {})).toEqual([1e8, 1.2e8, 1.5e8]);
+    expect(run([count('2016', 1e8), count('2017', 1.2e5), count('2018', 1.2e5), count('2019', 1.5e8)], {})).toEqual([1e8, 1.2e8, 1.2e8, 1.5e8]);
+    expect(run([count('2016', 1e8), count('2017', 1.2e5)], {})).toEqual([1e8, 1.2e5]);
+  });
+
+  test('a count restated after a reverse split is left alone', () => {
+    const rows = [count('2014', 3e5, '2026-01-01'), count('2015', 3e5)];
+    expect(run(rows, { 2014: 3e8, 2015: 3e5 })).toEqual([3e5, 3e5]);
   });
 });
 
