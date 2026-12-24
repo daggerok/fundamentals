@@ -35,6 +35,7 @@
 - Charts or Table view of every section
 - The address keeps the company, period, view and compared companies: a link opens the same page
 - Browser Back returns to the previous company
+- The last company opens at once from a saved copy, then a newer published file replaces it
 - Clear messages when a ticker is unknown, has no data or the proxy does not answer, with Retry
 - Phone toolbar: a menu button folds the icon row
 
@@ -108,6 +109,7 @@
 - Вид Графики или Таблица для каждого раздела
 - Адрес хранит компанию, период, вид и сравниваемые компании: ссылка открывает ту же страницу
 - Кнопка браузера «Назад» возвращает к предыдущей компании
+- Последняя компания открывается сразу из сохранённой копии, затем её заменяет более новый опубликованный файл
 - Понятные сообщения, когда тикера нет, данных нет или прокси не отвечает, с кнопкой Retry
 - Панель телефона: кнопка меню сворачивает ряд значков
 

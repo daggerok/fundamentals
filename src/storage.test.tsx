@@ -98,9 +98,31 @@ test('the last company comes back from the cache on the next start, without a cl
   const calls = stubFetch();
   unmount = (await renderApp()).unmount;
   await until(() => sectionTitles().length === 4, 'the restored sections');
-  expect(calls.filter((u) => u.endsWith('/AAPL.json'))).toEqual([]);
+  // the published file is asked once after the copy is on screen
+  await until(() => calls.filter((u) => u.endsWith('/AAPL.json')).length === 1, 'the published file');
   cache.setCacheBackend();
 });
+
+test('the published file replaces an older saved copy on the next start, also from a link to the same company', async () => {
+  const cache = await import('./app/cache');
+  const memory = cache.memoryCache();
+  cache.setCacheBackend(memory);
+  const { loadSaved, renderApp, savePrefs, settle, stubFetch, until } = await kit();
+  stubFetch();
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache', view: 'T', mode: 'Y' });
+  unmount = (await renderApp()).unmount;
+  await loadSaved();
+  await settle();
+  await unmount();
+  const saved = JSON.parse(memory.m.get('last')!);
+  const published = saved.company.updated;
+  saved.company.updated = '2000-01-01T00:00:00.000Z';
+  memory.m.set('last', JSON.stringify(saved));
+  stubFetch();
+  unmount = (await renderApp({ url: '/?t=AAPL' })).unmount;
+  await until(() => memory.m.get('last')!.includes(`"updated":${JSON.stringify(published)}`), 'the published copy saved', 20000);
+  cache.setCacheBackend();
+}, 40000);
 
 test('Reset and its Full switch sit in the head of Settings', async () => {
   const { press, renderApp, stubFetch } = await kit();

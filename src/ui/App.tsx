@@ -39,6 +39,7 @@ import {
 } from '../app/sec-client';
 import { rowDef } from '../app/statements';
 import { findTicker } from '../app/suggest';
+import { isNewerCopy } from '../app/newer-copy';
 import { loadStatus } from '../app/status';
 import { addCompany, removeCompany } from '../app/compare';
 import { loadCompareCompany } from '../app/compare-load';
@@ -254,6 +255,16 @@ export function App() {
           setTicker(comp.ticker || prefs.ticker);
           setDataOk(true);
           log(`✅ Restored ${comp.ticker} (cache)`);
+          // the copy is on screen; the published file replaces it when newer (not awaited: the page does not wait)
+          void loadStaticFacts(comp.ticker).then((file) => {
+            if (!file || !current() || !isNewerCopy(file.company.updated, comp.updated)) return;
+            restored.current = file.company;
+            // this one is written back, also when React draws it in one go with the restored copy
+            fromCache.current = false;
+            setCompany(file.company);
+            setFactsCache(file.facts);
+            log(`✅ CACHE ./data/fundamentals/${comp.ticker}.json`);
+          });
         }
       })
       .finally(() => setRestoring(false));
