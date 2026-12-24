@@ -48,8 +48,8 @@ test('AAPL revenue: ticks from 0 up in $B, no made-up negative tick, 11 px text'
   await open('AAPL');
   const revenue = chart('Revenue');
   const labels = ticks(revenue);
-  expect(labels[0]).toBe('0');
-  labels.slice(1).forEach((l) => expect(l).toMatch(/^\$\d+B$/));
+  // a tick next to a marked value gives way to it, the floor's 0 included (ui/ValueMarks.tsx)
+  labels.forEach((l) => expect(l).toMatch(/^(0|\$\d+B)$/));
   expect(labels.some((l) => l.startsWith('-'))).toBe(false);
   expect(revenue.querySelector('[data-zero]')!.getAttribute('data-zero')).toBe('floor');
   revenue.querySelectorAll('text').forEach((t) => expect(t.getAttribute('font-size')).toBe('11'));
@@ -130,4 +130,20 @@ test('a pointer over a chart shows the crosshair and a tip with the period and t
   });
   expect(revenue.querySelector('[data-chart-tip]')).toBeNull();
   expect(revenue.querySelector('[data-crosshair]')).toBeNull();
+});
+
+test('a chart marks the newest value in its colour, min and max in grey, each exact on the axis', async () => {
+  await open('JPM');
+  const ocf = chart('Operating CF');
+  const marked = (kind: string) => ocf.querySelector(`[data-mark-label="${kind}"]`)!;
+  expect(marked('now').textContent).toBe(ocf.querySelector('[data-chart-latest] .num')!.textContent);
+  expect(marked('now').getAttribute('style')).toContain('var(--');
+  expect(marked('max').getAttribute('class')).toContain('fill-slate-500');
+  // the current value is the lowest one here, so no grey min
+  expect(marked('min')).toBeNull();
+  expect(chart('Revenue').querySelector('[data-mark-label="min"]')!.textContent).toMatch(/^\$\d+(\.\d+)?B$/);
+  ['now', 'max'].forEach((kind) => expect(ocf.querySelector(`[data-mark="${kind}"]`)).not.toBeNull());
+  // no tick label runs into a mark
+  const ys = (selector: string) => Array.from(ocf.querySelectorAll(selector)).map((t) => Number(t.getAttribute('y')));
+  ys('[data-mark-label]').forEach((y) => ys('[data-tick]').forEach((tick) => expect(Math.abs(tick - y)).toBeGreaterThanOrEqual(12)));
 });

@@ -54,6 +54,7 @@
 **Charts**
 - One chart per metric in a one to four column grid
 - Line colour by verdict (good, so-so, weak) or by section
+- Level lines for the current value in the line colour and for the min and max in grey, with exact values on the Y axis, also in Compare
 - A verdict mark on each chart and stars on each section
 - Big view of any chart in a full-screen window, with its own period switch
 - Hover a row name for its formula, an ⓘ jumps to the Guide entry
@@ -126,6 +127,7 @@
 **Графики**
 - Один график на метрику в сетке из одной-четырёх колонок
 - Цвет линии по оценке (хорошо, средне, слабо) или по разделу
+- Горизонтальные линии текущего значения цветом графика, минимума и максимума серым, с точными значениями на оси Y, и в Сравнении тоже
 - Значок оценки у каждого графика и звёзды у каждого раздела
 - Большой вид любого графика в окне на весь экран со своим переключателем периода
 - Наведи на название строки - увидишь формулу, значок ⓘ ведёт к записи в Гайде
