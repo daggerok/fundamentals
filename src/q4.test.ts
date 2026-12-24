@@ -252,7 +252,7 @@ describe('cache: Q4 columns that held one metric or a wrong number before', () =
   });
 });
 
-describe('deriveQ4: a business sold in Q4 (recastNineMonths)', () => {
+describe('deriveQ4: a business sold in Q4 (nineMonthsOf)', () => {
   const row = (form: string, filed: string, start: string, end: string, val: number) => ({ form, filed, accn: `${form}-${filed}`, start, end, val });
   // the year before, as first filed and as the 10-K of the year restates it without the sold business
   const prior = [row('10-Q', '2024-11-01', '2024-01-01', '2024-09-30', 750), row('10-K', '2025-02-20', '2024-01-01', '2024-12-31', 1000), row('10-K', '2026-02-20', '2024-01-01', '2024-12-31', 800)];
@@ -264,13 +264,43 @@ describe('deriveQ4: a business sold in Q4 (recastNineMonths)', () => {
     expect(q4([...prior, ...original, recast])).toBe(220);
   });
 
-  test('without a restated year before, or before the next 10-Q, the first filed totals stay', () => {
+  test('without a restated year before the first filed totals stay', () => {
     expect(q4([...prior.slice(0, 2), ...original, recast])).toBe(70);
-    expect(q4([...prior, ...original])).toBe(70);
+    expect(q4([...prior.slice(0, 2), ...original])).toBe(70);
+  });
+
+  // the first quarter and the first half of 2025, as first filed and in the 10-Qs of 2026
+  const quarter = (filed: string, val: number) => row('10-Q', filed, '2025-01-01', '2025-03-31', val);
+  const half = (filed: string, val: number) => row('10-Q', filed, '2025-01-01', '2025-06-30', val);
+  const parts = [quarter('2025-05-01', 260), half('2025-08-01', 520)];
+
+  test('before the nine months of the next 10-Q there is no Q4', () => {
+    expect(q4([...prior, ...original])).toBeUndefined();
+    expect(q4([...prior, ...original, ...parts])).toBeUndefined();
+  });
+
+  test('unless the next 10-Q repeats the first quarter as first filed; the first half decides once it is there', () => {
+    expect(q4([...prior, ...original, ...parts, quarter('2026-05-01', 260)])).toBe(70);
+    expect(q4([...prior, ...original, ...parts, quarter('2026-05-01', 210)])).toBeUndefined();
+    expect(q4([...prior, ...original, ...parts, quarter('2026-05-01', 260), half('2026-08-01', 420)])).toBeUndefined();
+    expect(q4([...prior, ...original, ...parts, quarter('2026-05-01', 210), half('2026-08-01', 520)])).toBe(70);
   });
 
   test('the original 10-Q restates the year before by the same share: it already is without the business', () => {
     expect(q4([...prior, row('10-Q', '2025-11-01', '2024-01-01', '2024-09-30', 600), ...original, recast])).toBe(70);
+  });
+
+  test('or the original 10-Q already restates the year before by about the same share: 18% next to 20%', () => {
+    expect(q4([...prior, row('10-Q', '2025-11-01', '2024-01-01', '2024-09-30', 615), ...original])).toBe(70);
+    expect(q4([...prior, row('10-Q', '2025-11-01', '2024-01-01', '2024-09-30', 690), ...original])).toBeUndefined();
+  });
+
+  test('another tag does not fill the Q4 that is not shown', () => {
+    const other = [...prior.slice(0, 2), ...original].map((item) => ({ ...item, val: item.val * 2 }));
+    const facts = { 'us-gaap': { NetIncomeLoss: { units: { USD: [...prior, ...original] } }, ProfitLoss: { units: { USD: other } } } };
+    const read = (concepts: string[]) => byKey(extractMetric(facts, concepts, 'Q'))['2025-12-31'];
+    expect(read(['ProfitLoss'])).toBe(140);
+    expect(read(['NetIncomeLoss', 'ProfitLoss'])).toBeUndefined();
   });
 
   test('a year restated again by a later 10-K, or a scale error, is not used', () => {
@@ -298,6 +328,25 @@ describe('cache: Q4 of one set of businesses and one tag', () => {
       if (!q) return;
       const val = q.at(metric, key)?.val;
       expect(val === undefined ? undefined : Math.round(val / 1e6)).toBe(millions);
+    });
+  }
+});
+
+describe('cache: OXY before each 10-Q of 2026', () => {
+  /** The company facts as they were on `date`: only what was filed by then. */
+  const asOf = (facts: any, date: string) =>
+    JSON.parse(JSON.stringify(facts), (_, value) => (Array.isArray(value) ? value.filter((row) => !row?.filed || row.filed <= date) : value));
+
+  for (const [date, millions] of [['2026-03-31', undefined], ['2026-06-30', undefined], ['2026-09-30', undefined], ['2026-12-24', 5112]] as const) {
+    test(`revenue Q4 2025 on ${date}: ${millions ?? 'empty'}`, () => {
+      const path = `${import.meta.dir}/../data/fundamentals/OXY.json`;
+      if (!existsSync(path)) return;
+      const facts = asOf(JSON.parse(readFileSync(path, 'utf8')).facts, date);
+      const rows = extractRows(facts, 'Q', { preferUsd: true }, 'OXY');
+      const val = rows.revenue!.find((row) => row._periodKey === '2025-12-31')?.val;
+      expect(val === undefined ? undefined : Math.round(Number(val) / 1e6)).toBe(millions);
+      // the year itself stays
+      expect(rows.revenue!.some((row) => row._periodKey === '2025-12-31|FY')).toBe(true);
     });
   }
 });
