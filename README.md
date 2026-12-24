@@ -35,6 +35,7 @@
 - Charts or Table view of every section
 - The address keeps the company, period, view and compared companies: a link opens the same page
 - Browser Back returns to the previous company
+- The last company opens at once from a saved copy, then a newer published file replaces it
 - Clear messages when a ticker is unknown, has no data or the proxy does not answer, with Retry
 - Phone toolbar: a menu button folds the icon row
 
@@ -45,6 +46,7 @@
 - Stocks chip: scores and valuation in the Stocks app, in a new tab or in a window over the page
 - Compare button: opens Compare with this company
 - Verdict chip and stars for the whole company
+- A notice above the sections and in Overview when the newest period ended over 18 months ago
 
 **Statement sections**
 - Income Statement, Cash Flow, Balance Sheet and Per Share & Other, each with statement rows and computed ratios (margins, growth, CAGR, coverage, cash conversion, net debt, DSO, DIO, DPO, dilution)
@@ -108,6 +110,7 @@
 - Вид Графики или Таблица для каждого раздела
 - Адрес хранит компанию, период, вид и сравниваемые компании: ссылка открывает ту же страницу
 - Кнопка браузера «Назад» возвращает к предыдущей компании
+- Последняя компания открывается сразу из сохранённой копии, затем её заменяет более новый опубликованный файл
 - Понятные сообщения, когда тикера нет, данных нет или прокси не отвечает, с кнопкой Retry
 - Панель телефона: кнопка меню сворачивает ряд значков
 
@@ -118,6 +121,7 @@
 - Чип Stocks: баллы и оценка стоимости в приложении Stocks, в новой вкладке или в окне поверх страницы
 - Кнопка Сравнить: открывает Сравнение с этой компанией
 - Чип оценки и звёзды для всей компании
+- Предупреждение над разделами и в Обзоре, если самый новый период закончился больше 18 месяцев назад
 
 **Разделы отчётности**
 - Income Statement, Cash Flow, Balance Sheet и Per Share & Other: строки отчётов и расчётные показатели (маржи, рост, CAGR, покрытие, конверсия в деньги, чистый долг, DSO, DIO, DPO, размытие)

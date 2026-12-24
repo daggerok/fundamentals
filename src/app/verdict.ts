@@ -65,7 +65,8 @@ function back(line: Line, end: string, years: number): Pt | undefined {
 const valueBack = (line: Line, end: string, years: number): number | null => back(line, end, years)?.value ?? null;
 
 /** the newest column of the company, to tell a row that stopped being reported */
-function newestEnd(input: VerdictInput): string | undefined {
+/** the end of the newest column of a company, annual or quarterly */
+export function newestEnd(input: VerdictInput): string | undefined {
   const keys = [...(input.annual?.periodKeys ?? []), ...(input.quarterly?.periodKeys.filter(isQuarterKey) ?? [])];
   return keys.length ? keys.reduce((a, b) => (a > b ? a : b)) : undefined;
 }

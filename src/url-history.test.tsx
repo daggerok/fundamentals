@@ -93,12 +93,12 @@ test('without a link the address takes the company on screen; the cached company
   await settle();
   expect(location.search).toBe('?t=AAPL&p=Y&v=T');
   await unmount();
-  // the same company: back from the cache, no request
+  // the same company: back from the cache, then its published file is asked once
   calls.length = 0;
   unmount = (await renderApp({ url: '/?t=AAPL' })).unmount;
   await until(() => company() === 'Apple Inc.', 'AAPL from the cache');
   await settle();
-  expect(calls.filter((u) => u.endsWith('/AAPL.json'))).toEqual([]);
+  expect(calls.filter((u) => u.endsWith('/AAPL.json'))).toHaveLength(1);
   await unmount();
   // another company: the link wins over the cache
   unmount = (await renderApp({ url: '/?t=JPM' })).unmount;

@@ -58,7 +58,7 @@ export function EmbedApp({ embed }: { embed: Embed }) {
   const chosen = modeOf(choice.period);
   const [loaded, setLoaded] = useState<{ facts: any; company: Company } | null>(null);
   const [missing, setMissing] = useState(false);
-  const { mode, processed, pd, procIn, fye, filing, interim, quarterly, verdictFor } = useCompanyModel(loaded?.facts ?? null, chosen, false, loaded?.company.ticker, loaded?.company.sic);
+  const { mode, processed, pd, procIn, fye, filing, interim, quarterly, verdictFor, newest } = useCompanyModel(loaded?.facts ?? null, chosen, false, loaded?.company.ticker, loaded?.company.sic);
   const facts = useRef({ interim, quarterly });
   facts.current = { interim, quarterly };
   // the quarterly charts draw the line of the choice (Quarters or TTM); in memory only, the full page's prefs stay as they are
@@ -194,7 +194,7 @@ export function EmbedApp({ embed }: { embed: Embed }) {
         <>
         {!hosted && <PeriodViewSwitches period={shown} onPeriod={(period: Period) => choose({ period })} offOf={(p) => periodOff(p, scope)} view={view} onView={(v: View) => choose({ view: v })} />}
         <ErrorBoundary resetKey={`${loaded.company.ticker}|${mode}|${view}`} onFail={(on) => on && setMissing(true)} fallback={null}>
-          <Dashboard company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} header={embed.header} />
+          <Dashboard newest={newest} company={loaded.company} pd={pd} fiscalYearEnd={fye ?? null} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={false} busy={false} tipApi={tipApi} header={embed.header} />
         </ErrorBoundary>
         </>
       ) : (
