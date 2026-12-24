@@ -9,7 +9,7 @@ import { hasQuarterlyReports, pageMode } from '../app/period';
 import { proc, type Processed } from '../app/process';
 import { fiscalYearEnd, newestFiling } from '../app/provenance';
 import { freshInterim } from '../app/section-data';
-import { verdictOf, type VerdictResult } from '../app/verdict';
+import { newestEnd, verdictOf, type VerdictResult } from '../app/verdict';
 import { normalizeFacts, type ReportingInfo } from '../data-utils';
 
 export type CompanyModel = {
@@ -31,6 +31,8 @@ export type CompanyModel = {
   quarterly: boolean;
   /** the verdict of a row (good, so-so, weak), the same in every period (app/verdict.ts), worked out once per row */
   verdictFor: (key: string) => VerdictResult;
+  /** the end of the newest column the verdicts judge, for the old numbers notice (ui/OldDataNotice.tsx) */
+  newest: string | undefined;
 };
 
 export function useCompanyModel(factsCache: any, chosen: Mode, preferUsd: boolean, ticker: string | undefined, sic: string | undefined): CompanyModel {
@@ -75,5 +77,6 @@ export function useCompanyModel(factsCache: any, chosen: Mode, preferUsd: boolea
       return done.get(key)!;
     };
   }, [modes, quarterly]);
-  return { mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor };
+  const newest = useMemo(() => newestEnd({ annual: modes.get('Y'), quarterly: quarterly ? modes.get('Q') : null }), [modes, quarterly]);
+  return { newest, mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor };
 }

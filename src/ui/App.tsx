@@ -62,6 +62,7 @@ import { pageVerdicts } from './rows';
 import { goToMetric } from './goToMetric';
 import { VerdictHead } from './VerdictHead';
 import { VerdictPanel } from './VerdictPanel';
+import { OldDataNotice } from './OldDataNotice';
 import { Logo } from './Logo';
 import { BAR } from './bar';
 import { MenuToggle, Slot, Traveler } from './MobileMenu';
@@ -195,7 +196,7 @@ export function App() {
   }, []);
 
   // the dashboard's data worked out of the facts (ui/useCompanyModel.ts, shared with the embed mode)
-  const { mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor } = useCompanyModel(factsCache, chosenMode, preferUsd, company?.ticker, company?.sic);
+  const { mode, processed, pd, procIn, fye, filing, reporting, interim, quarterly, verdictFor, newest } = useCompanyModel(factsCache, chosenMode, preferUsd, company?.ticker, company?.sic);
   // the company verdict over its five areas (app/scorecard.ts), once per company, for the header chip, the navbar button
   // and the verdict panel; the panel's chosen area lives until another company, and the panel closes with it and in Compare
   const industryKind = pd?.industry.kind;
@@ -716,7 +717,10 @@ export function App() {
       </SlidePanel>
       <SlidePanel id="verdict-wrap" open={panel === 'verdict'} title={t('Overview')} tools={sc ? <VerdictHead sc={sc} stars={stars} /> : undefined} onClose={() => setPanel(null)}>
         {verdictDrawn && sc && pd && !compare && (
-          <VerdictPanel sc={sc} area={area ?? defaultArea(sc) ?? 'growth'} onArea={setArea} pd={pd} mode={mode} procIn={procIn} avail={{ interim, quarterly }} verdictFor={verdictFor} onGo={goFromPanel} />
+          <div className="flex flex-col gap-4">
+            <OldDataNotice newest={newest} lang={lang} />
+            <VerdictPanel sc={sc} area={area ?? defaultArea(sc) ?? 'growth'} onArea={setArea} pd={pd} mode={mode} procIn={procIn} avail={{ interim, quarterly }} verdictFor={verdictFor} onGo={goFromPanel} />
+          </div>
         )}
       </SlidePanel>
       <SlidePanel id="debug-wrap" open={panel === 'debug'} title={t('Debug')} onClose={() => setPanel(null)}>
@@ -802,7 +806,7 @@ export function App() {
           // the company on screen stays while another loads or after it failed, dimmed (U8, U13). A dashboard that throws
           // while it draws shows the red notice with the resets; another company, period, view or currency draws it again (U14)
           <ErrorBoundary resetKey={`${company.ticker}|${mode}|${view}|${preferUsd}`} onFail={setDrawFailed}>
-            <Dashboard company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
+            <Dashboard newest={newest} company={company} pd={pd} fiscalYearEnd={fye} newestFiling={filing ?? null} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} lang={lang} dim={loading || !!error} busy={loading} tipApi={tipApi}
               onCompare={() => withTransition('vt-compare', () => setCompare([company.ticker ?? ticker]))} scorecard={sc} stars={stars} verdictOpen={panel === 'verdict'} onVerdict={() => togglePanel('verdict')} />
           </ErrorBoundary>
         )}

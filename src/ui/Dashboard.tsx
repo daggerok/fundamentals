@@ -15,9 +15,10 @@ import type { VerdictResult } from '../app/verdict';
 import type { ProcIn } from './ChartGrid';
 import { CompanyHeader } from './CompanyHeader';
 import { SectionCard } from './SectionCard';
+import { OldDataNotice } from './OldDataNotice';
 import type { Scorecard, StarScore } from '../app/scorecard';
 
-export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare, scorecard, stars, verdictOpen, onVerdict, header = true }: {
+export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view, interim, quarterly, procIn, verdictFor, lang, dim, busy, tipApi, onCompare, scorecard, stars, verdictOpen, onVerdict, header = true, newest }: {
   company: Company;
   pd: Processed;
   fiscalYearEnd: string | null;
@@ -48,6 +49,8 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
   onVerdict?: () => void;
   /** the company header card above the sections */
   header?: boolean;
+  /** the end of the newest column (ui/useCompanyModel.ts) */
+  newest: string | undefined;
 }) {
   const ticker = company.ticker ?? '';
   return (
@@ -60,6 +63,7 @@ export function Dashboard({ company, pd, fiscalYearEnd, newestFiling, mode, view
       onClick={(e) => tipApi.current?.click(e)}
     >
       {header && <CompanyHeader company={company} industry={pd.industry} fiscalYearEnd={fiscalYearEnd} newestFiling={newestFiling} currency={pd.primaryCurrency} filingsUrl={edgarUrl(company.cik)} lang={lang} onCompare={onCompare} scorecard={scorecard} stars={stars} verdictOpen={verdictOpen} onVerdict={onVerdict} />}
+      <OldDataNotice newest={newest} lang={lang} />
       {/* a bank, an insurer and a REIT get their own rows (F17, app/statements.ts INDUSTRY_SECTIONS) */}
       {sectionsFor(pd.industry.kind).map((section) => (
         <SectionCard key={section.title} section={section} pd={pd} mode={mode} view={view} interim={interim} quarterly={quarterly} procIn={procIn} verdictFor={verdictFor} ticker={ticker} lang={lang} />

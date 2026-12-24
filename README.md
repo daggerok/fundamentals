@@ -46,6 +46,7 @@
 - Stocks chip: scores and valuation in the Stocks app, in a new tab or in a window over the page
 - Compare button: opens Compare with this company
 - Verdict chip and stars for the whole company
+- A notice above the sections and in Overview when the newest period ended over 18 months ago
 
 **Statement sections**
 - Income Statement, Cash Flow, Balance Sheet and Per Share & Other, each with statement rows and computed ratios (margins, growth, CAGR, coverage, cash conversion, net debt, DSO, DIO, DPO, dilution)
@@ -120,6 +121,7 @@
 - Чип Stocks: баллы и оценка стоимости в приложении Stocks, в новой вкладке или в окне поверх страницы
 - Кнопка Сравнить: открывает Сравнение с этой компанией
 - Чип оценки и звёзды для всей компании
+- Предупреждение над разделами и в Обзоре, если самый новый период закончился больше 18 месяцев назад
 
 **Разделы отчётности**
 - Income Statement, Cash Flow, Balance Sheet и Per Share & Other: строки отчётов и расчётные показатели (маржи, рост, CAGR, покрытие, конверсия в деньги, чистый долг, DSO, DIO, DPO, размытие)

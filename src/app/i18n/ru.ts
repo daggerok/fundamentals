@@ -564,4 +564,5 @@ export const RU: Record<string, string> = {
   'Free cash flow divided by shares outstanding: the free cash that falls on one share': 'Свободный денежный поток, делённый на акции в обращении: сколько свободных денег приходится на одну акцию',
   '{name} in the Guide': '{name} в Гайде',
   'ⓘ opens it in the Guide': 'ⓘ открывает это в Гайде',
+  'Old numbers: the newest period here ended {date}. The marks and verdicts describe that time, not today': 'Старые числа: самый новый период здесь закончился {date}. Оценки описывают то время, а не сегодня',
 };
