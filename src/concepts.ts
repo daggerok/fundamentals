@@ -18,6 +18,7 @@ import {
   type ShareCheck,
   sharesAgree,
   totalDebt,
+  withheldQ4,
   withAmortization,
   withoutDepreciationOnly,
   withShareScale,
@@ -550,9 +551,10 @@ export function extractRows(
     rows[key] = extractMetric(facts, concepts, mode, preference, metricOptions(key, ticker));
   }
   const part = (key: string) => extractMetric(facts, PART_CON[key], mode, preference);
+  const withheld = (key: string) => (mode === 'Q' ? new Set(PART_CON[key].flatMap((concept) => [...withheldQ4(facts, concept)])) : undefined);
   if (!PROFIT_LOSS_IS_PARENT.has(String(ticker || '').toUpperCase())) {
     const minority = withSignConsensus(part('noncontrollingNetIncome'), facts);
-    rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), minority);
+    rows.netIncome = withParentNetIncome(rows.netIncome, part('profitLoss'), minority, withheld('noncontrollingNetIncome'));
   }
   rows.revenue = withBankRevenue(rows.revenue, part('netInterestIncome'), part('noninterestIncome'), REVENUE_TOTAL_FIRST);
   for (const key of Object.keys(CON)) rows[key] = withAliases(facts, key, rows[key], mode, preference, ticker);
@@ -563,7 +565,7 @@ export function extractRows(
     rows.depreciation = withAliases(depreciationFacts, 'depreciation', read, mode, preference, ticker);
   }
   const plain = extractMetric(depreciationFacts, ['Depreciation'], mode, preference);
-  rows.depreciation = withAmortization(rows.depreciation, part('amortization'), plain);
+  rows.depreciation = withAmortization(rows.depreciation, part('amortization'), plain, withheld('amortization'));
   if (mode === 'Q') rows.depreciation = withoutDepreciationOnly(rows.depreciation, plain);
   rows.grossProfit = withGrossProfitFallback(rows.grossProfit, rows.revenue, rows.costOfRevenue);
   if (mode === 'Q') {

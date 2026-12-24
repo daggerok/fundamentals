@@ -601,21 +601,34 @@ function deriveQuarters(
 const RECAST_MIN = 0.01;
 /** A year restated by more than this share in a later 10-K: the nine months of the next 10-Q may already follow that one. */
 const SAME_YEAR_SPREAD = 0.005;
+/** Shares the original 10-Q and the 10-K restate the year before by, one over the other: this close is one recast. */
+const SAME_RECAST = { min: 0.8, max: 1.25 };
+/** The first half to date: 21 to 29 weeks (KR 16 + 12). */
+const HALF_YEAR_DAYS = { min: 150, max: 205 };
 /** A nine months total this many times smaller than the original is a scale error (IESC FY2012 in thousands), not a recast. */
 const SCALE_ERROR = 100;
 
 const change = (from: any, to: any) => (from?.val && to ? (to.val - from.val) / Math.abs(from.val) : 0);
 
 /**
- * The nine months of the next year's 10-Q (its comparative), when the first 10-K of `year` leaves a business out that
+ * The nine months to take off `year`: `nine` of the original 10-Q, or null when no filing gives them yet. They are the
+ * nine months of the next year's 10-Q (its comparative), when the first 10-K of `year` leaves a business out that
  * the original 10-Q still holds: OXY sold OxyChem in Q4 2025, its 10-K reports 21,593 for 2025 without it, the 10-Q of
  * 2025 19,841 with it and the 10-Q of 2026 16,481 without it, so Q4 is 5,112 and not 1,752. The sign is the year
  * before: the same 10-K restates it (26,725 to 22,019) and the original 10-Q did not yet. HL and SPGI restate only in
  * 2026, their 10-K does not, so their Q4 stays the difference of the first filed totals.
  * Checked on the whole cache against the Q4 facts 10-Ks report themselves: where the two differences disagree and
  * exactly one agrees with the reported Q4, it is this one in 60 of 60 cases.
+ *
+ * Until that 10-Q is filed (February to November) the original nine months need a proof: the original 10-Q already
+ * restated the year before by about the same share (SAME_RECAST: APP 2025 reported its apps as sold since the second
+ * quarter), or the first half or the first quarter in the next year's 10-Qs repeats the original (originalRepeated).
+ * Without it there is no Q4: OXY would show 1,752. Measured on the years whose third 10-Q came later, the later one hidden (846 flagged totals): the difference is
+ * wrong by over 5% in 266 of them (28 of 50 of revenue tags) against 317 of 41,420 not flagged; when the first half
+ * repeats the original it is right in 437 of 449, when it does not, wrong in 301 of 376; with the same share it is
+ * right in 103 of 112.
  */
-function recastNineMonths(year: any, nine: any, rows: any[]): any | null {
+function nineMonthsOf(year: any, nine: any, rows: any[]): any | null {
   const byFiled = (list: any[]) => [...list].sort((a, b) => String(a.filed || '').localeCompare(String(b.filed || '')));
   const priorEnd = addDays(year.start, -1);
   /** How much the filing `id` restates a total of the year before: 0 when it repeats the first filed value. */
@@ -630,27 +643,47 @@ function recastNineMonths(year: any, nine: any, rows: any[]): any | null {
   const priorStart = byFiled(priorYears)[0]?.start;
   const priorNines = nines.filter((row) => row.start === priorStart && within(daysBetween(row.end, priorEnd), QUARTER_DAYS));
   const byYear = restated(filingId(year), priorYears);
-  if (Math.abs(byYear) < RECAST_MIN || Math.abs(byYear - restated(filingId(nine), priorNines)) < RECAST_MIN) return null;
+  const byNine = restated(filingId(nine), priorNines);
+  if (Math.abs(byYear) < RECAST_MIN || Math.abs(byYear - byNine) < RECAST_MIN) return nine;
 
   const newestYear = byFiled(years.filter((row) => row.start === year.start && row.end === year.end)).pop();
-  if (Math.abs(change(year, newestYear)) > SAME_YEAR_SPREAD) return null;
+  if (Math.abs(change(year, newestYear)) > SAME_YEAR_SPREAD) return nine;
   const later = byFiled(nines.filter((row) => row.start === nine.start && row.end === nine.end)).find(
     (row) => String(row.filed || '') > String(year.filed || ''),
   );
-  return later && Math.abs(later.val) * SCALE_ERROR > Math.abs(nine.val) ? later : null;
+  if (!later) return within(byNine / byYear, SAME_RECAST) || originalRepeated(year, rows) ? nine : null;
+  return Math.abs(later.val) * SCALE_ERROR > Math.abs(nine.val) ? later : nine;
+}
+
+/** The next year's 10-Q repeats the first half of `year`, or before it is filed the first quarter, as first filed. */
+function originalRepeated(year: any, rows: any[]): boolean {
+  for (const length of [HALF_YEAR_DAYS, QUARTER_DAYS]) {
+    const totals = rows
+      .filter((row) => isQuarterlyFiling(row) && typeof row.val === 'number' && row.start === year.start && within(durationDays(row), length))
+      .sort((a, b) => String(a.filed || '').localeCompare(String(b.filed || '')));
+    const isNext = (row: any) => String(row.filed || '') > String(year.filed || '');
+    const next = totals.find(isNext);
+    if (next && !isNext(totals[0])) return Math.abs(next.val - totals[0].val) <= Math.abs(totals[0].val) * SAME_YEAR_SPREAD;
+  }
+  return false;
 }
 
 /**
  * Q4 of an additive amount from one company's rows of one concept and unit: the fiscal year minus the
  * nine months to date with the same start, both as first filed, so the two totals are of one vintage
  * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q). The one
- * exception is a business sold in Q4, which the first 10-K already leaves out of the year (recastNineMonths).
+ * exception is a business sold in Q4, which the first 10-K already leaves out of the year (nineMonthsOf).
  * extractMetric ranks it after a Q4 the annual filing reports itself. Per-share values and share
  * counts are not additive and get no Q4 here (withQ4Eps in concepts.ts). Checked on the whole cache against
  * the Q4 facts 10-Ks report themselves: 4,963 of 5,191 agree within 0.5% (first-filed both; newest-filed
  * agree less often); the rest are recast years (AAPL FY2009) or a mistagged reported Q4 (AMZN 2012)
  */
 export function deriveQ4(rows: any[], unit: string): any[] {
+  return q4Rows(rows, unit).filter((row) => !row._withheld);
+}
+
+/** deriveQ4 plus the Q4 it does not show, marked `_withheld`: the nine months are not proven (nineMonthsOf). */
+function q4Rows(rows: any[], unit: string): any[] {
   if (unit.includes('/') || !currencyFromUnit(unit)) return [];
   const firstFiled = new Map<string, any>();
   const keep = (row: any) => {
@@ -678,7 +711,8 @@ export function deriveQ4(rows: any[], unit: string): any[] {
       .filter((row) => within(daysBetween(row.end, year.end), QUARTER_DAYS))
       .sort((a, b) => b.end.localeCompare(a.end))[0];
     if (!original) continue;
-    const nine = recastNineMonths(year, original, totals) || original;
+    const proven = nineMonthsOf(year, original, rows);
+    const nine = proven || original;
     derived.push({
       ...year,
       start: addDays(nine.end, 1),
@@ -688,9 +722,21 @@ export function deriveQ4(rows: any[], unit: string): any[] {
         fy: { start: year.start, end: year.end, accn: year.accn },
         minus: { start: nine.start, end: nine.end, accn: nine.accn },
       },
+      ...(proven ? {} : { _withheld: true }),
     });
   }
   return derived;
+}
+
+/** Period keys of the Q4 of `concept` that are not shown for want of proven nine months: a sum without this part is not the total. */
+export function withheldQ4(facts: any, concept: string): Set<string> {
+  const keys = new Set<string>();
+  for (const [, taxonomy] of taxonomyEntries(facts)) {
+    for (const [unit, rows] of Object.entries(taxonomy?.[concept]?.units || {})) {
+      if (Array.isArray(rows)) for (const row of q4Rows(rows, unit)) if (row._withheld) keys.add(row.end);
+    }
+  }
+  return keys;
 }
 
 function rowIsSupported(row: any, mode: DataMode): boolean {
@@ -832,7 +878,7 @@ export function extractMetric(
         entries.push({ row, info, candidate, derived: true, total });
       }
       if (index.quarterly) {
-        for (const row of deriveQ4(candidate.rows, candidate.unit)) {
+        for (const row of q4Rows(candidate.rows, candidate.unit)) {
           const info = { key: row.end, label: row.end, fiscal: ownFiscal(row, index, /^FY$/) };
           entries.push({ row, info, candidate, derived: true, q4: true });
         }
@@ -905,8 +951,12 @@ export function extractMetric(
   const q4Concepts = derivedQ4Concepts(entries);
   const byPeriod = new Map<string, ExtractedFact>();
   const scales = shareScales(facts);
+  const withheld = new Set<string>();
   for (const { row, info, candidate, derived, q4 } of entries) {
     if (q4 && candidate.concept !== q4Concepts.get(info.key)) continue;
+    // The Q4 of the line shown is not proven: another tag of the row is another line (IDR 2024: ProfitLoss 15.0, not 2.9)
+    if (row._withheld && !byPeriod.has(info.key)) withheld.add(info.key);
+    if (row._withheld || withheld.has(info.key)) continue;
     const chosen = byPeriod.get(info.key);
     if (chosen) {
       // Another `maxOf` alias of the same filing and period that is clearly larger than the
@@ -1240,6 +1290,8 @@ export function withSignConsensus(rows: ExtractedFact[], facts: any): ExtractedF
 
 /** The net income concept that is attributable to the parent as tagged. */
 const PARENT_NET_INCOME = 'NetIncomeLoss';
+/** Net income with the noncontrolling interests. */
+const PROFIT_LOSS = 'ProfitLoss';
 /** Net income after preferred dividends: the parent's net income is never below it. */
 const AVAILABLE_TO_COMMON = 'NetIncomeLossAvailableToCommonStockholdersBasic';
 
@@ -1248,7 +1300,8 @@ const AVAILABLE_TO_COMMON = 'NetIncomeLossAvailableToCommonStockholdersBasic';
  * includes noncontrolling interests) minus NetIncomeLossAttributableToNoncontrollingInterest of
  * the same period and currency, marked derived. It replaces "available to common" (after
  * preferred dividends: OXY FY2024 2,364) and a bare ProfitLoss. Without the minority interest tag
- * the row stays as extracted: ProfitLoss alone overstates filers with large minority interests
+ * the row stays as extracted (a bare ProfitLoss is dropped when the minority interest of its Q4 is `withheld`,
+ * withheldQ4): ProfitLoss alone overstates filers with large minority interests
  * (IBKR FY2025 4,357 vs 984, FCX FY2025 4,152 vs 2,204), so "available to common" keeps its place.
  * Some filers flip the sign of the minority interest from one 10-K to the next (FCX FY2017 278 in
  * one, -278 in two others). Next to "available to common" the sign is therefore chosen by the
@@ -1260,10 +1313,12 @@ export function withParentNetIncome(
   netIncome: ExtractedFact[],
   profitLoss: ExtractedFact[],
   noncontrolling: ExtractedFact[],
+  withheld: ReadonlySet<string> = new Set(),
 ): ExtractedFact[] {
   const total = byPeriodKey(profitLoss);
   const minority = byPeriodKey(noncontrolling);
-  return netIncome.map((row) => {
+  const shown = netIncome.filter((row) => row._concept !== PROFIT_LOSS || !row._derived || !withheld.has(row._periodKey));
+  return shown.map((row) => {
     if (row._concept === PARENT_NET_INCOME) return row;
     const whole = total.get(row._periodKey);
     const all = amountIn(whole, row._currency);
@@ -1340,16 +1395,22 @@ function repeats(row: ExtractedFact, plain: number | undefined): boolean {
  * same period and currency, marked derived (AMD tags the amortization of acquired intangibles apart). A D&A tag that
  * repeats the Depreciation of the period (`plain`) is depreciation too: MSCI 2025 tags 23.4 under both, the
  * amortization 169.5 apart. The difference of two totals in whole millions may miss it by one: SPGI 2015 Q2 is 43 - 22 = 21
- * next to Depreciation 22. Without the amortization tag the row stays as is.
+ * next to Depreciation 22. Without the amortization tag the row stays as is,
+ * but a Q4 whose amortization is `withheld` (withheldQ4) is dropped: GE Q4 2015 1,210 of depreciation is not the D&A.
  */
-export function withAmortization(depreciation: ExtractedFact[], amortization: ExtractedFact[], plain: ExtractedFact[] = []): ExtractedFact[] {
+export function withAmortization(
+  depreciation: ExtractedFact[],
+  amortization: ExtractedFact[],
+  plain: ExtractedFact[] = [],
+  withheld: ReadonlySet<string> = new Set(),
+): ExtractedFact[] {
   const extra = byPeriodKey(amortization);
   const alone = byPeriodKey(plain);
-  return depreciation.map((row) => {
+  return depreciation.flatMap((row) => {
     if (typeof row.val !== 'number') return row;
     if (row._concept !== DEPRECIATION && !repeats(row, amountIn(alone.get(row._periodKey), row._currency))) return row;
     const amount = amountIn(extra.get(row._periodKey), row._currency);
-    if (amount === undefined) return row;
+    if (amount === undefined) return withheld.has(row._periodKey) ? [] : row;
     return { ...row, val: row.val + amount, _concept: DEPRECIATION_PLUS_AMORTIZATION, _derived: true };
   });
 }
