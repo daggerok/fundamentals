@@ -536,12 +536,56 @@ function deriveQuarters(
 /**
  * Q4 of an additive amount from one company's rows of one concept and unit: the fiscal year minus the
  * nine months to date with the same start, both as first filed, so the two totals are of one vintage
- * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q).
+ * (a later 10-K that recasts the year is never set against the nine months of the original 10-Q). The one
+ * exception is a business sold in Q4, which the first 10-K already leaves out of the year (recastNineMonths).
  * extractMetric ranks it after a Q4 the annual filing reports itself. Per-share values and share
  * counts are not additive and get no Q4 here (withQ4Eps in concepts.ts). Checked on the whole cache against
  * the Q4 facts 10-Ks report themselves: 4,963 of 5,191 agree within 0.5% (first-filed both; newest-filed
  * agree less often); the rest are recast years (AAPL FY2009) or a mistagged reported Q4 (AMZN 2012)
  */
+/** A total restated by less than this share is a rounding or a small reclassification, not another set of businesses. */
+const RECAST_MIN = 0.01;
+/** A year restated by more than this share in a later 10-K: the nine months of the next 10-Q may already follow that one. */
+const SAME_YEAR_SPREAD = 0.005;
+/** A nine months total this many times smaller than the original is a scale error (IESC FY2012 in thousands), not a recast. */
+const SCALE_ERROR = 100;
+
+const change = (from: any, to: any) => (from?.val && to ? (to.val - from.val) / Math.abs(from.val) : 0);
+
+/**
+ * The nine months of the next year's 10-Q (its comparative), when the first 10-K of `year` leaves a business out that
+ * the original 10-Q still holds: OXY sold OxyChem in Q4 2025, its 10-K reports 21,593 for 2025 without it, the 10-Q of
+ * 2025 19,841 with it and the 10-Q of 2026 16,481 without it, so Q4 is 5,112 and not 1,752. The sign is the year
+ * before: the same 10-K restates it (26,725 to 22,019) and the original 10-Q did not yet. HL and SPGI restate only in
+ * 2026, their 10-K does not, so their Q4 stays the difference of the first filed totals.
+ * Checked on the whole cache against the Q4 facts 10-Ks report themselves: where the two differences disagree and
+ * exactly one agrees with the reported Q4, it is this one in 60 of 60 cases.
+ */
+function recastNineMonths(year: any, nine: any, rows: any[]): any | null {
+  const byFiled = (list: any[]) => [...list].sort((a, b) => String(a.filed || '').localeCompare(String(b.filed || '')));
+  const priorEnd = addDays(year.start, -1);
+  /** How much the filing `id` restates a total of the year before: 0 when it repeats the first filed value. */
+  const restated = (id: string, list: any[]) => {
+    const own = list.find((row) => filingId(row) === id);
+    const first = byFiled(list)[0];
+    return own && String(first.filed || '') < String(own.filed || '') ? change(first, own) : 0;
+  };
+  const years = rows.filter((row) => isAnnualFiling(row));
+  const nines = rows.filter((row) => !isAnnualFiling(row));
+  const priorYears = years.filter((row) => row.end === priorEnd);
+  const priorStart = byFiled(priorYears)[0]?.start;
+  const priorNines = nines.filter((row) => row.start === priorStart && within(daysBetween(row.end, priorEnd), QUARTER_DAYS));
+  const byYear = restated(filingId(year), priorYears);
+  if (Math.abs(byYear) < RECAST_MIN || Math.abs(byYear - restated(filingId(nine), priorNines)) < RECAST_MIN) return null;
+
+  const newestYear = byFiled(years.filter((row) => row.start === year.start && row.end === year.end)).pop();
+  if (Math.abs(change(year, newestYear)) > SAME_YEAR_SPREAD) return null;
+  const later = byFiled(nines.filter((row) => row.start === nine.start && row.end === nine.end)).find(
+    (row) => String(row.filed || '') > String(year.filed || ''),
+  );
+  return later && Math.abs(later.val) * SCALE_ERROR > Math.abs(nine.val) ? later : null;
+}
+
 export function deriveQ4(rows: any[], unit: string): any[] {
   if (unit.includes('/') || !currencyFromUnit(unit)) return [];
   const firstFiled = new Map<string, any>();
@@ -552,11 +596,12 @@ export function deriveQ4(rows: any[], unit: string): any[] {
     const seenFiled = String(seen?.filed || '');
     if (!seen || filed < seenFiled || (filed === seenFiled && filingId(row) < filingId(seen))) firstFiled.set(key, row);
   };
-  for (const row of rows) {
-    if (typeof row?.val !== 'number' || !row.start || !row.end) continue;
+  const totals = rows.filter((row) => {
+    if (typeof row?.val !== 'number' || !row.start || !row.end) return false;
     const days = durationDays(row);
-    if ((isAnnualFiling(row) && within(days, ANNUAL_DAYS)) || (isQuarterlyFiling(row) && within(days, NINE_MONTH_DAYS))) keep(row);
-  }
+    return (isAnnualFiling(row) && within(days, ANNUAL_DAYS)) || (isQuarterlyFiling(row) && within(days, NINE_MONTH_DAYS));
+  });
+  totals.forEach(keep);
   const years: any[] = [];
   const nineMonths = new Map<string, any[]>();
   for (const row of firstFiled.values()) {
@@ -565,10 +610,11 @@ export function deriveQ4(rows: any[], unit: string): any[] {
   }
   const derived: any[] = [];
   for (const year of years) {
-    const nine = (nineMonths.get(year.start) || [])
+    const original = (nineMonths.get(year.start) || [])
       .filter((row) => within(daysBetween(row.end, year.end), QUARTER_DAYS))
       .sort((a, b) => b.end.localeCompare(a.end))[0];
-    if (!nine) continue;
+    if (!original) continue;
+    const nine = recastNineMonths(year, original, totals) || original;
     derived.push({
       ...year,
       start: addDays(nine.end, 1),
@@ -786,9 +832,11 @@ export function extractMetric(
     // SEC frames generally identify the discrete (not YTD) value.
     return Number(Boolean(b.row.frame)) - Number(Boolean(a.row.frame));
   });
+  const q4Concepts = derivedQ4Concepts(entries);
   const byPeriod = new Map<string, ExtractedFact>();
   const scales = shareScales(facts);
-  for (const { row, info, candidate, derived } of entries) {
+  for (const { row, info, candidate, derived, q4 } of entries) {
+    if (q4 && candidate.concept !== q4Concepts.get(info.key)) continue;
     const chosen = byPeriod.get(info.key);
     if (chosen) {
       // Another `maxOf` alias of the same filing and period that is clearly larger than the
@@ -822,6 +870,28 @@ export function extractMetric(
     });
   }
   return Array.from(byPeriod.values());
+}
+
+/**
+ * The one concept a derived Q4 may read, per Q4 key: the concept the year column shows, else the concept the last of the
+ * nine months shows, so Q4 is of the same line as the year or as the quarters next to it. `entries` are sorted best first.
+ * GOLD FY2025: Revenues 10,979 - 8,467 = 2,512, not 177 - 36 = 141 of a contract tag that came a year later. PM 2021 and
+ * 2022: net revenue, not the one with excise taxes. KEY 2024: the year and the quarters read two D&A tags with no Q4 of
+ * their own, a third one gave 5 next to quarters of 430: no Q4 is better than one of another line.
+ */
+function derivedQ4Concepts(entries: Array<{ row: any; info: PeriodInfo; candidate: UnitCandidate; q4?: boolean }>): Map<string, string> {
+  const shown = new Map<string, string>();
+  const derivable = new Map<string, Array<{ concept: string; nineEnd: string }>>();
+  for (const { row, info, candidate, q4 } of entries) {
+    if (q4) derivable.set(info.key, [...(derivable.get(info.key) || []), { concept: candidate.concept, nineEnd: row._derivedFrom.minus.end }]);
+    else if (!shown.has(info.key)) shown.set(info.key, candidate.concept);
+  }
+  const chosen = new Map<string, string>();
+  derivable.forEach((list, key) => {
+    const own = list.find(({ concept }) => concept === shown.get(`${key}|FY`)) || list.find(({ concept, nineEnd }) => concept === shown.get(nineEnd));
+    if (own) chosen.set(key, own.concept);
+  });
+  return chosen;
 }
 
 /** The filing forms the static cache keeps (KEEP_FORMS of scripts/fundamentals-data.py); an /A amendment counts as its form. */
