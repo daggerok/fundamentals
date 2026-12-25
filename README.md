@@ -84,6 +84,7 @@
 - Three colour palettes
 - Chart colour: by verdict or by section
 - Scrollbar sides and how long they stay after a scroll
+- Content fades out softly under the navbar, above the footer and at the edges of tables, panels and windows
 - Text size of tables and charts
 - Data source: published cache or live SEC through the proxy
 - Prefer USD currency
@@ -159,6 +160,7 @@
 - Три цветовые палитры
 - Цвет графиков: по оценке или по разделу
 - Стороны полос прокрутки и сколько секунд они видны после прокрутки
+- Содержимое мягко исчезает под навбаром, над футером и у краёв таблиц, панелей и окон
 - Размер текста таблиц и графиков
 - Источник данных: опубликованный кэш или живой SEC через прокси
 - Предпочитать валюту USD

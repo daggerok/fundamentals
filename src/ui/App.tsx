@@ -37,6 +37,7 @@ import {
   probe,
   type Company,
 } from '../app/sec-client';
+import { watchPageFade } from '../app/scroll-fade';
 import { rowDef } from '../app/statements';
 import { findTicker } from '../app/suggest';
 import { isNewerCopy } from '../app/newer-copy';
@@ -185,6 +186,8 @@ export function App() {
   const navbarBox = useRef<HTMLDivElement>(null);
   const footerBox = useRef<HTMLElement>(null);
   useViewHeight(scrollBox, navbarBox, footerBox);
+  // the cards come out softly from under the navbar and into the footer (app/scroll-fade.ts)
+  useEffect(() => watchPageFade(navbarBox.current, footerBox.current), []);
   // the page's scrollbar in the gutter beside the cards, along the part between the navbar and the footer (accounts)
   const pageBox = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : document.documentElement);
   const columnBox = useRef<HTMLDivElement>(null);
@@ -615,7 +618,7 @@ export function App() {
     // on top (sticky), the footer in the bottom gutter (fixed), the cards pass under both. The window scrolls the page, not
     // a box inside it (owner 2026-12-04: GoFullPage and other full-page captures see only a page the window scrolls)
     <div className="flex min-h-dvh flex-col font-sans" data-shell>
-      <div ref={navbarBox} className="sticky top-0 z-40 shrink-0 bg-slate-100 px-4 pt-4 lg:px-6 lg:pt-6 dark:bg-slate-950" data-navbar>
+      <div ref={navbarBox} className="sticky top-0 z-40 shrink-0 bg-slate-100 px-4 pt-4 lg:px-6 lg:pt-6 dark:bg-slate-950" data-navbar data-page-fade>
         {/* the navbar of the sibling apps (UI review U31, accounts ui/App.tsx): the logo left, the icon buttons right
             (log, settings, language, theme last), one inset and corner shared with the cards; between them the ticker
             search and the period and view switches, fundamentals' own content. A phone (U1): ☰, the logo and the theme
@@ -821,7 +824,7 @@ export function App() {
         </div>
       </main>
       {/* always in sight, centred in the bottom gutter (16 px, 24 px from lg), the accounts footer */}
-      <footer ref={footerBox} className="fixed inset-x-0 bottom-0 z-30 flex min-h-4 shrink-0 bg-slate-100 dark:bg-slate-950 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
+      <footer ref={footerBox} data-page-foot className="fixed inset-x-0 bottom-0 z-30 flex min-h-4 shrink-0 bg-slate-100 dark:bg-slate-950 items-center justify-center px-4 text-center text-[0.625rem] leading-tight text-slate-600 dark:text-slate-400 lg:min-h-6 lg:px-6">
         <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-slate-900 dark:hover:text-slate-200">
           daggerok &copy; {new Date().getFullYear()}
         </a>
