@@ -1,6 +1,6 @@
 // Data-quality report over the cache (concept gaps plan, PR C): interior gaps, rows that stop early, revenue empty while
 // net income is reported, the aliases in use and odd columns. Pure rules; scripts/data-gaps.ts prints the summary
-import { CON, extractRows, FILL_CON, REVENUE_FILL_BY_TICKER } from '../concepts';
+import { CON, extractRows, FILL_BY_TICKER, FILL_CON } from '../concepts';
 import { detectPrimaryCurrency, normalizeFacts } from '../data-utils';
 import { proc } from './process';
 
@@ -22,12 +22,10 @@ export function rowGaps(points: ReadonlyArray<{ label: string; value: number | n
 
 export type AliasUse = { concept: string; kind: 'listed' | 'proven'; periods: number };
 
-const LISTED_BY_TICKER = new Set(Object.values(REVENUE_FILL_BY_TICKER).flat());
-
 /** Concepts of a row's values that are no concept of the row itself: listed fill aliases or aliases the filings prove. */
 export function aliasUse(key: string, rows: ReadonlyArray<{ _periodKey: string; _concept: string }>): AliasUse[] {
   const own = new Set(CON[key] || []);
-  const listed = new Set([...(FILL_CON[key] || []), ...(key === 'revenue' ? LISTED_BY_TICKER : [])]);
+  const listed = new Set([...(FILL_CON[key] || []), ...Object.values(FILL_BY_TICKER[key] || {}).flat()]);
   const periods = new Map<string, number>();
   for (const row of rows) {
     if (row._concept.includes(' ') || own.has(row._concept)) continue;

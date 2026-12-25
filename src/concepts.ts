@@ -312,6 +312,23 @@ export const REVENUE_FILL_BY_TICKER: Record<string, string[]> = {
   MC: ['InvestmentBankingRevenue'],
 };
 
+/**
+ * Filers whose D&A line since some year is only a tag their other filings use next to a part of it, so provenAliases
+ * rejects it. SHEL: the 20-Fs tag "Depreciation, depletion and amortisation" as DepreciationAndAmortisationExpense up to
+ * FY2018 and with the same values as AdjustmentsForDepreciationAndAmortisationExpense, since FY2019 with that one alone;
+ * its 6-K of 2026-07-30 has 11,926 of it next to DepreciationExpense 11,297 (without impairments). Not in KEPT_CONCEPTS:
+ * other companies get this tag as a proven alias, and the fetcher keeps it as an alias candidate.
+ */
+export const DEPRECIATION_FILL_BY_TICKER: Record<string, string[]> = {
+  SHEL: ['AdjustmentsForDepreciationAndAmortisationExpense'],
+};
+
+/** The fill aliases of one ticker only, per row. */
+export const FILL_BY_TICKER: Record<string, Record<string, string[]>> = {
+  revenue: REVENUE_FILL_BY_TICKER,
+  depreciation: DEPRECIATION_FILL_BY_TICKER,
+};
+
 /** Concepts of a row that count as "nothing tagged" for the aliases: an alias replaces them and they prove nothing. */
 export const WEAK_CON: Record<string, string[]> = {
   revenue: ['RevenueFromContractWithCustomerIncludingAssessedTax'],
@@ -462,9 +479,9 @@ export function metricOptions(key: string, ticker?: string | null): ExtractOptio
 
 const KEPT_SET: ReadonlySet<string> = new Set(KEPT_CONCEPTS);
 
-/** The listed fill aliases of a row for a company: FILL_CON, and for revenue the ticker's own (REVENUE_FILL_BY_TICKER). */
+/** The listed fill aliases of a row for a company: FILL_CON and the ticker's own (FILL_BY_TICKER). */
 export function listedFill(key: string, ticker?: string | null): string[] {
-  const own = key === 'revenue' ? REVENUE_FILL_BY_TICKER[String(ticker || '').toUpperCase()] || [] : [];
+  const own = FILL_BY_TICKER[key]?.[String(ticker || '').toUpperCase()] || [];
   return [...(FILL_CON[key] || []), ...own];
 }
 

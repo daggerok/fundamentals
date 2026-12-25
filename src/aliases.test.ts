@@ -174,6 +174,21 @@ describe('extractRows with aliases', () => {
     expect(extractRows(facts, 'Y', {}).revenue).toEqual([]);
   });
 
+  test('SHEL: the D&A line stays when an interim report tags a part of it next to it, for its own ticker only', () => {
+    const facts = {
+      'ifrs-full': {
+        DepreciationAndAmortisationExpense: usd([2015, 2016, 2017].map((y) => f(`k${y}`, `${y + 1}-03-12`, '20-F', ...Y(y), y))),
+        AdjustmentsForDepreciationAndAmortisationExpense: usd([
+          ...[2015, 2016, 2017, 2025].map((y) => f(`k${y}`, `${y + 1}-03-12`, '20-F', ...Y(y), y)),
+          f('h26', '2026-07-30', '6-K', '2026-01-01', '2026-06-30', 11926),
+        ]),
+        DepreciationExpense: usd([f('h26', '2026-07-30', '6-K', '2026-01-01', '2026-06-30', 11297)]),
+      },
+    };
+    expect(view(extractRows(facts, 'Y', {}, 'SHEL').depreciation).at(-1)).toEqual(['2025-12-31', 2025, 'AdjustmentsForDepreciationAndAmortisationExpense']);
+    expect(view(extractRows(facts, 'Y', {}, 'OTHER').depreciation).at(-1)).toEqual(['2017-12-31', 2017, 'DepreciationAndAmortisationExpense']);
+  });
+
   test('the bank rule comes first', () => {
     const k = (val: number) => f('k25', '2026-02-20', '10-K', ...Y(2025), val);
     const facts = {
