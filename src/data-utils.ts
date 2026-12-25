@@ -73,8 +73,8 @@ export type ExtractOptions = {
    * needed for the Q4 of its own quarters (SPGI: Depreciation 110 next to 1,179 of the year, the 10-Qs tag only Depreciation).
    */
   partBelow?: number;
-  /** Concepts of `keys` this company tags for another line, not read at all (NOT_DEPRECIATION in concepts.ts). */
-  exclude?: string[];
+  /** Facts of `keys` this company tags for another line, not read at all (NOT_DEPRECIATION in concepts.ts). */
+  exclude?: ExcludedFacts[];
   /**
    * The order of `keys` decides before reported or derived: a quarter derived from the year-to-date totals of the full
    * tag beats a reported quarter of a narrow one. AMGN 2026 Q3: DepreciationDepletionAndAmortization 3,350 - 2,228 =
@@ -82,6 +82,28 @@ export type ExtractOptions = {
    */
   derivedByConcept?: boolean;
 };
+
+/** The facts of one concept, all of them or only those of one form or of the filings of a time span. */
+export type ExcludedFacts = {
+  concept: string;
+  /** Only the filings of this form and its amendments: 10-K. */
+  form?: string;
+  /** Only the filings of this day (YYYY-MM-DD) and later. */
+  filedFrom?: string;
+  /** Only the filings before this day. */
+  filedBefore?: string;
+};
+
+function isExcluded(concept: string, row: any, exclude: ExcludedFacts[] = []): boolean {
+  const filed = String(row.filed || '');
+  return exclude.some(
+    (item) =>
+      item.concept === concept &&
+      (!item.form || String(row.form || '').replace(/\/A$/, '') === item.form) &&
+      (!item.filedFrom || filed >= item.filedFrom) &&
+      (!item.filedBefore || filed < item.filedBefore),
+  );
+}
 
 /** Another tag of the winning filing that is this much larger than the chosen value is shown as a warning. */
 const OTHER_TAG_SPREAD = 0.05;
@@ -1035,10 +1057,6 @@ export function extractMetric(
   preference: CurrencyPreference = {},
   options: ExtractOptions = {},
 ): ExtractedFact[] {
-  if (options.exclude?.length) {
-    const own = keys.filter((concept) => !options.exclude!.includes(concept));
-    return extractMetric(facts, own, mode, preference, { ...options, exclude: undefined });
-  }
   const fallbackOnly = (options.fallbackOnly || []).filter((concept) => keys.includes(concept));
   if (fallbackOnly.length) {
     const main = keys.filter((concept) => !fallbackOnly.includes(concept));
@@ -1055,7 +1073,7 @@ export function extractMetric(
       for (const [unit, rows] of Object.entries(taxonomy?.[concept]?.units || {})) {
         if (!Array.isArray(rows)) continue;
         const supportedRows = rows
-          .filter((row) => rowIsSupported(row, mode))
+          .filter((row) => rowIsSupported(row, mode) && !isExcluded(concept, row, options.exclude))
           .map((row) => (options.absolute && typeof row.val === 'number' && row.val < 0 ? { ...row, val: -row.val } : row));
         if (supportedRows.length) {
           candidates.push({ taxonomy: taxonomyName, concept, unit, rows: mode === 'Q' ? withoutOtherQuarters(supportedRows, unit) : supportedRows });

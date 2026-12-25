@@ -12,6 +12,7 @@ import {
   impliedShares,
   isQuarterLong,
   normalizeFacts,
+  type ExcludedFacts,
   type PerShareCount,
   perShareCount,
   provenAliases,
@@ -318,9 +319,11 @@ export const REVENUE_FILL_BY_TICKER: Record<string, string[]> = {
  * FY2018 and with the same values as AdjustmentsForDepreciationAndAmortisationExpense, since FY2019 with that one alone;
  * its 6-K of 2026-07-30 has 11,926 of it next to DepreciationExpense 11,297 (without impairments). Not in KEPT_CONCEPTS:
  * other companies get this tag as a proven alias, and the fetcher keeps it as an alias candidate.
+ * LPX: the cash flow line of the 10-Ks for FY2009-2018, 112.8 for FY2016 next to 86.0 for nine months (NOT_DEPRECIATION).
  */
 export const DEPRECIATION_FILL_BY_TICKER: Record<string, string[]> = {
   SHEL: ['AdjustmentsForDepreciationAndAmortisationExpense'],
+  LPX: ['OtherDepreciationAndAmortization'],
 };
 
 /** The fill aliases of one ticker only, per row. */
@@ -411,10 +414,28 @@ export const COST_PART_BELOW = 0.5;
  * accretion of securities and loans, 7,713 for FY2025 next to DepreciationAndAmortization 1,700, and its 10-Qs tag no
  * other one, so its quarters stay empty. BLK: DepreciationAndAmortization is property and equipment only, 270 for
  * FY2024 next to the 529 of the cash flow statement, and just over COST_PART_BELOW.
+ * KEY: its D&A is the DepreciationAndAmortization of the segment table, 271 for FY2022. DepreciationDepletionAndAmortization
+ * is premises and equipment only (96). The cash flow line is net of the accretion of securities (21 for FY2025, negative in
+ * 2026), read only from the filings before the first one that tags the D&A apart (10-Q of 2016-11-07). Since the 10-Q of
+ * 2025-05-06 DepreciationAndAmortization is on "Other direct noninterest expense", 1,335 for nine months, 2024 restated too,
+ * and no filing gives the D&A any more: FY2024 and all periods of 2025 and later stay empty.
+ * LPX: its 10-Ks tag the amortization of intangibles (3.2 for FY2016) or 0 under the names its 10-Qs use for the full D&A,
+ * the full one of the year is in DEPRECIATION_FILL_BY_TICKER. Its 10-Qs of 2013-08-06 to 2014-11-05 have -1.5 and 0 under
+ * that name, which made the Q4 of 2013 and 2014 the whole year.
  */
-export const NOT_DEPRECIATION: Record<string, string[]> = {
-  WFC: ['DepreciationAmortizationAndAccretionNet'],
-  BLK: ['DepreciationAndAmortization'],
+export const NOT_DEPRECIATION: Record<string, ExcludedFacts[]> = {
+  WFC: [{ concept: 'DepreciationAmortizationAndAccretionNet' }],
+  BLK: [{ concept: 'DepreciationAndAmortization' }],
+  KEY: [
+    { concept: 'DepreciationDepletionAndAmortization' },
+    { concept: 'DepreciationAmortizationAndAccretionNet', filedFrom: '2016-11-01' },
+    { concept: 'DepreciationAndAmortization', filedFrom: '2025-05-01' },
+  ],
+  LPX: [
+    { concept: 'DepreciationDepletionAndAmortization', form: '10-K', filedBefore: '2017-01-01' },
+    { concept: 'DepreciationAndAmortization', form: '10-K', filedBefore: '2020-01-01' },
+    { concept: 'OtherDepreciationAndAmortization', form: '10-Q', filedFrom: '2013-08-01', filedBefore: '2015-01-01' },
+  ],
 };
 
 /** The D&A tags that may hold the amortization too, unlike Depreciation. */
@@ -499,7 +520,8 @@ export function withAliases(
   ticker?: string | null,
 ): ExtractedFact[] {
   const weak = WEAK_CON[key] || [];
-  const side: ExtractOptions = metricOptions(key, ticker).absolute ? { absolute: true } : {};
+  const { absolute, exclude } = metricOptions(key, ticker);
+  const side: ExtractOptions = { absolute, exclude };
   let out = rows;
   const listed = listedFill(key, ticker);
   if (listed.length) out = fillGaps(out, extractMetric(facts, listed, mode, preference, { ...side, maxOf: listed }), weak);
