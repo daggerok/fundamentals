@@ -1,30 +1,37 @@
 # fundamentals
 
-Дашборд фундаментальных данных публичных компаний США по бесплатному API SEC EDGAR: отчёты, графики, оценка качества бизнеса, сравнение компаний. Статическое приложение (React, TypeScript, Tailwind 4, Parcel), живёт на https://daggerok.github.io/fundamentals/
+A dashboard of the reports of public companies from the free SEC EDGAR API: statements, charts, a verdict on the quality of the business and a comparison of companies, in English and Russian. A static app, live at https://daggerok.github.io/fundamentals/
 
-<!-- toc -->
 <a id="toc"></a>
 
-**Оглавление**
+- [Contents](#english)
+  - [How to use](#how-to-use)
+  - [Features](#features)
+  - [Getting started](#getting-started)
+  - [Developer notes](#developer-notes)
+  - [License](#license)
+- [Оглавление](#russian)
+  - [Как пользоваться](#kak-polzovatsya)
+  - [Возможности](#vozmozhnosti)
+  - [Запуск для разработки](#zapusk)
+  - [Заметки для разработчика](#zametki-razrabotchika)
+  - [Лицензия](#licenziya)
 
-- [Как пользоваться](#kak-polzovatsya)
-- [Features](#features)
-- [Возможности](#vozmozhnosti)
-- [Быстрый старт](#bystryy-start)
-- [Что нужно знать разработчику](#chto-nuzhno-znat-razrabotchiku)
-- [License](#license)
-<!-- /toc -->
+---
 
-<a id="kak-polzovatsya"></a>
-## Как пользоваться
+<a id="english"></a>
 
-1. Набери тикер или название компании в поле поиска
-2. Выбери период в навбаре (Годовые, Кварталы, TTM) и вид (Графики или Таблица)
-3. Цвет линии - оценка графика: зелёный хорошо, жёлтый средне, красный слабо; звёзды рядом с чипом оценки - итог по всем графикам
-4. Клик по чипу оценки открывает Обзор: пять областей и их главные графики
-5. 📖 в навбаре открывает Гайд: как всё устроено и справочник всех метрик с формулами и границами оценки, с поиском
+<a id="how-to-use"></a>
+## How to use
 
-[к оглавлению](#toc)
+1. Open https://daggerok.github.io/fundamentals/
+2. Type a ticker or a company name in the search box and pick the company
+3. Choose the period in the navbar (Annual, Quarters, TTM) and the view (charts or table)
+4. Read the line colour as the verdict of the chart: green is good, yellow so-so, red weak; the stars next to the verdict chip sum up all charts
+5. Click the verdict chip to open the Overview: five areas and their main charts
+6. Press 📖 in the navbar for the Guide: how it all works and a reference of all metrics with formulas and verdict bounds, with search
+
+[back to contents](#toc)
 
 <a id="features"></a>
 ## Features
@@ -89,7 +96,7 @@
 - Data source: published cache or live SEC through the proxy
 - Prefer USD currency
 - Proxy addresses with status, reset to defaults and Retry; the start command on a local host
-- Reset view, or Full reset of everything the app keeps in the browser
+- Reset of the view, or with Full ticked of everything the app keeps in the browser
 
 **Debug**
 - Status, company, source, period, primary currency
@@ -100,6 +107,66 @@
 - Published cache of SEC companyfacts, refreshed every workday evening by a workflow
 - A report SEC companyfacts has no numbers of is read from its own XBRL file
 - Embed mode for an iframe: company sections only, with theme, language, period and view from the address; the page around it hears its height and a missing-data message
+
+[back to contents](#toc)
+
+<a id="getting-started"></a>
+## Getting started
+
+```bash
+git clone https://github.com/daggerok/fundamentals && cd fundamentals
+bun install -E
+bun run serve          # the app on http://localhost:1234 and the SEC proxies on 8011 and 8012
+bun test
+bun run build          # the site into dist/
+```
+
+- Stack: Bun, Parcel, React, TypeScript and Tailwind CSS 4: pure rules with tests in `src/app`, components in `src/ui`; the data script is Python and runs with `uv`
+- Parts of `serve`: `bun run serve:app` starts only the app, `bun run serve:proxy` only the proxies
+- Other commands: `bun run build-github-pages`, `bun run data:fetch` (the cache, needs `uv`), `bun run verdicts:report`, `bun run gaps:report`
+- Deploy: a push to `master` publishes the site to GitHub Pages
+
+[back to contents](#toc)
+
+<a id="developer-notes"></a>
+## Developer notes
+
+- Data: CACHE mode reads `data/fundamentals/{TICKER}.json` next to the app (the default on Pages), LIVE mode takes SEC companyfacts through the proxy (the default on localhost)
+- Cache: `bun run data:fetch -- -l 3` takes at most 3 companies (the same as `MAX_FETCHES=3`), `TICKERS="AAPL MSFT"` names them, `-h` prints all settings
+- What the scheduled run takes: the list `data/All.txt` and every company already published (`INCLUDE_PUBLISHED=1`), all of them again (`SKIP_FRESH_HOURS=0`)
+- Guards: a file that became more than 10% smaller is not overwritten (`MIN_SIZE_RATIO=0` overwrites it on purpose); a run where more than 10% of the companies failed ends with an error; any 403 from SEC stops the run and nothing is committed
+- Updating: the workflow Update SEC data runs on workdays at 22:37 New York time and by hand; its commit is `chore(data): update data`, Pages is published again only when the data changed
+- Verdict: the rules are in `src/app/verdict-rules.ts`, `verdict.ts` and `scorecard.ts`; it is the quality of the business by its reports, not the price of the stock and not advice
+- Local proxy: `scripts/fundamentals-local-proxy.ts` listens on 127.0.0.1 (8011 for www.sec.gov, 8012 for data.sec.gov) and sets the User-Agent SEC asks for
+- Proxy for Pages: `scripts/fundamentals-cloudflare-proxy.js` is pasted into the Cloudflare dashboard by hand, its address goes into the data settings of the app
+- Link: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`
+- Embed: `?t=NFLX&embed=1&theme=dark&lang=ru`, `head=0` leaves the company header out; the page around it gets `postMessage` `fundamentals:height` and `fundamentals:missing`
+- Report of the gaps: `bun run gaps:report` prints to the console, there is no file; the test `src/data-gaps.test.ts` runs it over the whole cache
+
+[back to contents](#toc)
+
+<a id="license"></a>
+## License
+
+MIT
+
+[back to contents](#toc)
+
+---
+
+<a id="russian"></a>
+
+Дашборд по отчётам публичных компаний из бесплатного API SEC EDGAR: отчётность, графики, оценка качества бизнеса и сравнение компаний, на английском и русском. Статичное приложение, открыто на https://daggerok.github.io/fundamentals/
+
+<a id="kak-polzovatsya"></a>
+## Как пользоваться
+
+1. Открой https://daggerok.github.io/fundamentals/
+2. Набери тикер или название компании в поле поиска и выбери компанию
+3. Выбери период в навбаре (Годовые, Кварталы, TTM) и вид (графики или таблица)
+4. Цвет линии это оценка графика: зелёный хорошо, жёлтый средне, красный слабо; звёзды рядом с чипом оценки - итог по всем графикам
+5. Нажми на чип оценки, чтобы открыть Обзор: пять областей и их главные графики
+6. Нажми 📖 в навбаре, чтобы открыть Гайд: как всё устроено и справочник всех метрик с формулами и границами оценки, с поиском
 
 [к оглавлению](#toc)
 
@@ -113,7 +180,7 @@
 - Адрес хранит компанию, период, вид и сравниваемые компании: ссылка открывает ту же страницу
 - Кнопка браузера «Назад» возвращает к предыдущей компании
 - Последняя компания открывается сразу из сохранённой копии, затем её заменяет более новый опубликованный файл
-- Понятные сообщения, когда тикера нет, данных нет или прокси не отвечает, с кнопкой Retry
+- Понятные сообщения, когда тикера нет, данных нет или прокси не отвечает, с кнопкой «Повтор»
 - Панель телефона: кнопка меню сворачивает ряд значков
 
 **Шапка компании**
@@ -126,7 +193,7 @@
 - Предупреждение над разделами и в Обзоре, если самый новый период закончился больше 18 месяцев назад
 
 **Разделы отчётности**
-- Income Statement, Cash Flow, Balance Sheet и Per Share & Other: строки отчётов и расчётные показатели (маржи, рост, CAGR, покрытие, конверсия в деньги, чистый долг, DSO, DIO, DPO, размытие)
+- Отчёт о прибылях и убытках, Денежный поток, Баланс, На акцию и прочее: строки отчётов и расчётные показатели (маржи, рост, CAGR, покрытие, конверсия в деньги, чистый долг, DSO, DIO, DPO, размытие)
 - У банков, страховщиков и REIT свои строки (процентный доход, премии, FFO и подобные)
 - Строки, которые компания не сдаёт, перечислены под разделом
 
@@ -165,10 +232,10 @@
 - Размер текста таблиц и графиков
 - Источник данных: опубликованный кэш или живой SEC через прокси
 - Предпочитать валюту USD
-- Адреса прокси со статусом, сброс к умолчанию и Retry; команда запуска на локальном хосте
-- Сброс вида или полный сброс всего, что приложение хранит в браузере
+- Адреса прокси со статусом, сброс к умолчанию и «Повтор»; команда запуска на локальном хосте
+- Сброс вида, а с отмеченным «Полный» - всего, что приложение хранит в браузере
 
-**Debug**
+**Отладка**
 - Статус, компания, источник, период, основная валюта
 - Использованные и доступные таксономии, формы отчётов и валюты
 - Статус подключения к данным и журнал последних действий
@@ -180,38 +247,43 @@
 
 [к оглавлению](#toc)
 
-<a id="bystryy-start"></a>
-## Быстрый старт
+<a id="zapusk"></a>
+## Запуск для разработки
 
 ```bash
-git clone git@github.com:daggerok/fundamentals.git
-cd fundamentals
+git clone https://github.com/daggerok/fundamentals && cd fundamentals
 bun install -E
-bun serve:proxy        # SEC-прокси для режима LIVE (8011 и 8012)
-bun serve:app          # http://localhost:1234
+bun run serve          # приложение на http://localhost:1234 и прокси SEC на 8011 и 8012
 bun test
-bun run build
+bun run build          # сайт в dist/
 ```
 
-Остальные команды: `bun run all` (прокси и Parcel вместе), `bun run build-github-pages`, `bun run data:fetch` (кэш, нужен uv), `bun run verdicts:report`, `bun run gaps:report`
+- Стек: Bun, Parcel, React, TypeScript и Tailwind CSS 4: чистые правила с тестами в `src/app`, компоненты в `src/ui`; скрипт данных на Python, запускается через `uv`
+- Части `serve`: `bun run serve:app` запускает только приложение, `bun run serve:proxy` только прокси
+- Другие команды: `bun run build-github-pages`, `bun run data:fetch` (кэш, нужен `uv`), `bun run verdicts:report`, `bun run gaps:report`
+- Публикация: push в `master` выкладывает сайт на GitHub Pages
 
 [к оглавлению](#toc)
 
-<a id="chto-nuzhno-znat-razrabotchiku"></a>
-## Что нужно знать разработчику
+<a id="zametki-razrabotchika"></a>
+## Заметки для разработчика
 
 - Данные: режим CACHE читает `data/fundamentals/{TICKER}.json` рядом с приложением (по умолчанию на Pages), режим LIVE берёт companyfacts SEC через прокси (по умолчанию на localhost)
-- Кэш: `scripts/fundamentals-data.py` (переменные `TICKERS`, `MAX_FETCHES`, `SKIP_FRESH_HOURS`, `SEC_USER_AGENT`); ежедневный запуск берёт `data/All.txt` и все уже опубликованные компании (`INCLUDE_PUBLISHED=1`); файл, ставший меньше на 10% с лишним, не перезаписывается (`MIN_SIZE_RATIO=0` перезаписывает намеренно); запуск без коммита падает, если не получилось больше 10% компаний; любой 403 от SEC останавливает запуск без коммита; `bun run data:fetch -- -l 3` берёт не больше 3 компаний (то же, что `MAX_FETCHES=3`), `-h` печатает справку
-- Обновление: workflow Update SEC data по рабочим дням в 22:37 по Нью-Йорку и вручную; коммит называется `chore(data): update data`, Pages публикуется заново только если данные изменились
+- Кэш: `bun run data:fetch -- -l 3` берёт не больше 3 компаний (то же, что `MAX_FETCHES=3`), `TICKERS="AAPL MSFT"` их называет, `-h` печатает все настройки
+- Что берёт запуск по расписанию: список `data/All.txt` и все уже опубликованные компании (`INCLUDE_PUBLISHED=1`), каждый раз все заново (`SKIP_FRESH_HOURS=0`)
+- Защита: файл, ставший меньше больше чем на 10%, не перезаписывается (`MIN_SIZE_RATIO=0` перезаписывает намеренно); запуск, где не получилось больше 10% компаний, заканчивается ошибкой; любой 403 от SEC останавливает запуск, и ничего не коммитится
+- Обновление: workflow Update SEC data работает по будням в 22:37 по Нью-Йорку и вручную; его коммит называется `chore(data): update data`, Pages публикуется заново, только если данные изменились
 - Оценка: правила в `src/app/verdict-rules.ts`, `verdict.ts` и `scorecard.ts`; это качество бизнеса по отчётам, не цена акции и не совет
-- Прокси: `scripts/fundamentals-local-proxy.ts` слушает 127.0.0.1 (8011 для www.sec.gov, 8012 для data.sec.gov) и ставит нужный User-Agent; `scripts/fundamentals-cloudflare-proxy.js` для Pages вставляется в панель Cloudflare вручную, адрес вводится в Настройки -> Данные
-- Ссылка: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`; embed: `?t=NFLX&embed=1&theme=dark&lang=ru`, странице вокруг приходят `postMessage` `fundamentals:height` и `fundamentals:missing`
-- Отчёт о пропусках `bun run gaps:report` печатает в консоль, файла нет; тест `src/data-gaps.test.ts` прогоняет его по всему кэшу
+- Локальный прокси: `scripts/fundamentals-local-proxy.ts` слушает 127.0.0.1 (8011 для www.sec.gov, 8012 для data.sec.gov) и ставит User-Agent, который требует SEC
+- Прокси для Pages: `scripts/fundamentals-cloudflare-proxy.js` вставляется в панель Cloudflare вручную, его адрес вводится в настройках данных приложения
+- Ссылка: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`
+- Встраивание: `?t=NFLX&embed=1&theme=dark&lang=ru`, `head=0` убирает шапку компании; странице вокруг приходят `postMessage` `fundamentals:height` и `fundamentals:missing`
+- Отчёт о пропусках: `bun run gaps:report` печатает в консоль, файла нет; тест `src/data-gaps.test.ts` прогоняет его по всему кэшу
 
 [к оглавлению](#toc)
 
-<a id="license"></a>
-## License
+<a id="licenziya"></a>
+## Лицензия
 
 MIT
 
