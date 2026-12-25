@@ -32,6 +32,7 @@
 #   MAX_RETRIES            HTTP retries per request (default 3)
 #   SEC_USER_AGENT         "Name email@example.com"
 #   MIN_FACTS_BYTES        reject tiny/useless payloads (default 5000)
+#   MAX_REPORT_READS       reports missing from companyfacts read from their own files per run (default 150)
 # =============================================================================
 
 from __future__ import annotations
@@ -98,7 +99,8 @@ apply_cli_flags(sys.argv[1:])
 
 import json  # noqa: E402
 import time  # noqa: E402
-from datetime import datetime, timezone  # noqa: E402
+import xml.etree.ElementTree as ET  # noqa: E402
+from datetime import date, datetime, timezone  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 ROOT =Path(__file__).resolve().parents[1]
@@ -110,8 +112,10 @@ DEFAULT_UA = "Maksim Kostromin daggerok@gmail.com"
 UA = os.environ.get("SEC_USER_AGENT", DEFAULT_UA).strip() or DEFAULT_UA
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
-# The company's filing record: only its SIC code and description are kept (the industry statements of the dashboard)
+# The company's filing record: its SIC code and description are kept (the industry statements of the dashboard), and its
+# list of filings shows the reports companyfacts does not carry (missing_reports)
 SEC_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
+SEC_FILING_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accn}"
 
 MAX_FETCHES = int(os.environ.get("MAX_FETCHES", "40"))
 MAX_RETRIES = int(os.environ.get("MAX_RETRIES", "3"))
@@ -126,6 +130,13 @@ MIN_FACTS_BYTES = int(os.environ.get("MIN_FACTS_BYTES", "5000"))
 # deliberate trim). MAX_FAILED_SHARE: fail the run when more than this share of the requested companies failed
 MIN_SIZE_RATIO = float(os.environ.get("MIN_SIZE_RATIO", "0.9"))
 MAX_FAILED_SHARE = float(os.environ.get("MAX_FAILED_SHARE", "0.1"))
+# Reports read from their own XBRL instance because companyfacts has none of their statements (add_missing_reports).
+# REPORT_MAX_AGE_DAYS: older ones are not looked for. MAX_REPORT_READS: reads per run, two requests each; the rest waits
+# for the next run. REPORT_RETRY_DAYS: a report whose instance gave no rows is asked again after this many days
+REPORT_MAX_AGE_DAYS = 800
+REPORT_RETRY_DAYS = 30
+MAX_REPORT_READS = int(os.environ.get("MAX_REPORT_READS", "150"))
+STATEMENT_TAXONOMIES = ("us-gaap", "ifrs-full")
 # Concepts the dashboard reads (src/concepts.ts `CON`, `PART_CON`, `FILL_CON` and `REVENUE_FILL_BY_TICKER`) plus the alias
 # candidates (alias_candidates): everything else is dropped from the static files.
 # Keep in sync: src/concepts-parity.test.ts fails when the two lists differ.
@@ -422,7 +433,8 @@ class SecForbidden(RuntimeError):
     """SEC answered 403: every further request would be refused too, so the run stops and main() returns 1."""
 
 
-def _get_json(session, url: str) -> dict:
+def _get(session, url: str, read):
+    """read(response) of a GET with retries: a body that does not parse is retried like a failed request."""
     last: Exception | None = None
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -436,7 +448,7 @@ def _get_json(session, url: str) -> dict:
             if r.status_code == 404:
                 raise FileNotFoundError(f"404 {url}")
             r.raise_for_status()
-            return r.json()
+            return read(r)
         except (FileNotFoundError, SecForbidden):
             raise
         except Exception as e:
@@ -446,6 +458,14 @@ def _get_json(session, url: str) -> dict:
                 time.sleep(1.0 * attempt)
     assert last is not None
     raise last
+
+
+def _get_json(session, url: str) -> dict:
+    return _get(session, url, lambda r: r.json())
+
+
+def _get_bytes(session, url: str) -> bytes:
+    return _get(session, url, lambda r: r.content)
 
 
 def load_company_tickers(session) -> dict:
@@ -596,21 +616,241 @@ def cached_industry(path: Path) -> dict:
         return {}
 
 
-def fetch_industry(session, cik: str, path: Path) -> dict:
-    """The industry of one company from its submissions record. No record (404): none. A 403 stops the run like
-    every other SEC request (SecForbidden goes up). Any other failure keeps what the cache file already has."""
+def fetch_submissions(session, cik: str, path: Path) -> dict:
+    """The submissions record of one company: its industry and its list of filings. No record (404): empty. A 403 stops
+    the run like every other SEC request (SecForbidden goes up). Any other failure gives the industry the cache file
+    already has, with no filings."""
     try:
-        return industry_of(_get_json(session, SEC_SUBMISSIONS_URL.format(cik=cik)))
+        return _get_json(session, SEC_SUBMISSIONS_URL.format(cik=cik))
     except SecForbidden:
         raise
     except FileNotFoundError:
         return {}
     except Exception as e:
-        _note("warn", f"industry of CIK{cik}: {e}; keeping the cached one")
+        _note("warn", f"submissions of CIK{cik}: {e}; keeping the cached industry")
         return cached_industry(path)
 
 
-def write_ticker_cache(symbol: str, meta: dict, raw: dict, industry: dict | None = None) -> Path:
+def _unit_rows(facts: dict):
+    """(taxonomy, concept, unit, row) of every row of companyfacts-shaped facts."""
+    for taxonomy, concepts in facts.items():
+        for concept, fact in (concepts.items() if isinstance(concepts, dict) else ()):
+            units = fact.get("units") if isinstance(fact, dict) and isinstance(fact.get("units"), dict) else {}
+            for unit in units:
+                for row in _rows(units, unit):
+                    yield taxonomy, concept, unit, row
+
+
+def carried_reports(facts: dict) -> set[str]:
+    """Accession numbers of the reports companyfacts carries: those with a fact of the statements. A report with cover
+    facts only (`dei`, `srt`: the 20-F of TSM filed 2026-04-16) is not carried. An amendment is, by any fact: many of
+    them restate no statement, so there is nothing to read."""
+    return {
+        str(row["accn"])
+        for taxonomy, _, _, row in _unit_rows(facts)
+        if row.get("accn") and (taxonomy in STATEMENT_TAXONOMIES or str(row.get("form", "")).endswith("/A"))
+    }
+
+
+def missing_reports(submissions: dict, carried: set[str], today: date) -> list[dict]:
+    """XBRL reports of the kept forms in the submissions record that companyfacts does not carry, filed within
+    REPORT_MAX_AGE_DAYS, newest first. A 6-K is a report only when the period it names ended before it was filed: the
+    others (news, dividends) name the day of the filing itself."""
+    filings = submissions.get("filings") if isinstance(submissions, dict) else None
+    recent = (filings or {}).get("recent") or {}
+
+    def column(name: str, i: int):
+        values = recent.get(name) or []
+        return values[i] if i < len(values) else None
+
+    out = []
+    for i, accn in enumerate(recent.get("accessionNumber") or []):
+        form = str(column("form", i) or "")
+        filed = str(column("filingDate", i) or "")
+        period = str(column("reportDate", i) or "")
+        if not accn or accn in carried or not filed or not _kept_form({"form": form}):
+            continue
+        if not (column("isXBRL", i) or column("isInlineXBRL", i)):
+            continue
+        if (today - date.fromisoformat(filed)).days > REPORT_MAX_AGE_DAYS:
+            continue
+        if form.startswith("6-K") and not (period and period < filed):
+            continue
+        out.append({"accn": str(accn), "form": form, "filed": filed})
+    return sorted(out, key=lambda r: (r["filed"], r["accn"]), reverse=True)
+
+
+def instance_name(listing: dict) -> str | None:
+    """The XBRL instance in the folder listing of a filing (index.json): the `*_htm.xml` of an inline XBRL report, else
+    the only .xml that is no linkbase."""
+    items = ((listing.get("directory") or {}).get("item") or []) if isinstance(listing, dict) else []
+    names = [str(x.get("name") or "") for x in items if isinstance(x, dict)]
+    inline = [n for n in names if n.lower().endswith("_htm.xml")]
+    if inline:
+        return inline[0]
+    plain = [
+        n for n in names
+        if re.search(r"\.xml$", n, re.I) and not re.search(r"(^FilingSummary|_(cal|def|lab|pre))\.xml$", n, re.I)
+    ]
+    return plain[0] if len(plain) == 1 else None
+
+
+def _split_tag(tag) -> tuple[str, str]:
+    """"{http://fasb.org/us-gaap/2025}Assets" -> ("us-gaap", "Assets"); a namespace that is no statement taxonomy: ""."""
+    uri, _, name = str(tag).rpartition("}")
+    parts = uri.lstrip("{").split("/")
+    return next((p for p in parts if p in STATEMENT_TAXONOMIES), ""), name
+
+
+def _number(text: str) -> int | float | None:
+    """The value as companyfacts writes it: a whole number without a fraction part."""
+    if re.fullmatch(r"[-+]?\d+", text):
+        return int(text)
+    if not re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", text):
+        return None
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def instance_facts(xml: bytes, cik: str, report: dict) -> dict:
+    """The statement facts of one instance document in the companyfacts shape. Only contexts without a segment or a
+    scenario: companyfacts holds no breakdowns either. An instance of several registrants (a holding company and its
+    utilities) keeps the contexts of `cik` when any context names it. A fact given twice for one period keeps its
+    most precise value (a text repeats a total in rounded billions)."""
+    root = ET.fromstring(xml)
+    contexts: dict[str, tuple[str, str, str]] = {}
+    units: dict[str, str] = {}
+    registrants: set[str] = set()
+    focus = {"DocumentFiscalYearFocus": "", "DocumentFiscalPeriodFocus": ""}
+    for node in root:
+        name = _split_tag(node.tag)[1]
+        if name == "context":
+            parts = {_split_tag(x.tag)[1]: (x.text or "").strip() for x in node.iter()}
+            registrant = parts.get("identifier", "").lstrip("0")
+            registrants.add(registrant)
+            end = parts.get("endDate") or parts.get("instant")
+            if end and "segment" not in parts and "scenario" not in parts:
+                contexts[node.get("id", "")] = (parts.get("startDate", "")[:10], end[:10], registrant)
+        elif name == "unit":
+            names = [(_split_tag(x.tag)[1], (x.text or "").strip().rpartition(":")[2]) for x in node.iter()]
+            measures = [text for tag, text in names if tag == "measure"]
+            if len(measures) == (2 if any(tag == "divide" for tag, _ in names) else 1):
+                units[node.get("id", "")] = "/".join(measures)
+        elif name in focus and not focus[name]:
+            focus[name] = (node.text or "").strip()
+    own = cik.lstrip("0")
+    best: dict[tuple, tuple[float, int | float]] = {}
+    for node in root:
+        taxonomy, concept = _split_tag(node.tag)
+        context, unit = contexts.get(node.get("contextRef", "")), units.get(node.get("unitRef", ""))
+        value = _number((node.text or "").strip())
+        if not taxonomy or not context or not unit or value is None:
+            continue
+        if own in registrants and context[2] != own:
+            continue
+        decimals = node.get("decimals", "")
+        precision = float("inf") if decimals == "INF" else float(decimals) if re.fullmatch(r"-?\d+", decimals) else float("-inf")
+        key = (taxonomy, concept, unit, context[0], context[1])
+        if key not in best or precision > best[key][0]:
+            best[key] = (precision, value)
+    year = focus["DocumentFiscalYearFocus"]
+    out: dict = {}
+    for (taxonomy, concept, unit, start, end), (_, value) in sorted(best.items(), key=lambda item: item[0]):
+        row = {
+            **({"start": start} if start else {}), "end": end, "val": value, "accn": report["accn"],
+            "fy": int(year) if year.isdigit() else None, "fp": focus["DocumentFiscalPeriodFocus"] or None,
+            "form": report["form"], "filed": report["filed"],
+        }
+        out.setdefault(taxonomy, {}).setdefault(concept, {"units": {}})["units"].setdefault(unit, []).append(row)
+    return out
+
+
+def append_facts(base: dict, extra: dict) -> dict:
+    """`base` with the rows of `extra` after its own (both companyfacts-shaped); nothing is changed in place."""
+    out = {taxonomy: dict(concepts) if isinstance(concepts, dict) else concepts for taxonomy, concepts in base.items()}
+    for taxonomy, concepts in extra.items():
+        target = out.setdefault(taxonomy, {})
+        for concept, fact in concepts.items():
+            old = target.get(concept) or {}
+            units = dict(old.get("units") or {})
+            for unit in fact["units"]:
+                units[unit] = [*_rows(units, unit), *_rows(fact["units"], unit)]
+            target[concept] = {**fact, **old, "units": units}
+    return out
+
+
+def cached_reports(path: Path) -> tuple[dict, dict]:
+    """(`reports` of the cache file, its facts): the reports an earlier run read from their instances."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, {}
+    if not isinstance(doc, dict) or not isinstance(doc.get("reports"), dict) or not isinstance(doc.get("facts"), dict):
+        return {}, {}
+    return doc["reports"], doc["facts"]
+
+
+def facts_of_report(facts: dict, accn: str) -> dict:
+    """The rows of one report, companyfacts-shaped."""
+    out: dict = {}
+    for taxonomy, concept, unit, row in _unit_rows(facts):
+        if row.get("accn") == accn:
+            out.setdefault(taxonomy, {}).setdefault(concept, {"units": {}})["units"].setdefault(unit, []).append(row)
+    return out
+
+
+def read_report(session, cik: str, report: dict) -> dict:
+    """The facts of one report from its instance document; empty when its folder lists none."""
+    folder = SEC_FILING_URL.format(cik=cik.lstrip("0"), accn=report["accn"].replace("-", ""))
+    time.sleep(REQUEST_SLEEP)
+    name = instance_name(_get_json(session, f"{folder}/index.json"))
+    if not name:
+        return {}
+    time.sleep(REQUEST_SLEEP)
+    return instance_facts(_get_bytes(session, f"{folder}/{name}"), cik, report)
+
+
+def add_missing_reports(session, cik: str, facts: dict, submissions: dict, path: Path, reads: dict) -> tuple[dict, dict]:
+    """(facts with the reports companyfacts does not carry, their list for the cache file: accession -> form, filing
+    date, the day it was read). A report is read once and its rows then stay in the cache file; it is dropped as soon
+    as companyfacts carries it. `reads` counts over the run: left, read, failed, waiting. A failed read changes nothing
+    and is tried again on the next run."""
+    today = _now().date()
+    carried = carried_reports(facts)
+    kept, cached = cached_reports(path)
+    reports = {accn: report for accn, report in kept.items() if accn not in carried}
+    found = {accn: facts_of_report(cached, accn) for accn in reports}
+    for report in missing_reports(submissions, carried, today):
+        accn = report["accn"]
+        seen = reports.get(accn)
+        if seen and (found[accn] or (today - date.fromisoformat(seen["read"])).days < REPORT_RETRY_DAYS):
+            continue
+        if reads["left"] <= 0:
+            reads["waiting"] += 1
+            continue
+        reads["left"] -= 1
+        try:
+            rows = read_report(session, cik, report)
+        except SecForbidden:
+            raise
+        except Exception as e:
+            reads["failed"] += 1
+            _note("warn", f"{report['form']} of {report['filed']} ({accn}): {e}")
+            continue
+        reads["read"] += 1
+        found[accn] = rows
+        reports[accn] = {"form": report["form"], "filed": report["filed"], "read": today.isoformat()}
+        count = sum(1 for _ in _unit_rows(rows))
+        _note("report", f"{report['form']} of {report['filed']} ({accn}) is not in companyfacts: {count} facts from its instance")
+    reports = dict(sorted(reports.items(), key=lambda item: (item[1]["filed"], item[0])))
+    for accn in reports:
+        facts = append_facts(facts, found[accn])
+    return facts, reports
+
+
+def write_ticker_cache(
+    symbol: str, meta: dict, raw: dict, industry: dict | None = None, reports: dict | None = None
+) -> Path:
     path = DATA_DIR / f"{symbol}.json"
     facts = trim_facts(_facts_of(raw))
     payload = {
@@ -622,6 +862,7 @@ def write_ticker_cache(symbol: str, meta: dict, raw: dict, industry: dict | None
         "source": "sec-companyfacts",
         "entityName": raw.get("entityName"),
         **industry_of(industry or {}),
+        **({"reports": reports} if reports else {}),
         "facts": facts,
     }
     text = json.dumps(payload, separators=(",", ":"))
@@ -773,6 +1014,7 @@ def main() -> int:
     names: dict[str, str] = {}
     # errors: a request or a write that should have worked; `failed` also counts symbols SEC never had (ETFs)
     fetched = skipped = failed = errors = with_sic = 0
+    reads = {"left": MAX_REPORT_READS, "read": 0, "failed": 0, "waiting": 0}
     aborted = False
 
     for i, sym in enumerate(queue, start=1):
@@ -816,8 +1058,10 @@ def main() -> int:
             # the industry of the current CIK (a predecessor's record says the same business)
             if REQUEST_SLEEP > 0:
                 time.sleep(REQUEST_SLEEP)
-            industry = fetch_industry(session, cik, path)
-            out = write_ticker_cache(sym, meta, raw, industry)
+            submissions = fetch_submissions(session, cik, path)
+            industry = industry_of(submissions)
+            facts, reports = add_missing_reports(session, cik, _facts_of(raw), submissions, path, reads)
+            out = write_ticker_cache(sym, meta, {**raw, "facts": facts}, industry, reports)
             fetched += 1
             names[sym] = meta.get("title") or raw.get("entityName") or sym
             with_sic += 1 if industry.get("sic") else 0
@@ -852,6 +1096,12 @@ def main() -> int:
         f"fetched={fetched} with_sic={with_sic} skipped_fresh={skipped} failed={failed} "
         f"cached_total={len(cached_symbols())} map={len(tmap)}"
     )
+    if reads["read"] or reads["failed"] or reads["waiting"]:
+        _note(
+            "reports",
+            f"missing from companyfacts: {reads['read']} read, {reads['failed']} failed, "
+            f"{reads['waiting']} left for the next run"
+        )
     if not override and n_missing:
         still_missing = n_missing - fetched  # rough
         if still_missing > 0 and fetched >= MAX_FETCHES:
