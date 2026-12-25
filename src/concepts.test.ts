@@ -304,6 +304,12 @@ describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART
     ['BLK', 'Y', 'depreciation', '2023-12-31', 427000000],
     ['BLK', 'Y', 'depreciation', '2024-12-31', 529000000], // property and equipment 270
     ['LPX', 'Y', 'depreciation', '2017-12-31', 123000000], // 3.2 tagged alone in the first 10-K
+    ['LPX', 'Y', 'depreciation', '2015-12-31', 101900000], // 0 under the tag of the quarters
+    ['LPX', 'Y', 'depreciation', '2016-12-31', 112800000], // 3.2 is the amortization of intangibles
+    ['KEY', 'Y', 'depreciation', '2022-12-31', 271000000], // premises and equipment 96
+    ['KEY', 'Y', 'depreciation', '2023-12-31', 232000000],
+    ['KEY', 'Q', 'depreciation', '2016-09-30', 77000000], // 169 with the accretion
+    ['KEY', 'Q', 'depreciation', '2024-09-30', 53000000], // 424 is other direct noninterest expense
     ['MSCI', 'Y', 'depreciation', '2025-12-31', 192900000], // 23.4 under two tags + amortization 169.5
     ['CME', 'Y', 'depreciation', '2019-12-31', 473300000], // DepreciationAndAmortization 158.6 is depreciation alone
     ['EME', 'Y', 'depreciation', '2017-12-31', 88500000], // 39.9 + 48.6
@@ -329,6 +335,13 @@ describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART
       const quarters = company.depreciation.filter((row) => !row._periodKey.endsWith('|FY') && row.end > '2026-01-01');
       expect(quarters.map((row) => row._periodKey)).toEqual([]);
     }
+  });
+
+  test('KEY has no D&A since its filings tag another line with it; LPX has no negative quarter', () => {
+    const key = rows('KEY', 'Q');
+    if (key) expect(key.depreciation.filter((row) => row.end > '2024-09-30').map((row) => row._periodKey)).toEqual([]);
+    const lpx = rows('LPX', 'Q');
+    if (lpx) expect(lpx.depreciation.filter((row) => row.val <= 0).map((row) => row._periodKey)).toEqual([]);
   });
 
   test('depreciationAloneTags: CME and MSCI, not the full tags of F, META or IESC', () => {

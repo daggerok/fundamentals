@@ -646,8 +646,20 @@ describe('a sub-line of the same filing is not the total (partBelow, cost of rev
       },
     };
     expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5 })[0].val).toBe(7713);
-    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5, exclude: ['CostOfRevenue'] })[0].val).toBe(1700);
-    expect(extractMetric(facts, ['CostOfRevenue'], 'Y', {}, { exclude: ['CostOfRevenue'] })).toEqual([]);
+    expect(extractMetric(facts, keys, 'Y', {}, { partBelow: 0.5, exclude: [{ concept: 'CostOfRevenue' }] })[0].val).toBe(1700);
+    expect(extractMetric(facts, ['CostOfRevenue'], 'Y', {}, { exclude: [{ concept: 'CostOfRevenue' }] })).toEqual([]);
+  });
+
+  test('an exclusion can be limited to a form and to the filings of a time span (KEY, LPX D&A)', () => {
+    const row = (val: number, form: string, filed: string) => ({ start: '2024-01-01', end: '2024-12-31', val, form, filed, accn: filed });
+    const facts = { 'us-gaap': { Cost: { units: { USD: [row(1, '10-K', '2025-02-01'), row(2, '10-K/A', '2025-06-01'), row(3, '10-K', '2026-02-01')] } } } };
+    const read = (limits: object) => extractMetric(facts, ['Cost'], 'Y', {}, { exclude: [{ concept: 'Cost', ...limits }] })[0]?.val;
+    expect(read({ filedFrom: '2026-02-01' })).toBe(2);
+    expect(read({ filedFrom: '2025-06-01' })).toBe(1);
+    expect(read({ filedBefore: '2026-02-01' })).toBe(3);
+    expect(read({ filedFrom: '2025-06-01', filedBefore: '2026-02-01' })).toBe(3);
+    expect(read({ form: '10-K' })).toBeUndefined();
+    expect(read({ form: '10-Q' })).toBe(3);
   });
 
   test('the newest filing with both concepts decides for the others (LPX 2017, CNS 2021)', () => {
