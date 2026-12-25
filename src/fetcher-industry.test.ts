@@ -35,7 +35,7 @@ test('industry_of keeps the SIC code and its description, only when SEC fills th
   ])).toEqual([{ sic: '6021', sicDescription: 'NATIONAL COMMERCIAL BANKS' }, {}, { sic: '6798' }, {}]);
 });
 
-test('fetch_industry: no record gives none, a 403 stops the run, another failure keeps the cached industry', () => {
+test('fetch_submissions: no record gives none, a 403 stops the run, another failure keeps the cached industry', () => {
   expect(py([
     'path = fd.DATA_DIR / "JPM.json"',
     'path.write_text(json.dumps({"symbol": "JPM", "sic": "6021", "sicDescription": "NATIONAL COMMERCIAL BANKS", "facts": {}}))',
@@ -50,10 +50,10 @@ test('fetch_industry: no record gives none, a 403 stops the run, another failure
     'out = {}',
     'for kind in ("ok", "404", "timeout"):',
     '    fd._get_json = answer(kind)',
-    '    out[kind] = fd.fetch_industry(None, "0000019617", path)',
+    '    out[kind] = fd.industry_of(fd.fetch_submissions(None, "0000019617", path))',
     'fd._get_json = answer("403")',
     'try:',
-    '    fd.fetch_industry(None, "0000019617", path); out["403"] = "went on"',
+    '    fd.fetch_submissions(None, "0000019617", path); out["403"] = "went on"',
     'except fd.SecForbidden:',
     '    out["403"] = "stopped"',
     'print(json.dumps(out))',

@@ -98,6 +98,7 @@
 
 **Data and embedding**
 - Published cache of SEC companyfacts, refreshed every workday evening by a workflow
+- A report SEC companyfacts has no numbers of is read from its own XBRL file
 - Embed mode for an iframe: company sections only, with theme, language, period and view from the address; the page around it hears its height and a missing-data message
 
 [к оглавлению](#toc)
@@ -174,6 +175,7 @@
 
 **Данные и встраивание**
 - Опубликованный кэш SEC companyfacts, обновляется по рабочим вечерам workflow
+- Отчёт, чисел которого нет в SEC companyfacts, читается из его собственного файла XBRL
 - Режим embed для iframe: только разделы компании, тема, язык, период и вид из адреса; страница вокруг получает высоту и сообщение об отсутствии данных
 
 [к оглавлению](#toc)
