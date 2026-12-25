@@ -304,6 +304,7 @@ describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART
     ['BLK', 'Y', 'depreciation', '2023-12-31', 427000000],
     ['BLK', 'Y', 'depreciation', '2024-12-31', 529000000], // property and equipment 270
     ['LPX', 'Y', 'depreciation', '2017-12-31', 123000000], // 3.2 tagged alone in the first 10-K
+    ['LPX', 'Q', 'depreciation', '2012-12-31', 18000000], // was -55.5: a year of 0 less nine months
     ['LPX', 'Y', 'depreciation', '2015-12-31', 101900000], // 0 under the tag of the quarters
     ['LPX', 'Y', 'depreciation', '2016-12-31', 112800000], // 3.2 is the amortization of intangibles
     ['KEY', 'Y', 'depreciation', '2022-12-31', 271000000], // premises and equipment 96
@@ -337,11 +338,17 @@ describe('R&D and D&A: a sub-line of the same filing is not the total (COST_PART
     }
   });
 
-  test('KEY has no D&A since its filings tag another line with it; LPX has no negative quarter', () => {
+  test('KEY has no D&A since its filings tag another line with it; LPX has no negative quarter and no Q4 of a whole year', () => {
     const key = rows('KEY', 'Q');
     if (key) expect(key.depreciation.filter((row) => row.end > '2024-09-30').map((row) => row._periodKey)).toEqual([]);
     const lpx = rows('LPX', 'Q');
-    if (lpx) expect(lpx.depreciation.filter((row) => row.val <= 0).map((row) => row._periodKey)).toEqual([]);
+    if (lpx) {
+      expect(lpx.depreciation.filter((row) => row.val <= 0).map((row) => row._periodKey)).toEqual([]);
+      for (const end of ['2013-12-31', '2014-12-31']) {
+        expect(at(lpx.depreciation, `${end}|FY`)?.val).toBeGreaterThan(90000000);
+        expect(at(lpx.depreciation, end)).toBeUndefined(); // the 10-Qs have -1.5 and 0 under the tag of the year
+      }
+    }
   });
 
   test('depreciationAloneTags: CME and MSCI, not the full tags of F, META or IESC', () => {

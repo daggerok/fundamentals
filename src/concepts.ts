@@ -420,7 +420,8 @@ export const COST_PART_BELOW = 0.5;
  * 2025-05-06 DepreciationAndAmortization is on "Other direct noninterest expense", 1,335 for nine months, 2024 restated too,
  * and no filing gives the D&A any more: FY2024 and all periods of 2025 and later stay empty.
  * LPX: its 10-Ks tag the amortization of intangibles (3.2 for FY2016) or 0 under the names its 10-Qs use for the full D&A,
- * the full one of the year is in DEPRECIATION_FILL_BY_TICKER.
+ * the full one of the year is in DEPRECIATION_FILL_BY_TICKER. Its 10-Qs of 2013-08-06 to 2014-11-05 have -1.5 and 0 under
+ * that name, which made the Q4 of 2013 and 2014 the whole year.
  */
 export const NOT_DEPRECIATION: Record<string, ExcludedFacts[]> = {
   WFC: [{ concept: 'DepreciationAmortizationAndAccretionNet' }],
@@ -433,6 +434,7 @@ export const NOT_DEPRECIATION: Record<string, ExcludedFacts[]> = {
   LPX: [
     { concept: 'DepreciationDepletionAndAmortization', form: '10-K', filedBefore: '2017-01-01' },
     { concept: 'DepreciationAndAmortization', form: '10-K', filedBefore: '2020-01-01' },
+    { concept: 'OtherDepreciationAndAmortization', form: '10-Q', filedFrom: '2013-08-01', filedBefore: '2015-01-01' },
   ],
 };
 
@@ -518,7 +520,8 @@ export function withAliases(
   ticker?: string | null,
 ): ExtractedFact[] {
   const weak = WEAK_CON[key] || [];
-  const side: ExtractOptions = metricOptions(key, ticker).absolute ? { absolute: true } : {};
+  const { absolute, exclude } = metricOptions(key, ticker);
+  const side: ExtractOptions = { absolute, exclude };
   let out = rows;
   const listed = listedFill(key, ticker);
   if (listed.length) out = fillGaps(out, extractMetric(facts, listed, mode, preference, { ...side, maxOf: listed }), weak);
