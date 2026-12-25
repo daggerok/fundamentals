@@ -11,6 +11,7 @@ import * as React from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BOX_MAX, boxMax } from '../app/box-max';
 import { endScrollLeft } from '../app/scroll-end';
+import { watchScrollFade } from '../app/scroll-fade';
 import { GutterScrollbars } from './GutterScrollbars';
 
 /** the box's max-height for the card around it, measured; nothing in the big view of ⤢ (no main part around it) */
@@ -28,6 +29,7 @@ function fitHeight(el: HTMLElement): void {
 
 export function TableBox({ columns, className, children }: { columns: string; className?: string; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  useEffect(() => watchScrollFade(box.current), []);
   // before the paint, so the first frame already shows the newest periods
   useLayoutEffect(() => {
     const el = box.current;

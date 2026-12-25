@@ -9,6 +9,7 @@ import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../app/i18n';
 import { panelRoom } from '../app/overlay';
+import { watchScrollFade } from '../app/scroll-fade';
 
 export function SlidePanel({ open, title, onClose, id, children, tools }: { open: boolean; title: string; onClose: () => void; id: string; children: React.ReactNode; tools?: React.ReactNode }) {
   const box = useRef<HTMLElement>(null);
@@ -66,7 +67,7 @@ export function SlidePanel({ open, title, onClose, id, children, tools }: { open
               </div>
               <button type="button" className="tb self-start" title={t('Close')} aria-label={t('Close')} onClick={onClose}>✕</button>
             </div>
-            <div className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
+            <div ref={watchScrollFade} className="min-h-0 overflow-y-auto px-6 py-4" data-panel-body>{children}</div>
           </section>
           </div>
           </div>

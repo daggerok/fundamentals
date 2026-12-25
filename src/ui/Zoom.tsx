@@ -8,6 +8,7 @@ import * as React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trapIndex } from '../app/focus';
+import { watchScrollFade } from '../app/scroll-fade';
 import { t } from '../app/i18n';
 import { CORNER_BUTTON, CloseIcon } from './icons';
 
@@ -99,9 +100,11 @@ export function Zoom({ open, title, onClose, children, tools, origin, sticky }: 
   return createPortal((
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:p-6" role="dialog" aria-modal="true" aria-label={title} data-chart-zoom>
       <div ref={back} className="absolute inset-0 bg-slate-950/60" onClick={onClose} />
-      <div ref={panel} className={`card relative flex max-h-full w-full h-full flex-col gap-3 overflow-auto`} style={{ transformOrigin: 'top left' }}>
+      {/* the card keeps its border and background; the box in it scrolls and fades at its edges (app/scroll-fade.ts) */}
+      <div ref={panel} className="card relative flex max-h-full w-full h-full flex-col overflow-hidden !p-0" style={{ transformOrigin: 'top left' }}>
+      <div ref={watchScrollFade} className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-6 pt-5 pb-6" data-zoom-body>
         {/* the tools sit on the right next to ✕, as on the card next to ⤢ (owner 2026-11-24: "move all buttons to the right") */}
-                <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${sticky ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-white px-6 pb-3 pt-5 dark:border-slate-800 dark:bg-slate-900' : ''}`}>
+                <div data-scroll-head className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${sticky ? 'sticky -top-5 z-10 -mx-6 -mt-5 border-b border-slate-200 bg-white px-6 pb-3 pt-5 dark:border-slate-800 dark:bg-slate-900' : ''}`}>
           <h2 className="text-lg font-semibold" style={{ color: 'var(--brand)' }}>{title}</h2>
           {/* a phone (owner 2026-11-27): ✕ stays on the title's line, at its right end, and the chips go to the next line;
               from sm up they sit before ✕ on one line. `order` places them, the Tab order stays tools then ✕ */}
@@ -109,6 +112,7 @@ export function Zoom({ open, title, onClose, children, tools, origin, sticky }: 
           <button ref={closeButton} type="button" className={`${CORNER_BUTTON} ${!tools ? 'order-2 !ml-auto' : 'order-2 !ml-auto sm:order-3 sm:!-ml-1'}`} title={t('Close')} aria-label={t('Close')} onClick={onClose}><CloseIcon /></button>
         </div>
         {children}
+      </div>
       </div>
     </div>
   ), document.body);

@@ -4,6 +4,7 @@
 // the log lines stay as written (pattern i18n-en-ru: logs are never translated)
 import * as React from 'react';
 import { t } from '../app/i18n';
+import { watchScrollFade } from '../app/scroll-fade';
 import { BRAND } from './brand';
 import type { LoadFailure } from '../app/load-error';
 import { DEFAULT_DATA_PROXY, DEFAULT_WWW_PROXY } from '../app/sec-client';
@@ -187,7 +188,8 @@ export function DebugBody(p: DebugBodyProps) {
         <div className={`text-[10px] font-bold uppercase tracking-wide pt-1 ${mt}`}>
           {t('Recent activity')}
         </div>
-        <div className={`rounded-lg border ${bdr} p-2 max-h-40 overflow-y-auto`}>
+        <div className={`rounded-lg border ${bdr}`}>
+        <div ref={watchScrollFade} className="max-h-40 overflow-y-auto p-2">
           {logs.length ? (
             <div className="space-y-1">
               {logs.slice(-10).map((entry, index) => (
@@ -199,6 +201,7 @@ export function DebugBody(p: DebugBodyProps) {
           ) : (
             <div className={`text-xs ${mt}`}>{t('No activity yet')}</div>
           )}
+        </div>
         </div>
       </div>
     </div>
