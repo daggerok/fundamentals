@@ -12,6 +12,8 @@ export type MarkColor = { line: string; ink: string };
 const GAP = 12;
 const GREY = 'fill-slate-500 dark:fill-slate-400';
 const GREY_LINE = 'stroke-slate-500 dark:stroke-slate-400';
+/** dotted, so a level line stays quieter than the data (owner 2026-12-24) */
+const DOTS = '1 3';
 
 /** the marks placed on a plot from `top` to `bottom`, and whether a tick label at `y` must give way */
 export function placeMarks(marks: readonly ValueMark[], yp: (v: number) => number, top: number, bottom: number) {
@@ -27,10 +29,10 @@ export function ValueMarkLines({ marks, x1, x2, colors }: { marks: Placed; x1: n
   return (
     <>
       {marks.map((m) => (
-        <line key={`${m.kind}-${m.series}`} x1={x1} x2={x2} y1={m.y} y2={m.y} strokeWidth="1" data-mark={m.kind}
+        <line key={`${m.kind}-${m.series}`} x1={x1} x2={x2} y1={m.y} y2={m.y} strokeWidth="1" strokeDasharray={DOTS} data-mark={m.kind}
           {...(m.series === null
-            ? { className: GREY_LINE, strokeDasharray: '2 3', strokeOpacity: 0.8 }
-            : { style: { stroke: colors[m.series]!.line }, strokeDasharray: '6 3' })} />
+            ? { className: GREY_LINE, strokeOpacity: 0.8 }
+            : { style: { stroke: colors[m.series]!.line } })} />
       ))}
     </>
   );
