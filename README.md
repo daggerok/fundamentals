@@ -148,7 +148,7 @@ bun run build          # the site into dist/
 <a id="license"></a>
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE)
 
 [back to contents](#toc)
 
@@ -285,6 +285,6 @@ bun run build          # сайт в dist/
 <a id="licenziya"></a>
 ## Лицензия
 
-MIT
+MIT, см. [LICENSE](LICENSE)
 
 [к оглавлению](#toc)
