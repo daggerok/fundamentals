@@ -54,6 +54,8 @@ export function TickerSearch({ ticker, tickers, loading, onSearch, idPrefix = 't
     // wait until proxies/tickers init settles a tick
     if (!focusOnMount) return undefined;
     const id = window.setTimeout(() => {
+      // someone already went to another control: the focus stays there
+      if (document.activeElement !== document.body) return;
       if (draft.trim()) loadBtnRef.current?.focus();
       else iRef.current?.focus();
     }, 50);

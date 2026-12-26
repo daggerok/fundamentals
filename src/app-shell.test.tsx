@@ -188,6 +188,28 @@ test('in LIVE mode the dots and the labels say online or offline', async () => {
 
 const navbar = () => document.querySelector('header')!;
 
+test('the start gives the focus to the load button only while nothing else has it', async () => {
+  const { savePrefs } = await kit();
+  const { act } = await import('react');
+  savePrefs({ ticker: 'AAPL', dataSource: 'cache' });
+  // the timer of the start is held back and run by hand: on a slow machine it comes after the first click
+  const real = window.setTimeout;
+  const held: Array<() => void> = [];
+  window.setTimeout = ((run: () => void, ms?: number) => (ms === 50 ? held.push(run) : real(run, ms))) as unknown as typeof window.setTimeout;
+  try {
+    await draw();
+  } finally {
+    window.setTimeout = real;
+  }
+  expect(held).toHaveLength(1);
+  gear().focus();
+  await act(async () => held[0]!());
+  expect(document.activeElement).toBe(gear());
+  gear().blur();
+  await act(async () => held[0]!());
+  expect(document.activeElement).toBe(labelled('Load company data'));
+});
+
 test('the navbar of the sibling apps: the logo, the period as a radiogroup with names, the view as a switch, no data source', async () => {
   const { key, press, readPrefs, savePrefs } = await kit();
   savePrefs({ dataSource: 'cache', mode: 'Y', view: 'T' });
