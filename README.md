@@ -9,13 +9,11 @@ A dashboard of the reports of public companies from the free SEC EDGAR API: stat
   - [Features](#features)
   - [Getting started](#getting-started)
   - [Developer notes](#developer-notes)
-  - [License](#license)
 - [Оглавление](#russian)
   - [Как пользоваться](#kak-polzovatsya)
   - [Возможности](#vozmozhnosti)
   - [Запуск для разработки](#zapusk)
   - [Заметки для разработчика](#zametki-razrabotchika)
-  - [Лицензия](#licenziya)
 
 ---
 
@@ -142,13 +140,6 @@ bun run build          # the site into dist/
 - Link: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`
 - Embed: `?t=NFLX&embed=1&theme=dark&lang=ru`, `head=0` leaves the company header out; the page around it gets `postMessage` `fundamentals:height` and `fundamentals:missing`
 - Report of the gaps: `bun run gaps:report` prints to the console, there is no file; the test `src/data-gaps.test.ts` runs it over the whole cache
-
-[back to contents](#toc)
-
-<a id="license"></a>
-## License
-
-MIT, see [LICENSE](LICENSE)
 
 [back to contents](#toc)
 
@@ -279,12 +270,5 @@ bun run build          # сайт в dist/
 - Ссылка: `?t=TICKER&p=Y|Q&v=C|T&c=AAPL,MSFT`
 - Встраивание: `?t=NFLX&embed=1&theme=dark&lang=ru`, `head=0` убирает шапку компании; странице вокруг приходят `postMessage` `fundamentals:height` и `fundamentals:missing`
 - Отчёт о пропусках: `bun run gaps:report` печатает в консоль, файла нет; тест `src/data-gaps.test.ts` прогоняет его по всему кэшу
-
-[к оглавлению](#toc)
-
-<a id="licenziya"></a>
-## Лицензия
-
-MIT, см. [LICENSE](LICENSE)
 
 [к оглавлению](#toc)
