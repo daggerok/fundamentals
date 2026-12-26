@@ -5,7 +5,8 @@
 // 6-K, reports in TWD). The values of single metrics are pinned in core-metrics, q4 and periods tests; here the shape
 // the screen relies on: one point per column in every row, the labels, the sources and the TTM column
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { cachedAt } from '../cache-at';
 import { join } from 'node:path';
 import { hasValues, proc, type Processed } from './process';
 import { SEC } from './statements';
@@ -19,7 +20,7 @@ afterAll(() => {
 });
 
 const file = (ticker: string) => join(__dirname, '..', '..', 'data', 'fundamentals', `${ticker}.json`);
-const facts = (ticker: string) => JSON.parse(readFileSync(file(ticker), 'utf8')).facts;
+const facts = (ticker: string) => cachedAt(`${ticker}.json`).facts;
 const cached = ['AAPL', 'JPM', 'TSM'].every((t) => existsSync(file(t)));
 const cell = (pd: Processed, key: string, label: string) =>
   (pd.computedSeries[key] || pd.metricSeries[key])?.find((d) => pd.getLabel(d.periodKey) === label);

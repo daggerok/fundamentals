@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { asOf } from './cache-at';
 import { extractRows, withQ4Eps } from './concepts';
 import { type DataMode, type ExtractedFact, deriveQ4, detectPrimaryCurrency, extractMetric, normalizeFacts, periodLabels } from './data-utils';
 import { trailingQuarters, trailingSum } from './app/quarters';
@@ -333,10 +334,6 @@ describe('cache: Q4 of one set of businesses and one tag', () => {
 });
 
 describe('cache: OXY before each 10-Q of 2026', () => {
-  /** The company facts as they were on `date`: only what was filed by then. */
-  const asOf = (facts: any, date: string) =>
-    JSON.parse(JSON.stringify(facts), (_, value) => (Array.isArray(value) ? value.filter((row) => !row?.filed || row.filed <= date) : value));
-
   for (const [date, millions] of [['2026-03-31', undefined], ['2026-06-30', undefined], ['2026-09-30', undefined], ['2026-12-24', 5112]] as const) {
     test(`revenue Q4 2025 on ${date}: ${millions ?? 'empty'}`, () => {
       const path = `${import.meta.dir}/../data/fundamentals/OXY.json`;

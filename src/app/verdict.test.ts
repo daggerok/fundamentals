@@ -4,8 +4,9 @@
 // The verdict of each row (owner 2026-12-04, plan reports/2026-12-04-fundamentals-verdicts-plan.md): the rules on made-up
 // companies, then real ones from the published cache
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { cachedAt } from '../cache-at';
 import type { Industry, IndustryKind } from './industry';
 import { hasQuarterlyReports } from './period';
 import { proc, type Point, type Processed } from './process';
@@ -155,7 +156,7 @@ const file = (ticker: string) => join(__dirname, '..', '..', 'data', 'fundamenta
 const companies = new Map<string, VerdictInput>();
 const company = (ticker: string): VerdictInput => {
   if (!companies.has(ticker)) {
-    const d = JSON.parse(readFileSync(file(ticker), 'utf8'));
+    const d = cachedAt(`${ticker}.json`);
     const y = proc(d.facts, 'Y', false, ticker, d.sic);
     companies.set(ticker, { annual: y, quarterly: hasQuarterlyReports(y.reporting.availableForms) ? proc(d.facts, 'Q', false, ticker, d.sic) : null });
   }

@@ -5,10 +5,7 @@
 // after that): the whole App drawn on a fake page, the static cache files served from data/fundamentals, the local
 // proxies refused as when they are not running. Only for tests, Parcel never bundles it
 import * as React from 'react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const DATA = join(__dirname, '..', 'data', 'fundamentals');
+import { cachedAt } from './cache-at';
 
 /** every storage key of the app (fundamentals*, and the earlier sec-* names); tests remove them one by one, never clear() (rules/shared-origin-storage.md) */
 export const appKeys = (): string[] => Object.keys(localStorage).filter((k) => k.startsWith('fundamentals') || k.startsWith('sec-'));
@@ -27,7 +24,7 @@ export function readPrefs(): Record<string, unknown> {
 /** a reply of the stub for a URL, or null for the default: static files served, everything else refused */
 export type Route = (url: string) => Response | null;
 
-/** replaces fetch: ./data/fundamentals/* from the repo (404 when missing), any other URL fails like a stopped proxy; returns the list of requested URLs */
+/** replaces fetch: ./data/fundamentals/* from the repo as of CHECKED_ON (404 when missing), any other URL fails like a stopped proxy; returns the list of requested URLs */
 export function stubFetch(route?: Route): string[] {
   const calls: string[] = [];
   const fake = async (input: URL | RequestInfo): Promise<Response> => {
@@ -38,7 +35,7 @@ export function stubFetch(route?: Route): string[] {
     const file = url.match(/\/data\/fundamentals\/([^/?#]+)$/);
     if (file) {
       try {
-        const body = readFileSync(join(DATA, decodeURIComponent(file[1]!)), 'utf8');
+        const body = JSON.stringify(cachedAt(decodeURIComponent(file[1]!)));
         return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
       } catch {
         return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
