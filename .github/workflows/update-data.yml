@@ -85,6 +85,8 @@ jobs:
       - uses: ./.github/actions/uv
 
       - name: Prefetch SEC static cache (coverage-first)
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: TICKERS=$(cat data/All.txt) uv run python scripts/fundamentals-data.py
 
       - uses: oven-sh/setup-bun@v2
