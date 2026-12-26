@@ -3,8 +3,9 @@
 /// <reference lib="esnext" />
 // The company verdict (app/scorecard.ts): the rules on made-up verdicts, then real companies of the published cache
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { cachedAt } from '../cache-at';
 import { hasQuarterlyReports } from './period';
 import { proc } from './process';
 import { areaScore, LEADS, scorecard, starScore, type Area } from './scorecard';
@@ -78,7 +79,7 @@ afterAll(() => {
 });
 const file = (ticker: string) => join(__dirname, '..', '..', 'data', 'fundamentals', `${ticker}.json`);
 function real(ticker: string) {
-  const d = JSON.parse(readFileSync(file(ticker), 'utf8'));
+  const d = cachedAt(`${ticker}.json`);
   const annual = proc(d.facts, 'Y', false, ticker, d.sic);
   const quarterly = hasQuarterlyReports(annual.reporting.availableForms) ? proc(d.facts, 'Q', false, ticker, d.sic) : null;
   return scorecard(annual.industry.kind, (k) => verdictOf(k, { annual, quarterly }));

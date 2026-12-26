@@ -5,9 +5,10 @@
 // facts in data/fundamentals: AAPL and MSFT (industrial companies), JPM (a bank), AMD and IDR for the n/m rules.
 // Amounts in USD millions in the comments; the rules themselves are tested in app/metrics.test.ts.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { proc } from './app/process';
+import { cachedAt } from './cache-at';
 
 const log = console.log;
 beforeAll(() => {
@@ -21,7 +22,7 @@ const file = (ticker: string) => fileURLToPath(new URL(`../data/fundamentals/${t
 const cached = (ticker: string) => existsSync(file(ticker));
 /** one column of one company as the screen gets it: cell('roe', '2026') = { value, nm } by the column's label */
 function company(ticker: string, mode: 'Y' | 'Q') {
-  const pd = proc(JSON.parse(readFileSync(file(ticker), 'utf8')).facts, mode, false, ticker);
+  const pd = proc(cachedAt(`${ticker}.json`).facts, mode, false, ticker);
   return (key: string, label: string): { value: number | null; nm?: string } => {
     const series = pd.computedSeries[key] || pd.metricSeries[key];
     const point = series.find((d: any) => pd.getLabel(d.periodKey) === label);

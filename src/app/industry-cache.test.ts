@@ -5,7 +5,8 @@
 // cache wrapper, the rows of a bank (JPM, WFC), an insurer (MET, PRU) and a REIT (O) pinned to their 10-K values, and
 // two industrial companies (AAPL, MSFT) unchanged
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { cachedAt } from '../cache-at';
 import { join } from 'node:path';
 import { proc, type Processed } from './process';
 import { SEC, sectionsFor } from './statements';
@@ -19,7 +20,7 @@ afterAll(() => {
 });
 
 const file = (ticker: string) => join(__dirname, '..', '..', 'data', 'fundamentals', `${ticker}.json`);
-const doc = (ticker: string) => JSON.parse(readFileSync(file(ticker), 'utf8'));
+const doc = (ticker: string) => cachedAt(`${ticker}.json`);
 const load = (ticker: string, mode: 'Y' | 'Q' = 'Y') => {
   const d = doc(ticker);
   return proc(d.facts, mode, false, ticker, d.sic);

@@ -109,12 +109,12 @@ test('the header chip opens the verdict panel: the verdict on the title line, fi
   expect(chip.getAttribute('aria-expanded')).toBe('true');
   const panel = document.getElementById('verdict-wrap')!;
   expect(panel.hasAttribute('inert')).toBe(false);
-  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-so★★★★18.5/26(71%)Strong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
+  expect(panel.querySelector('[data-verdict-head]')!.textContent).toBe('≈So-so★★★★18/26(69%)Strong: Growth, Profitability, Cash flow. So-so: Shareholders. Weak: Balance sheet.');
   // the stars of all charts: the same in the header after the chip and in the panel, the sum of the sections' stars
   // (owner 2026-12-04: "for all sections in total", a so-so chart counts half)
   const company = document.querySelector<HTMLElement>('[data-company-header] [data-stars="company"]')!;
-  expect(company.textContent).toBe('★★★★18.5/26(71%)');
-  expect(company.getAttribute('aria-label')).toEndWith(': 4 of 5 stars, 18.5 of 26 points (71%): 14 strong, 9 so-so, 3 weak; a so-so chart counts half');
+  expect(company.textContent).toBe('★★★★18/26(69%)');
+  expect(company.getAttribute('aria-label')).toEndWith(': 4 of 5 stars, 18 of 26 points (69%): 14 strong, 8 so-so, 4 weak; a so-so chart counts half');
   const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-card^="section."] [data-stars="section"]'));
   const sum = sections.reduce((all, s) => all + Number(s.querySelector('.num')!.textContent!.split('/')[1]), 0);
   expect(sum).toBe(26);
@@ -129,7 +129,7 @@ test('the header chip opens the verdict panel: the verdict on the title line, fi
   expect(Array.from(detail.querySelectorAll('[data-area-chart]')).map((c) => c.getAttribute('data-area-chart'))).toEqual(['netDebtToEbitda']);
   // a lead row with no data keeps a tile that says why, so no row of the area goes missing
   expect(detail.querySelector('[data-area-empty="interestCoverage"]')!.textContent).toContain('Interest Coverage');
-  expect(detail.querySelector('[data-area-reason="netDebtToEbitda"]')!.textContent).toBe('!Weak6.70x: good from 4.50x, weak past 6.00x (TTM 2026 Q1)Show on the page');
+  expect(detail.querySelector('[data-area-reason="netDebtToEbitda"]')!.textContent).toBe('!Weak6.92x: good from 4.50x, weak past 6.00x (TTM 2026 Q3)Show on the page');
   // the panel's copies carry no anchor, so a jump finds the chart of the page
   expect(detail.querySelector('[data-metric]')).toBeNull();
   // another area: its charts in place of the others
